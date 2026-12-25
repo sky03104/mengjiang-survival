@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), TAU = 6.2832, KY = 1.45;   // KY：地面有俯角，上下距離要放大才會是圓
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const IMG = {}, WHITE = {}; let ART, W = null, hero = 'shark', mode = 'load', pend = 0;
+const IMG = {}, WHITE = {}; let ART, HOME, W = null, hero = 'shark', mode = 'load', pend = 0;
 
 /* ── 聲音（全部即時合成，沒有音檔） ── */
 let ac, master, muted = false, lastS = {};
@@ -59,7 +59,7 @@ function newGame(id) {
   const H = HEROES[id];
   const max = Math.round(H.hp * (1 + perm('hp')));
   W = { id, H, ST: STAGES[SAVE.stage], loot: 0, paid: false, t: 0, kills: 0, x: 0, y: 0, hp: max, max, face: 1, moving: false, walk: 0, atk: 1, atkT: 9, atkD: .5, inv: 1, flash: 0, regen: 0,
-    lv: 1, xp: 0, ult: 0, ultOn: null, up: {}, cd: {}, foes: [], shots: [], bad: [], gems: [], items: [], fx: [], nums: [], dead: [], tele: [], zones: [], puffs: [], allies: [],
+    lv: 1, xp: 0, ult: 0, ultOn: null, up: {}, cd: {}, foes: [], shots: [], bad: [], gems: [], items: [], fx: [], nums: [], dead: [], tele: [], burn: [], zones: [], puffs: [], allies: [],
     spawn: 0, ring: 0, bossI: 0, boss: null, shake: 0, stop: 0, drops: [], hearts: 0, allyT: 0, oath: 0, banner: null, over: null, dealt: 0 };
   pend = 0; if (H.start) apply(H.start);
 }
@@ -77,9 +77,9 @@ function addFoe(type, x, y) {
 function edge(k = 1.08) {   // 畫面外圍隨機一點
   const a = rand(0, TAU), r = Math.hypot(VW, VH) / 2 * k; return [W.x + Math.cos(a) * r, W.y + Math.sin(a) * r];
 }
-function addBoss(id) {
-  const d = BOSSES[id], [x, y] = [W.x + (Math.random() < .5 ? -1 : 1) * (VW / 2 + 60), W.y - 40];
-  const b = { boss: id, d, x, y, r: d.r, hp: d.hp * W.ST.hp, max: d.hp * W.ST.hp, spd: d.spd, charm: 0, vx: 0, vy: 0, stun: 0, slow: 0, flash: 0, cd: 0, ph: 0, face: -1, act: 'walk', at: 1.6, mv: 0 };
+function addBoss(n) {
+  const id = W.ST.boss[n], d = { ...SLOTS[n], ...BOSSES[id] }, [x, y] = [W.x + (Math.random() < .5 ? -1 : 1) * (VW / 2 + 60), W.y - 40];
+  const b = { boss: id, d, x, y, r: d.r, hp: d.hp * (d.k || 1) * W.ST.hp, max: d.hp * (d.k || 1) * W.ST.hp, spd: d.spd, charm: 0, vx: 0, vy: 0, stun: 0, slow: 0, flash: 0, cd: 0, ph: 0, face: -1, act: 'walk', at: 1.6, mv: 0 };
   W.foes.push(b); if (d.big) { W.boss = b; banner(d.name + '來襲', id); shake(8); sfx('boom'); } else W.boss ||= b;
 }
 function banner(text, ...pics) {
@@ -98,8 +98,8 @@ function hit(e, dmg, kx = 0, ky = 0, o = {}) {
 function kill(e) {
   e.gone = true; W.kills++; if (!W.ultOn) W.ult = Math.min(1, W.ult + (e.boss ? .35 : .0125) * (1 + perm('ult')));
   if (e.boss) {
-    W.loot += BOSS_COIN[e.boss]; fx('boom', e.x, e.y, 2.4); fx('crit', e.x, e.y - 40, 1.6); shake(14); W.stop = .12; sfx('boom');
-    if (e.d.last) { W.over = 'win'; W.overT = 1.6; W.foes.forEach(f => { if (!f.gone) { f.gone = true; W.dead.push(ghost(f)); } }); W.bad.length = 0; W.tele.length = 0; }
+    W.loot += e.d.coin; fx('boom', e.x, e.y, 2.4); fx('crit', e.x, e.y - 40, 1.6); shake(14); W.stop = .12; sfx('boom');
+    if (e.d.last) { W.over = 'win'; W.overT = 1.6; W.foes.forEach(f => { if (!f.gone) { f.gone = true; W.dead.push(ghost(f)); } }); W.bad.length = W.tele.length = W.burn.length = 0; }
     else { W.items.push({ k: 'chest', x: e.x, y: e.y }); for (let i = 0; i < 10; i++) gem(e.x + rand(-50, 50), e.y + rand(-35, 35), e.d.xp / 10); }
     if (W.boss === e) W.boss = W.foes.find(f => f.boss && !f.gone) || null;
   } else {
@@ -212,6 +212,15 @@ function foeStep(e, dt) {
   e.x += dx / d * sp * go * dt; e.y += dy / d * sp * go * dt; e.ph += dt * sp * .16 * Math.abs(go);
   if (!e.d.range && e.cd <= 0 && Math.abs(dx) < e.r + 13 && Math.abs(dy) < e.r + 8) { e.cd = .8; hurt(e.d.dmg * (1.2 + W.t / 300)); }
 }
+// 法術型招式。mark＝地上先出紅圈，時間到才打下來
+const mark = (x, y, r, T, d, then) => W.tele.push({ k: 'ring', x, y, r, t: 0, T, go(q) { then(q); if (inR({ x: W.x, y: W.y, r: 5 }, q.x, q.y, q.r)) hurt(d); } });
+const SPELLS = {
+  spiral: true,
+  volley(b, D, rage, a) { const n = rage ? 7 : 5; for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * .19; W.bad.push({ k: 'arrow', x: b.x, y: b.y - 22, vx: Math.cos(q) * 235, vy: Math.sin(q) * 235, d: D.dmg * .65, r: 8, t: 0 }); } sfx('hit'); },
+  bolts(b, D, rage) { const n = D.last ? rage ? 8 : 5 : 3; for (let i = 0; i < n; i++) { const a = rand(0, TAU), l = i ? rand(50, 150) : 0; mark(W.x + Math.cos(a) * l, W.y + Math.sin(a) * l / KY, 50, .8 + i * .15, D.dmg, q => { fx('bolt', q.x, q.y, 1.25); fx('quake', q.x, q.y, .5, { sy: .7, sp: 2 }); shake(3); sfx('boom'); }); } },
+  burn(b, D, rage) { const n = D.last ? rage ? 6 : 4 : 3; for (let i = 0; i < n; i++) { const a = rand(0, TAU), l = i ? rand(60, 165) : 0; mark(W.x + Math.cos(a) * l, W.y + Math.sin(a) * l / KY, 56, .85 + i * .12, D.dmg * .8, q => { fx('boom', q.x, q.y - 12, 1.1, { sp: 1.5 }); W.burn.push({ x: q.x, y: q.y, r: 50, t: 0, T: 4, k: .5, d: D.dmg * .4 }); sfx('boom'); }); } },
+  call(b, D, rage) { const n = D.last ? rage ? 12 : 9 : 6; fx('dark', b.x, b.y, .8, { sp: 2 }); for (let i = 0; i < n && W.foes.length < 170; i++) { const a = i / n * TAU; addFoe(i % 3 ? 'grunt' : 'spear', b.x + Math.cos(a) * 80, b.y + Math.sin(a) * 60); } },
+};
 function bossStep(b, dt, dx, dy, d, sp) {
   const D = b.d, rage = D.last && b.hp < b.max * .5; b.at -= dt; b.ph += dt * 7;
   const tele = o => { const T = Object.assign({ t: 0, T: o.T }, o); W.tele.push(T); b.tele = T; b.at = o.T; };
@@ -219,14 +228,19 @@ function bossStep(b, dt, dx, dy, d, sp) {
     b.face = dx > 0 ? 1 : -1; if (d > 40) { b.x += dx / d * sp * dt * (d > 420 ? 2.6 : 1); b.y += dy / d * sp * dt * (d > 420 ? 2.6 : 1); }
     if (b.at <= 0 && d < 420) {
       b.act = D.moves[b.mv++ % D.moves.length]; const T = rage ? .62 : .85, a = Math.atan2(dy, dx);
-      if (b.act === 'charge') tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T }); if (b.act === 'slam') tele({ k: 'ring', x: W.x, y: W.y, r: 105, T: T + .1 }); if (b.act === 'spin') tele({ k: 'ring', x: b.x, y: b.y, r: 145, T }); if (b.act === 'ring') tele({ k: 'ring', x: b.x, y: b.y, r: 60, T: T * .8 });
+      if (SPELLS[b.act]) tele({ k: 'ring', x: b.x, y: b.y, r: 46, T: T * .7 }); if (b.act === 'charge') tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T }); if (b.act === 'slam') tele({ k: 'ring', x: W.x, y: W.y, r: 105, T: T + .1 }); if (b.act === 'spin') tele({ k: 'ring', x: b.x, y: b.y, r: 145, T }); if (b.act === 'ring') tele({ k: 'ring', x: b.x, y: b.y, r: 60, T: T * .8 });
     }
   } else if (b.act === 'dash') {
     b.x += b.dx * 640 * dt; b.y += b.dy * 640 * dt; W.puffs.push({ x: b.x, y: b.y - 6, r: 18, t: 0, T: .4 });
     if (!b.hitOnce && Math.abs(dx) < b.r + 16 && Math.abs(dy) < b.r + 6) { b.hitOnce = true; hurt(D.dmg * 1.25); }
     if (b.at <= 0) { if (rage && b.again-- > 0) { const a = Math.atan2(dy, dx); b.act = 'charge'; tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T: .42 }); } else rest(); }
+  } else if (b.act === 'spin2') {   // 旋轉彈幕：站定連續放火球
+    if ((b.em -= dt) <= 0) { b.em = .11; b.sa += .3; for (let i = 0; i < (rage ? 3 : 2); i++) { const a = b.sa + i / (rage ? 3 : 2) * TAU; W.bad.push({ k: 'fire', x: b.x, y: b.y - 20, vx: Math.cos(a) * 135, vy: Math.sin(a) * 135, d: D.dmg * .55, r: 9, t: 0 }); } }
+    if (b.at <= 0) rest();
   } else if (b.at <= 0) {
     const T = b.tele;
+    if (b.act === 'spiral') { b.act = 'spin2'; b.at = rage ? 2 : 1.5; b.em = 0; b.sa = Math.atan2(dy, dx) + .5; return; }
+    if (SPELLS[b.act]) { SPELLS[b.act](b, D, rage, Math.atan2(dy, dx)); shake(4); rest(); return; }
     if (b.act === 'charge') { b.act = 'dash'; b.at = .5; b.dx = Math.cos(T.a); b.dy = Math.sin(T.a); b.face = b.dx > 0 ? 1 : -1; b.hitOnce = false; b.again ??= 2; }
     else {
       if (b.act === 'slam') { b.x = T.x; b.y = T.y - 4; fx('quake', T.x, T.y, 1, { sy: 1.6, sp: 1.6 }); fx('cleave', T.x, T.y, 1.7, { sp: 2 }); }
@@ -250,10 +264,10 @@ function step(dt, mx, my) {
   if (W.later && (W.later.t -= dt) <= 0) { const f = W.later.f; W.later = null; f(); }
   attack(dt); skills(dt); ultStep(dt);
   // 出兵
-  const t = W.t; for (const id in BOSSES) if (!W['b_' + id] && t >= BOSSES[id].at) { W['b_' + id] = 1; addBoss(id); }
+  const t = W.t; while (W.bossI < 4 && t >= SLOTS[W.bossI].at) addBoss(W.bossI++);
   if (W.ring < RINGS.length && t >= RINGS[W.ring][0]) { const [, n, k] = RINGS[W.ring++]; const r = Math.hypot(VW, VH) * .5; for (let i = 0; i < n; i++) addFoe(k, W.x + Math.cos(i / n * TAU) * r, W.y + Math.sin(i / n * TAU) * r); banner('敵軍包圍'); }
-  const lim = crowd(t) * (W.b_lvbu ? .55 : 1); W.spawn += spawnRate(t) * dt * (W.b_lvbu ? .55 : W.foes.length < lim * .4 ? 1.8 : 1);
-  while (W.spawn >= 1) { W.spawn--; if (W.foes.length >= lim) continue; let mix = MIX[0][1]; for (const q of MIX) if (t >= q[0]) mix = q[1]; let s = Object.values(mix).reduce((a, b) => a + b) * Math.random(), k; for (k in mix) if ((s -= mix[k]) <= 0) break; addFoe(k, ...edge()); }
+  const fin = W.bossI > 3, lim = crowd(t) * (fin ? .55 : 1); W.spawn += spawnRate(t) * dt * (fin ? .55 : W.foes.length < lim * .4 ? 1.8 : 1);
+  while (W.spawn >= 1) { W.spawn--; if (W.foes.length >= lim) continue; let mix = MIX[0][1]; for (const q of MIX) if (t >= q[0]) mix = q[1]; const wt = k => mix[k] * (W.ST.mix[k] || 1); let s = Object.keys(mix).reduce((a, k) => a + wt(k), 0) * Math.random(), k; for (k in mix) if ((s -= wt(k)) <= 0) break; addFoe(k, ...edge()); }
   const F = W.foes; for (const e of F) if (!e.gone) foeStep(e, dt);
   for (let i = 0; i < F.length; i++) { const a = F[i]; if (a.gone) continue; for (let j = i + 1; j < F.length; j++) { const b = F[j], dx = b.x - a.x, dy = (b.y - a.y) * 1.3, r = (a.r + b.r) * .92; if (dx > r || dx < -r || dy > r || dy < -r || b.gone) continue; const q = dx * dx + dy * dy; if (q < r * r && q > .01) { const l = Math.sqrt(q), p = (r - l) / l * .25; if (!a.boss) { a.x -= dx * p; a.y -= dy * p; } if (!b.boss) { b.x += dx * p; b.y += dy * p; } } } }
   // 飛行物
@@ -261,6 +275,7 @@ function step(dt, mx, my) {
   for (const s of W.shots) { s.t += dt; if (s.homing) { if (!s.tg || s.tg.gone || s.seen.has(s.tg)) s.tg = near(s.x, s.y, 320, s.seen); if (s.tg) { const v = Math.hypot(s.vx, s.vy), dx = s.tg.x - s.x, dy = s.tg.y - 12 - s.y, l = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 7); s.vx += (dx / l * v - s.vx) * k; s.vy += (dy / l * v - s.vy) * k; const n = v / (Math.hypot(s.vx, s.vy) || 1); s.vx *= n; s.vy *= n; } } s.x += s.vx * dt; s.y += s.vy * dt; if (s.k === 'tornado' && s.t % .4 < dt) s.seen.clear(); for (const e of F) { if (e.gone || s.pierce <= 0 || s.seen.has(e)) continue; const dx = e.x - s.x, dy = e.y - 12 - s.y, r = s.r + e.r; if (dx * dx + dy * dy < r * r) { s.seen.add(e); s.pierce--; if (s.burst) { fx('ice', s.x, s.y + 8, s.burst / 118, { sy: s.burst / 80, sp: 2.6 }); blast(s.x, s.y + 12, s.burst, s.d, s.push, { slow: s.slow }); break; } const v = Math.hypot(s.vx, s.vy); hit(e, s.d, s.vx / v * s.push, s.vy / v * s.push); } } }
   W.shots = W.shots.filter(s => s.t < s.life && s.pierce > 0);
   for (const s of W.bad) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; if (Math.abs(s.x - W.x) < s.r + 9 && Math.abs(s.y - (W.y - 18)) < s.r + 13) { if (W.inv <= 0) hurt(s.d); s.t = 99; } } W.bad = W.bad.filter(s => s.t < 5);
+  for (const z of W.burn) { z.t += dt; z.k -= dt; if (z.k <= 0 && inR({ x: W.x, y: W.y, r: 4 }, z.x, z.y, z.r)) { z.k = .6; if (W.inv <= 0) hurt(z.d); } } W.burn = W.burn.filter(z => z.t < z.T);
   for (const z of W.zones) { z.t += dt; if ((z.tick -= dt) <= 0) { z.tick = .3; blast(z.x, z.y, z.r, z.d, 0, { stun: .4, slow: .8, quiet: true }); } } W.zones = W.zones.filter(z => z.t < z.T);
   // 撿東西
   const pr = 58 * (1 + lvl('boots') * .3) * (1 + perm('mag'));
@@ -272,7 +287,7 @@ function step(dt, mx, my) {
 function ageing(dt) {
   W.hearts -= dt;
   for (const a of ['nums', 'dead', 'puffs']) for (const n of W[a]) n.t += dt; W.nums = W.nums.filter(n => n.t < .7); W.dead = W.dead.filter(n => n.t < .45); W.puffs = W.puffs.filter(n => n.t < n.T).slice(-60);
-  for (const T of W.tele) T.t += dt; W.tele = W.tele.filter(T => T.t < T.T);
+  for (const T of W.tele) { T.t += dt; if (T.go && T.t >= T.T && !W.over) T.go(T); } W.tele = W.tele.filter(T => T.t < T.T);
   for (const f of W.fx) { if (f.bite) { f.t += dt; f.end = f.t > .3; continue; } f.t += dt * 1000 * f.sp; const q = META.fx[f.n].f; while (f.i < q.length && f.t > q[f.i][6]) f.t -= q[f.i++][6]; f.end = f.i >= q.length; } W.fx = W.fx.filter(f => !f.end);
   W.shake = Math.max(0, W.shake - dt * 28);
 }
@@ -305,9 +320,9 @@ function payout() { if (!W || W.paid) return 0; W.paid = true; const c = Math.ro
 function finish() {
   if (mode === 'end') return; mode = 'end'; const win = W.over === 'win', fresh = win && SAVE.stage === SAVE.open - 1 && SAVE.open < STAGES.length, was = STAGES.indexOf(W.ST), got = payout();
   if (fresh) { SAVE.open++; SAVE.stage++; save(); }
-  $('endC').textContent = `+${got}`; $('endU').textContent = fresh ? `解鎖第 ${SAVE.stage + 1} 關「${STAGES[SAVE.stage].name}」` : ''; $('endU').hidden = !fresh; $('again').textContent = fresh ? `挑戰第 ${SAVE.stage + 1} 關` : '再來一場'; shopUI(); sfx(win ? 'win' : 'lose'); let best = {}; try { best = JSON.parse(localStorage.getItem('musou-best') || '{}'); } catch {}
+  $('endC').textContent = `+${got}`; $('endU').textContent = fresh ? `解鎖第 ${SAVE.stage + 1} 關「${STAGES[SAVE.stage].name}」` : ''; $('endU').hidden = !fresh; againT = fresh ? `挑戰第 ${SAVE.stage + 1} 關` : '再來一場'; startUI(); shopUI(); sfx(win ? 'win' : 'lose'); let best = {}; try { best = JSON.parse(localStorage.getItem('musou-best') || '{}'); } catch {}
   const b = best[W.id] || 0, rec = W.kills > b; if (rec) { best[W.id] = W.kills; try { localStorage.setItem('musou-best', JSON.stringify(best)); } catch {} }
-  $('endT').textContent = win ? '大破呂布' : '敗下陣來'; $('endG').textContent = `第 ${was + 1} 關 ${W.ST.name}`; $('endS').textContent = win ? `${W.H.name}守住了這片戰場` : W.b_lvbu ? '差一點就能打倒呂布' : `撐了 ${mmss(W.t)}，呂布在 5:00 登場`;
+  $('endT').textContent = win ? `大破${lastBoss(was)}` : '敗下陣來'; $('endG').textContent = `第 ${was + 1} 關 ${W.ST.name}`; $('endS').textContent = win ? `${W.H.name}守住了這片戰場` : W.bossI > 3 ? `差一點就能打倒${lastBoss(was)}` : `撐了 ${mmss(W.t)}，${lastBoss(was)}在 5:00 登場`;
   $('endN').replaceChildren(...[['擊敗', W.kills], ['時間', mmss(W.t)], ['等級', W.lv]].map(([a, v]) => { const d = document.createElement('div'), s = document.createElement('small'), q = document.createElement('b'); q.textContent = v; s.textContent = a; d.append(q, s); return d; }));
   $('endB').textContent = rec ? '新紀錄！' : `${W.H.name}最佳紀錄：擊敗 ${b}`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', win); show('end');
 }
@@ -326,8 +341,8 @@ function shopUI() {
 }
 function refund() { if (!sure) { sure = 1; shopUI(); return; } sure = 0; for (const k in PERMS) { while (SAVE.up[k] > 0) SAVE.coin += permCost(k, --SAVE.up[k]); } save(); shopUI(); }
 let stTimer = 0, hinting = false;
-function stageUI(msg) { clearTimeout(stTimer); if (msg) stTimer = setTimeout(() => stageUI(), 1500); $('stN').textContent = msg ? '尚未解鎖' : `第 ${SAVE.stage + 1} 關`; $('stT').textContent = msg || STAGES[SAVE.stage].name; $('stL').disabled = !msg && SAVE.stage === 0; hinting = !!msg; $('stR').disabled = SAVE.stage === STAGES.length - 1; $('stR').classList.toggle('lock', SAVE.stage >= SAVE.open - 1); }
-const goStage = d => { if (hinting && d < 0) return stageUI(); const n = SAVE.stage + d; if (n < 0 || n >= STAGES.length) return; if (n >= SAVE.open) return stageUI('先打倒呂布'); SAVE.stage = n; save(); stageUI(); };
+function stageUI(msg) { clearTimeout(stTimer); if (msg) stTimer = setTimeout(() => stageUI(), 1500); $('stN').textContent = msg ? '尚未解鎖' : `第 ${SAVE.stage + 1} 關・${lastBoss(SAVE.stage)}`; $('stT').textContent = msg || STAGES[SAVE.stage].name; $('stL').disabled = !msg && SAVE.stage === 0; hinting = !!msg; $('stR').disabled = SAVE.stage === STAGES.length - 1; $('stR').classList.toggle('lock', SAVE.stage >= SAVE.open - 1); startUI(); }
+const goStage = d => { if (hinting && d < 0) return stageUI(); const n = SAVE.stage + d; if (n < 0 || n >= STAGES.length) return; if (n >= SAVE.open) return stageUI(`先打倒${lastBoss(SAVE.stage)}`); SAVE.stage = n; save(); stageUI(); };
 $('stL').onclick = () => goStage(-1); $('stR').onclick = () => goStage(1); $('refund').onclick = refund; $('shopX').onclick = () => { $('shop').hidden = true; }; for (const b of document.querySelectorAll('.toShop')) b.onclick = () => { sure = 0; shopUI(); $('shop').hidden = false; };
 let found = null; const lvSum = u => Object.values(u).reduce((a, b) => a + b, 0), sumUp = d => `銅錢 ${d.coin.toLocaleString('en-US')}、解鎖到第 ${d.open} 關、強化共 ${lvSum(d.up)} 級`;
 function openCode() { found = null; $('codeOut').value = saveCode(); $('codeNow').textContent = sumUp(SAVE); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeLoad').disabled = true; $('codeCopy').textContent = '複製存檔碼'; $('code').hidden = false; }
@@ -373,6 +388,7 @@ function draw() {
   // 地面層
   for (const z of W.zones) { g.globalAlpha = .3; g.fillStyle = '#dfe4ec'; ell(z.x, z.y, z.r); g.fill(); g.globalAlpha = 1; }
   for (const q of W.tele) { const k = q.t / q.T; g.save(); if (q.k === 'ring') { g.fillStyle = 'rgba(217,60,40,.24)'; ell(q.x, q.y, q.r); g.fill(); g.lineWidth = 3; g.strokeStyle = '#d93c28'; g.stroke(); g.fillStyle = 'rgba(217,60,40,.38)'; ell(q.x, q.y, q.r * k); g.fill(); } else { g.translate(q.x, q.y); g.rotate(q.a); g.fillStyle = 'rgba(217,60,40,.24)'; g.fillRect(0, -q.w / 2, q.len, q.w); g.fillStyle = 'rgba(217,60,40,.38)'; g.fillRect(0, -q.w / 2, q.len * k, q.w); g.lineWidth = 3; g.strokeStyle = '#d93c28'; g.strokeRect(0, -q.w / 2, q.len, q.w); } g.restore(); }
+  for (const z of W.burn) { const a = Math.min(1, z.t * 5, (z.T - z.t) * 2); g.globalAlpha = .32 * a; g.fillStyle = '#e8501e'; ell(z.x, z.y, z.r); g.fill(); g.globalAlpha = a; frameFx('fire', 15 + (z.t * 16 | 0) % 12, z.x, z.y, z.r / 76, z.r / 76 * 2); g.globalAlpha = 1; }
   if (lvl('fire')) { const r = 62 + lvl('fire') * 11; g.fillStyle = 'rgba(240,110,30,.16)'; ell(W.x, W.y, r); g.fill(); frameFx('fire', 15 + (W.t * 16 | 0) % 12, W.x, W.y, r / 76, r / 76 * 2); }
   for (const f of W.fx) if (f.foot) drawFx(f);
   for (const q of W.gems) if (on(q.x, q.y, 20)) { const b = q.f ? 0 : Math.sin(W.t * 4 + q.x) * 1.5; g.drawImage(ART.gem[q.v >= 5 ? 2 : q.v >= 2 ? 1 : 0], q.x - 6, q.y - 13 + b, 12, 14.7); }
@@ -420,11 +436,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 function input() { if (stick.on) return [stick.mx, stick.my]; const x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0); return [x, y]; }
 function pause() { if (mode !== 'play') return; mode = 'pause'; stick.on = false; show('pause'); }
 $('ult').addEventListener('pointerdown', e => { e.preventDefault(); castUlt(); }); $('pauseB').onclick = pause; $('go').onclick = $('chestB').onclick = () => { if (mode === 'chest' && performance.now() - openAt < 400) return; if (pend > 0) levelUp(); else resume(); };
-const start = id => { audioOn(); newGame(id); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); const t = $('tip'); t.hidden = false; setTimeout(() => { t.hidden = true; }, 4500); };
-const title = () => { payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(hero); };
+const start = id => { audioOn(); newGame(id); Object.assign(ART, W.ST === STAGES[0] ? HOME : buildStage(W.ST.art)); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); const t = $('tip'); t.hidden = false; setTimeout(() => { t.hidden = true; }, 4500); };
+const title = () => { Object.assign(ART, HOME); payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(hero); };
 $('start').onclick = () => start(hero); $('again').onclick = () => start(W.id); for (const b of document.querySelectorAll('.home')) b.onclick = title;
 const muteUI = () => { for (const b of document.querySelectorAll('.mute')) b.textContent = muted ? '聲音：關' : '聲音：開'; if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
-function choose(id) { hero = id; const H = HEROES[id], B = $('start'); B.disabled = !loaded(id); B.textContent = B.disabled ? '準備中' : '出陣'; loadHero(id).then(() => { if (hero === id) { B.disabled = false; B.textContent = '出陣'; } }); $('hName').textContent = H.name; $('hRole').textContent = H.role; $('hDesc').textContent = H.desc; $('hUlt').textContent = `大招「${H.ult}」：${H.ultDesc}`; for (const b of $('roster').children) b.setAttribute('aria-pressed', b.dataset.id === id); stageT = 0; }
+function choose(id) { hero = id; const H = HEROES[id]; startUI(); loadHero(id).then(startUI); $('hName').textContent = H.name; $('hRole').textContent = H.role; $('hDesc').textContent = H.desc; $('hUlt').textContent = `大招「${H.ult}」：${H.ultDesc}`; for (const b of $('roster').children) b.setAttribute('aria-pressed', b.dataset.id === id); stageT = 0; }
 const face = (src, label, fn) => { const b = document.createElement('button'), i = new Image(); if (src) { i.src = src; i.alt = ''; b.append(i); } else b.textContent = '？'; b.setAttribute('aria-label', label); b.title = label; b.onclick = fn; return b; };
 $('roster').append(...Object.keys(HEROES).map(id => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => choose(id)); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => { const L = Object.keys(HEROES).filter(k => k !== hero); choose(L[Math.random() * L.length | 0]); }));
 
@@ -456,7 +472,11 @@ function loop(now) {
 const loadImg = f => IMG[f] ? Promise.resolve() : new Promise((res, rej) => { const i = new Image(); let tries = 0; i.onload = () => { IMG[f] = i; res(); }; i.onerror = () => { if (++tries < 4) setTimeout(() => { i.src = `assets/${f}.webp?${tries}`; }, 600 * tries); else rej(new Error(f)); }; i.src = `assets/${f}.webp`; });
 const sheets = id => Object.keys(META.art[id]).map(a => `${id}_${a}`), loaded = id => sheets(id).every(f => IMG[f]), waits = {};
 function loadHero(id) { return waits[id] ||= Promise.all(sheets(id).map(loadImg)).catch(() => { delete waits[id]; if (hero === id) $('start').textContent = '載入失敗，再點一次角色'; return new Promise(() => {}); }); }
-const files = [...sheets(hero), ...TRIO, ...Object.keys(BOSSES), ...Object.keys(META.fx).map(k => 'fx_' + k)]; let done = 0;   // 開場只載共用圖和第一位主角，其他人選到才載
-Promise.all(files.map(f => loadImg(f).then(() => { $('bar').style.transform = `scaleX(${++done / files.length})`; }))).then(() => { ART = buildArt(); $('load').remove(); title(); requestAnimationFrame(loop); }, () => { $('loadT').textContent = '圖片載入失敗，請重新整理頁面'; });
-window.__musou = { loadHero, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
+// 每關的魔王圖選到那關才載入，沒網路就每 3 秒重試
+let againT = '再來一場'; const stWait = {}, stageOk = i => STAGES[i].boss.every(k => IMG[k]);
+const loadStage = i => stWait[i] ||= (async () => { await 0; while (!stageOk(i)) { try { await Promise.all(STAGES[i].boss.map(loadImg)); } catch { await new Promise(r => setTimeout(r, 3000)); } } startUI(); })();
+function startUI() { loadStage(SAVE.stage); const st = stageOk(SAVE.stage), ok = st && loaded(hero); $('start').disabled = !ok; $('start').textContent = ok ? '出陣' : '準備中'; $('again').disabled = !st; $('again').textContent = st ? againT : '準備中'; }
+const files = [...sheets(hero), ...TRIO, ...STAGES[SAVE.stage].boss, ...Object.keys(META.fx).map(k => 'fx_' + k)]; let done = 0;   // 開場只載共用圖和第一位主角，其他人選到才載
+Promise.all(files.map(f => loadImg(f).then(() => { $('bar').style.transform = `scaleX(${++done / files.length})`; }))).then(() => { ART = Object.assign(buildArt(), HOME = buildStage(STAGES[0].art)); $('load').remove(); title(); requestAnimationFrame(loop); }, () => { $('loadT').textContent = '圖片載入失敗，請重新整理頁面'; });
+window.__musou = { loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
 }

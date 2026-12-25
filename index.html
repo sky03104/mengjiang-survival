@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>萌將生存</title>
-<meta name="claude:search" content="三國題材的割草生存小遊戲，手機直向單手玩。玩家從十三位主將挑一位，拖曳走位、自動攻擊，升級三選一，召喚劉關張當援軍，最後打倒呂布。畫面是夕陽戰場與 Q 版三國角色。類型：survivor-like、roguelite、horde survival。">
+<meta name="claude:search" content="三國題材的割草生存小遊戲，手機直向單手玩。玩家從十三位主將挑一位，拖曳走位、自動攻擊，升級三選一，召喚劉關張當援軍，六個關卡各有四位魔王。畫面是夕陽戰場與 Q 版三國角色。類型：survivor-like、roguelite、horde survival。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@900&display=swap">
@@ -65,7 +65,7 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 .go{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;align-items:stretch}
 #stage-pick{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;background:var(--paper2);border-radius:14px;text-align:center}
 #stage-pick button{height:58px;background:none;font-weight:900;font-size:26px;color:var(--red2)}#stage-pick button:disabled{opacity:.25}#stage-pick .lock{opacity:.4}
-#stage-pick small{display:block;font-size:13px;font-weight:700;color:var(--soft);line-height:1.3}#stage-pick b{display:block;font-weight:900;font-size:16px;line-height:1.25;white-space:nowrap}
+#stage-pick small{white-space:nowrap;display:block;font-size:13px;font-weight:700;color:var(--soft);line-height:1.3}#stage-pick b{display:block;font-weight:900;font-size:16px;line-height:1.25;white-space:nowrap}
 #shop{background:#2a1710f2}#shop .bal{display:flex;justify-content:center;align-items:center;gap:8px;color:#ffe9ad;font-weight:900;font-size:21px}
 #perms{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .perm{display:grid;gap:4px;text-align:left;background:var(--paper);border-radius:13px;padding:9px 10px;box-shadow:0 4px 0 #b9a77f}
@@ -130,6 +130,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <div class="cbox"><b>讀取別支手機的進度</b><textarea id="codeIn" rows="3" placeholder="把存檔碼貼在這裡" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="貼上存檔碼"></textarea><p id="codeMsg" role="status"></p><button id="codeLoad" class="sub" disabled>讀取這份存檔</button></div>
   <button id="codeX" class="sub">返回</button></div></section>
 <div id="load"><h1>萌將生存</h1><i><b id="bar"></b></i><span id="loadT">載入中</span></div>
-<script src="meta.js"></script><script src="data.js"></script><script src="art.js"></script><script src="game.js"></script>
+<script src="meta.js?v=9"></script><script src="data.js?v=9"></script><script src="art.js?v=9"></script><script src="game.js?v=9"></script>
 </body>
 </html>
