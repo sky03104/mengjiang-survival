@@ -42,7 +42,7 @@ const SLOTS = [
   { hp: 4200,  spd: 56, dmg: 20, r: 26, h: 108, xp: 60, at: 245, gap: 2.8, coin: 60 },
   { hp: 25000, spd: 62, dmg: 26, r: 36, h: 150, xp: 0,  at: 300, gap: 1.9, coin: 200, big: true, last: true },
 ];
-// 招式：charge 衝鋒、slam 跳劈、spin 橫掃、ring 火球圈、volley 連射、bolts 落雷、burn 火攻、call 召兵、spiral 旋轉彈幕。k 是血量倍率
+// 招式：charge 衝鋒、slam 跳劈、spin 橫掃、ring 火球圈、volley 連射、bolts 落雷、burn 火攻、call 召兵、spiral 旋轉彈幕、trap 八方陣、breath 吐息。k 是血量倍率，combo 是固定連衝次數
 const BOSSES = {
   yuji:      { name: '于吉',   moves: ['bolts'] },
   yanliang:  { name: '顏良',   moves: ['slam', 'charge'] },
@@ -68,6 +68,22 @@ const BOSSES = {
   guojia:    { name: '郭嘉',   moves: ['bolts', 'ring'] },
   xunyu:     { name: '荀彧',   moves: ['call', 'bolts'] },
   simayi:    { name: '司馬懿', moves: ['spiral', 'bolts', 'burn', 'call', 'ring'] },
+  lusu:      { name: '魯肅',   moves: ['call', 'volley'] },
+  sunce:     { name: '孫策',   moves: ['charge', 'slam'], k: .62 },
+  daqiao:    { name: '大喬',   moves: ['spiral', 'ring'] },
+  sunquan:   { name: '孫權',   moves: ['burn', 'call', 'volley', 'spiral'], k: .55 },
+  guanping:  { name: '關平',   moves: ['spin', 'charge'] },
+  huangzhong: { name: '黃忠',  moves: ['volley', 'volley', 'bolts'], k: .85 },
+  jiangwei:  { name: '姜維',   moves: ['charge', 'volley'], combo: 1 },
+  zhaoyun:   { name: '趙雲',   moves: ['charge', 'spin', 'charge', 'volley'], combo: 2, k: .88 },
+  pangtong:  { name: '龐統',   moves: ['burn', 'bolts'] },
+  golemb:    { name: '寒晶石魔', moves: ['slam', 'ring', 'trap'], h: 122, k: .8 },
+  xiaoqiao:  { name: '小喬',   moves: ['spiral', 'volley'] },
+  zhugeliang: { name: '諸葛亮', moves: ['trap', 'bolts', 'spiral', 'trap', 'burn'], k: .7 },
+  golemr:    { name: '熔岩石魔', moves: ['burn', 'slam'], h: 108 },
+  ape:       { name: '金鬃巨猿', moves: ['slam', 'spin', 'charge'], h: 140 },
+  serpent:   { name: '幻彩蛟龍', moves: ['spiral', 'bolts'], h: 128 },
+  dragon:    { name: '赤煉魔龍', moves: ['breath', 'ring', 'burn', 'breath', 'slam', 'call'], h: 146, r: 44 },
 };
 // 強化：seal 是圖示印章上的字；ally 是援軍
 const UPS = {
@@ -112,7 +128,7 @@ const PERMS = {
   mag:   { name: '聚寶', seal: '聚', base: 40, add: .1,   txt: v => `撿取範圍 +${v}%` },
   coin:  { name: '財運', seal: '財', base: 70, add: .08,  txt: v => `銅錢 +${v}%` },
 };
-const PERM_MAX = 10, permCost = (k, l) => Math.round(PERMS[k].base * (l + 1) ** 1.35 / 5) * 5;
+const PERM_MAX = 15, permCost = (k, l) => Math.round(PERMS[k].base * (l + 1) ** 1.35 / 5) * 5;
 // 打倒最後的魔王開下一關。hp／dmg 是敵人倍率，coin 是銅錢倍率，mix 是兵種權重倍率，art 是地圖和軍服配色
 const STAGES = [
   { name: '黃巾之亂', hp: 1,    dmg: 1,    coin: 1,   boss: ['yuji', 'yanliang', 'wenchou', 'zhangjiao'], mix: {},
@@ -127,6 +143,14 @@ const STAGES = [
     art: { base: '#5c8a86', dark: '#517d7a', lite: '#6b9a95', path: '#8a9a78', tuft: ['#406a68', '#8db8b0'], dot: ['#cfe8e0', '#f0a050', '#7fb0a8'], bush: ['#2f5a4c', '#3f6f5c', '#5a8c74'], flag: '#b8332a', word: '吳', hat: '#e05a3a', cloth: '#b04a30' } },
   { name: '五丈原',   hp: 2.4,  dmg: 2,    coin: 4,   boss: ['caopi', 'guojia', 'xunyu', 'simayi'], mix: { rider: 1.6, shield: 1.6, archer: 1.5 },
     art: { base: '#8a86a3', dark: '#7c7896', lite: '#9b97b3', path: '#a79c9c', tuft: ['#66627f', '#bab6cf'], dot: ['#e6e2f2', '#c9a0c0', '#a8b8d8'], bush: ['#4d4a68', '#625f80', '#7f7b9c'], flag: '#26263f', word: '魏', hat: '#5a68a8', cloth: '#3c3f63' } },
+  { name: '江東爭霸', hp: 2.35, dmg: 1.72, coin: 5,   boss: ['lusu', 'sunce', 'daqiao', 'sunquan'], mix: { archer: 2, spear: 1.5 },
+    art: { base: '#c79a92', dark: '#b88a83', lite: '#d6aba2', path: '#d9c3a0', tuft: ['#9c6e6a', '#ebccc2'], dot: ['#fff0f0', '#f3a6b8', '#e0788e'], bush: ['#c56b85', '#dc8aa0', '#f2b3c2'], flag: '#8f1f2a', word: '孫', hat: '#c9303e', cloth: '#8a2a38' } },
+  { name: '定軍山',   hp: 2.45, dmg: 1.8, coin: 6,   boss: ['guanping', 'huangzhong', 'jiangwei', 'zhaoyun'], mix: { spear: 2, shield: 1.6 },
+    art: { base: '#c3ccd6', dark: '#b2bdc9', lite: '#d4dce4', path: '#a9a79c', tuft: ['#8b9aa8', '#eef3f7'], dot: ['#ffffff', '#9fb4c8', '#dfe8ef'], bush: ['#5d7f73', '#7d9e92', '#dfe9ec'], flag: '#2f7a5a', word: '蜀', hat: '#3f9a70', cloth: '#2c6b50' } },
+  { name: '八陣圖',   hp: 2.55, dmg: 1.74, coin: 7.5, boss: ['pangtong', 'golemb', 'xiaoqiao', 'zhugeliang'], mix: { archer: 2, shield: 2 },
+    art: { base: '#567089', dark: '#4b647c', lite: '#637e98', path: '#7a86a0', tuft: ['#3b5168', '#86a4bd'], dot: ['#bfe6ff', '#8fd0e8', '#e8f6ff'], bush: ['#2f5566', '#3f6f80', '#69a0ae'], flag: '#1f5d7a', word: '陣', hat: '#7ad0e8', cloth: '#2f6f8c' } },
+  { name: '魔龍降世', hp: 2.8,  dmg: 2.1, coin: 10,  boss: ['golemr', 'ape', 'serpent', 'dragon'], mix: { rider: 2, shield: 2, archer: 1.5 },
+    art: { base: '#54404a', dark: '#483640', lite: '#624c56', path: '#7a4436', tuft: ['#33252d', '#8a5a58'], dot: ['#ff9a4a', '#ff5a2e', '#ffcf6a'], bush: ['#2e2230', '#463248', '#6a3f52'], flag: '#1c1420', word: '魔', hat: '#e2482e', cloth: '#3d2a3f' } },
 ];
 const lastBoss = i => BOSSES[STAGES[i].boss[3]].name;
 const runCoin = W => W.t / 60 * 18 + W.kills * .05 + W.loot;   // 一局的基本銅錢，還沒乘關卡和財運

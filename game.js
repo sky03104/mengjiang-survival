@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), TAU = 6.2832, KY = 1.45;   // KY：地面有俯角，上下距離要放大才會是圓
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const IMG = {}, WHITE = {}; let ART, HOME, W = null, hero = 'shark', mode = 'load', pend = 0;
+const IMG = {}, WHITE = {}; let ART, HOME, W = null, mystery = false, hero = 'shark', mode = 'load', pend = 0;
 
 /* ── 聲音（全部即時合成，沒有音檔） ── */
 let ac, master, muted = false, lastS = {};
@@ -37,20 +37,21 @@ function music() {
 }
 
 /* ── 存檔：銅錢、永久升級、解鎖關卡（存在玩家自己的瀏覽器） ── */
-let canSave = true; const SAVE = { coin: 0, up: {}, open: 1, stage: 0 };
-try { const d = JSON.parse(localStorage.getItem('musou-save') || '{}'), n = (v, a, b) => Number.isFinite(v) ? clamp(Math.floor(v), a, b) : a; SAVE.coin = n(d.coin, 0, 1e9); SAVE.open = n(d.open, 1, STAGES.length); SAVE.stage = n(d.stage, 0, SAVE.open - 1); for (const k in PERMS) SAVE.up[k] = n(d.up?.[k], 0, PERM_MAX); } catch { for (const k in PERMS) SAVE.up[k] ||= 0; }
+let canSave = true; const SAVE = { coin: 0, up: {}, open: 1, stage: 0, clear: [] };   // clear[關卡] = { t: 最快秒數, h: 主角 }
+try { const d = JSON.parse(localStorage.getItem('musou-save') || '{}'), n = (v, a, b) => Number.isFinite(v) ? clamp(Math.floor(v), a, b) : a; SAVE.coin = n(d.coin, 0, 1e9); SAVE.open = n(d.open, 1, STAGES.length); SAVE.stage = n(d.stage, 0, SAVE.open - 1); for (const k in PERMS) SAVE.up[k] = n(d.up?.[k], 0, PERM_MAX); STAGES.forEach((_, i) => { const c = d.clear?.[i]; if (c && c.t > 0 && Object.hasOwn(HEROES, c.h)) SAVE.clear[i] = { t: n(c.t, 1, 9999), h: c.h }; }); } catch { for (const k in PERMS) SAVE.up[k] ||= 0; }
 function save() { try { localStorage.setItem('musou-save', JSON.stringify(SAVE)); canSave = true; } catch { canSave = false; } }
 save();
-/* 存檔碼：mj1-銅錢-關卡-八項等級-各主角紀錄-檢查碼，全是小寫英數。
-   依 PERMS、HEROES 的順序存，之後新增項目只能加在最後面，不然舊碼會對錯位。檢查碼只防打錯字，不防作弊。 */
+/* 存檔碼：mj2-銅錢-關卡-八項等級-各主角紀錄-各關最快通關-檢查碼（舊的 mj1 沒有通關那段，一樣讀得到），全是小寫英數。
+   依 PERMS、HEROES、STAGES 的順序存，之後新增項目只能加在最後面，不然舊碼會對錯位。檢查碼只防打錯字，不防作弊。 */
 const readBest = () => { try { return JSON.parse(localStorage.getItem('musou-best') || '{}') || {}; } catch { return {}; } };
 const chk = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36).padStart(7, '0').slice(-5); };
-function saveCode() { const b = readBest(), s = ['mj1', SAVE.coin.toString(36), SAVE.open.toString(36), Object.keys(PERMS).map(k => SAVE.up[k].toString(36)).join(''), Object.keys(HEROES).map(k => (Math.floor(b[k]) || 0).toString(36)).join('.')].join('-'); return s + '-' + chk(s); }
+function saveCode() { const b = readBest(), ids = Object.keys(HEROES), s = ['mj2', SAVE.coin.toString(36), SAVE.open.toString(36), Object.keys(PERMS).map(k => SAVE.up[k].toString(36)).join(''), Object.keys(HEROES).map(k => (Math.floor(b[k]) || 0).toString(36)).join('.'), STAGES.map((_, i) => SAVE.clear[i] ? SAVE.clear[i].t.toString(36) + ids.indexOf(SAVE.clear[i].h).toString(36) : '0').join('.')].join('-'); return s + '-' + chk(s); }
 function readCode(text) {   // 看不懂就回傳 null，不動目前進度
-  const m = /mj1-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z.]+)-([0-9a-z]{5})/.exec(text.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[‐-―−]/g, '-')); if (!m) return null;
-  const s = m[0].slice(0, -6), n = (v, a, b) => clamp(parseInt(v, 36) || 0, a, b); if (chk(s) !== m[5]) return null;
+  const m = /mj(?:1-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z.]+)|2-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z.]+)-([0-9a-z.]+))-([0-9a-z]{5})/.exec(text.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[‐-―−]/g, '-')); if (!m) return null;
+  if (m[5]) for (let i = 1; i < 5; i++) m[i] = m[i + 4];
+  const s = m[0].slice(0, -6), n = (v, a, b) => clamp(parseInt(v, 36) || 0, a, b); if (chk(s) !== m[10]) return null; const clear = [], ids = Object.keys(HEROES); (m[9] || '').split('.').slice(0, STAGES.length).forEach((c, i) => { const h = ids[parseInt(c.slice(-1), 36)], t = n(c.slice(0, -1), 0, 9999); if (c.length > 1 && t && h) clear[i] = { t, h }; });
   const up = {}, best = {}; Object.keys(PERMS).forEach((k, i) => { up[k] = n(m[3][i], 0, PERM_MAX); }); const r = m[4].split('.'); Object.keys(HEROES).forEach((k, i) => { const v = n(r[i], 0, 1e7); if (v) best[k] = v; });
-  return { coin: n(m[1], 0, 1e9), open: n(m[2], 1, STAGES.length), up, best };
+  return { coin: n(m[1], 0, 1e9), open: n(m[2], 1, STAGES.length), up, best, clear };
 }
 const perm = k => SAVE.up[k] * PERMS[k].add;
 
@@ -219,6 +220,8 @@ const SPELLS = {
   volley(b, D, rage, a) { const n = rage ? 7 : 5; for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * .19; W.bad.push({ k: 'arrow', x: b.x, y: b.y - 22, vx: Math.cos(q) * 235, vy: Math.sin(q) * 235, d: D.dmg * .65, r: 8, t: 0 }); } sfx('hit'); },
   bolts(b, D, rage) { const n = D.last ? rage ? 8 : 5 : 3; for (let i = 0; i < n; i++) { const a = rand(0, TAU), l = i ? rand(50, 150) : 0; mark(W.x + Math.cos(a) * l, W.y + Math.sin(a) * l / KY, 50, .8 + i * .15, D.dmg, q => { fx('bolt', q.x, q.y, 1.25); fx('quake', q.x, q.y, .5, { sy: .7, sp: 2 }); shake(3); sfx('boom'); }); } },
   burn(b, D, rage) { const n = D.last ? rage ? 6 : 4 : 3; for (let i = 0; i < n; i++) { const a = rand(0, TAU), l = i ? rand(60, 165) : 0; mark(W.x + Math.cos(a) * l, W.y + Math.sin(a) * l / KY, 56, .85 + i * .12, D.dmg * .8, q => { fx('boom', q.x, q.y - 12, 1.1, { sp: 1.5 }); W.burn.push({ x: q.x, y: q.y, r: 50, t: 0, T: 4, k: .5, d: D.dmg * .4 }); sfx('boom'); }); } },
+  trap(b, D, rage) { const n = 8, r = rage ? 92 : 104, a0 = rand(0, TAU), x = W.x, y = W.y, gap = Math.random() * n | 0; for (let i = 0; i < n; i++) { if (i === gap) continue; const a = a0 + i / n * TAU; mark(x + Math.cos(a) * r, y + Math.sin(a) * r / KY, 40, .9, D.dmg * .75, q => fx('ice', q.x, q.y, .5, { sy: .7, sp: 2 })); } mark(x, y, 62, 1.5, D.dmg, q => { fx('bolt', q.x, q.y, 1.5); fx('quake', q.x, q.y, .7, { sy: 1, sp: 2 }); shake(6); sfx('boom'); }); },
+  breath(b, D, rage) { const T = b.tele, c = Math.cos(T.a), s = Math.sin(T.a), dx = W.x - T.x, dy = W.y - T.y, l = dx * c + dy * s; if (l > -20 && l < T.len && Math.abs(dy * c - dx * s) < T.w / 2 + 6) hurt(D.dmg * 1.4); for (let i = 1; i < 7; i++) { const x = T.x + c * i * 64, y = T.y + s * i * 64; fx('boom', x, y - 10, 1.1, { sp: 1.3 + i * .1 }); if (i % 2 || rage) W.burn.push({ x, y, r: 44, t: 0, T: rage ? 3.5 : 2.5, k: .5, d: D.dmg * .35 }); } shake(12); sfx('boom'); },
   call(b, D, rage) { const n = D.last ? rage ? 12 : 9 : 6; fx('dark', b.x, b.y, .8, { sp: 2 }); for (let i = 0; i < n && W.foes.length < 170; i++) { const a = i / n * TAU; addFoe(i % 3 ? 'grunt' : 'spear', b.x + Math.cos(a) * 80, b.y + Math.sin(a) * 60); } },
 };
 function bossStep(b, dt, dx, dy, d, sp) {
@@ -228,12 +231,12 @@ function bossStep(b, dt, dx, dy, d, sp) {
     b.face = dx > 0 ? 1 : -1; if (d > 40) { b.x += dx / d * sp * dt * (d > 420 ? 2.6 : 1); b.y += dy / d * sp * dt * (d > 420 ? 2.6 : 1); }
     if (b.at <= 0 && d < 420) {
       b.act = D.moves[b.mv++ % D.moves.length]; const T = rage ? .62 : .85, a = Math.atan2(dy, dx);
-      if (SPELLS[b.act]) tele({ k: 'ring', x: b.x, y: b.y, r: 46, T: T * .7 }); if (b.act === 'charge') tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T }); if (b.act === 'slam') tele({ k: 'ring', x: W.x, y: W.y, r: 105, T: T + .1 }); if (b.act === 'spin') tele({ k: 'ring', x: b.x, y: b.y, r: 145, T }); if (b.act === 'ring') tele({ k: 'ring', x: b.x, y: b.y, r: 60, T: T * .8 });
+      if (b.act === 'breath') tele({ k: 'line', x: b.x, y: b.y - 6, a, len: 420, w: 84, T: T * 1.15 }); else if (SPELLS[b.act]) tele({ k: 'ring', x: b.x, y: b.y, r: 46, T: T * .7 }); if (b.act === 'charge') tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T }); if (b.act === 'slam') tele({ k: 'ring', x: W.x, y: W.y, r: 105, T: T + .1 }); if (b.act === 'spin') tele({ k: 'ring', x: b.x, y: b.y, r: 145, T }); if (b.act === 'ring') tele({ k: 'ring', x: b.x, y: b.y, r: 60, T: T * .8 });
     }
   } else if (b.act === 'dash') {
     b.x += b.dx * 640 * dt; b.y += b.dy * 640 * dt; W.puffs.push({ x: b.x, y: b.y - 6, r: 18, t: 0, T: .4 });
     if (!b.hitOnce && Math.abs(dx) < b.r + 16 && Math.abs(dy) < b.r + 6) { b.hitOnce = true; hurt(D.dmg * 1.25); }
-    if (b.at <= 0) { if (rage && b.again-- > 0) { const a = Math.atan2(dy, dx); b.act = 'charge'; tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T: .42 }); } else rest(); }
+    if (b.at <= 0) { if (b.again > 0 && b.again--) { const a = Math.atan2(dy, dx); b.act = 'charge'; tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T: .42 }); } else rest(); }
   } else if (b.act === 'spin2') {   // 旋轉彈幕：站定連續放火球
     if ((b.em -= dt) <= 0) { b.em = .11; b.sa += .3; for (let i = 0; i < (rage ? 3 : 2); i++) { const a = b.sa + i / (rage ? 3 : 2) * TAU; W.bad.push({ k: 'fire', x: b.x, y: b.y - 20, vx: Math.cos(a) * 135, vy: Math.sin(a) * 135, d: D.dmg * .55, r: 9, t: 0 }); } }
     if (b.at <= 0) rest();
@@ -241,7 +244,7 @@ function bossStep(b, dt, dx, dy, d, sp) {
     const T = b.tele;
     if (b.act === 'spiral') { b.act = 'spin2'; b.at = rage ? 2 : 1.5; b.em = 0; b.sa = Math.atan2(dy, dx) + .5; return; }
     if (SPELLS[b.act]) { SPELLS[b.act](b, D, rage, Math.atan2(dy, dx)); shake(4); rest(); return; }
-    if (b.act === 'charge') { b.act = 'dash'; b.at = .5; b.dx = Math.cos(T.a); b.dy = Math.sin(T.a); b.face = b.dx > 0 ? 1 : -1; b.hitOnce = false; b.again ??= 2; }
+    if (b.act === 'charge') { b.act = 'dash'; b.at = .5; b.dx = Math.cos(T.a); b.dy = Math.sin(T.a); b.face = b.dx > 0 ? 1 : -1; b.hitOnce = false; b.again ??= (D.combo || 0) + (rage ? 2 : 0); }
     else {
       if (b.act === 'slam') { b.x = T.x; b.y = T.y - 4; fx('quake', T.x, T.y, 1, { sy: 1.6, sp: 1.6 }); fx('cleave', T.x, T.y, 1.7, { sp: 2 }); }
       if (b.act === 'spin') { fx('dark', b.x, b.y, 1.15, { sp: 2.2 }); fx('spin', b.x, b.y - 6, 1.9, { sy: 3, sp: 1.7 }); }
@@ -250,7 +253,7 @@ function bossStep(b, dt, dx, dy, d, sp) {
       shake(9); sfx('boom'); rest();
     }
   }
-  function rest() { b.act = 'walk'; b.at = D.gap * (rage ? .6 : 1); b.again = 2; }
+  function rest() { b.act = 'walk'; b.at = D.gap * (rage ? .6 : 1); b.again = null; }
   if (b.act === 'walk' && b.cd <= 0 && Math.abs(dx) < b.r + 14 && Math.abs(dy) < b.r) { b.cd = .9; hurt(D.dmg * .8); }
 }
 
@@ -319,12 +322,13 @@ const mmss = t => (t / 60 | 0) + ':' + String(t % 60 | 0).padStart(2, '0');
 function payout() { if (!W || W.paid) return 0; W.paid = true; const c = Math.round(runCoin(W) * W.ST.coin * (1 + perm('coin'))); SAVE.coin += c; save(); return c; }
 function finish() {
   if (mode === 'end') return; mode = 'end'; const win = W.over === 'win', fresh = win && SAVE.stage === SAVE.open - 1 && SAVE.open < STAGES.length, was = STAGES.indexOf(W.ST), got = payout();
+  const sec = Math.max(1, Math.floor(W.t)), old = SAVE.clear[was], fast = win && (!old || sec < old.t); if (fast) { SAVE.clear[was] = { t: sec, h: W.id }; save(); }
   if (fresh) { SAVE.open++; SAVE.stage++; save(); }
   $('endC').textContent = `+${got}`; $('endU').textContent = fresh ? `解鎖第 ${SAVE.stage + 1} 關「${STAGES[SAVE.stage].name}」` : ''; $('endU').hidden = !fresh; againT = fresh ? `挑戰第 ${SAVE.stage + 1} 關` : '再來一場'; startUI(); shopUI(); sfx(win ? 'win' : 'lose'); let best = {}; try { best = JSON.parse(localStorage.getItem('musou-best') || '{}'); } catch {}
   const b = best[W.id] || 0, rec = W.kills > b; if (rec) { best[W.id] = W.kills; try { localStorage.setItem('musou-best', JSON.stringify(best)); } catch {} }
   $('endT').textContent = win ? `大破${lastBoss(was)}` : '敗下陣來'; $('endG').textContent = `第 ${was + 1} 關 ${W.ST.name}`; $('endS').textContent = win ? `${W.H.name}守住了這片戰場` : W.bossI > 3 ? `差一點就能打倒${lastBoss(was)}` : `撐了 ${mmss(W.t)}，${lastBoss(was)}在 5:00 登場`;
   $('endN').replaceChildren(...[['擊敗', W.kills], ['時間', mmss(W.t)], ['等級', W.lv]].map(([a, v]) => { const d = document.createElement('div'), s = document.createElement('small'), q = document.createElement('b'); q.textContent = v; s.textContent = a; d.append(q, s); return d; }));
-  $('endB').textContent = rec ? '新紀錄！' : `${W.H.name}最佳紀錄：擊敗 ${b}`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', win); show('end');
+  $('endB').textContent = win ? fast ? old ? `最快通關！比之前快 ${old.t - sec} 秒` : `第一次通關，用了 ${mmss(sec)}` : `最快紀錄 ${mmss(old.t)}（${HEROES[old.h].name}）` : rec ? '新紀錄！' : `${W.H.name}最佳紀錄：擊敗 ${b}`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', win); show('end');
 }
 /* ── 永久升級畫面、選關 ── */
 let sure = 0;
@@ -344,6 +348,14 @@ let stTimer = 0, hinting = false;
 function stageUI(msg) { clearTimeout(stTimer); if (msg) stTimer = setTimeout(() => stageUI(), 1500); $('stN').textContent = msg ? '尚未解鎖' : `第 ${SAVE.stage + 1} 關・${lastBoss(SAVE.stage)}`; $('stT').textContent = msg || STAGES[SAVE.stage].name; $('stL').disabled = !msg && SAVE.stage === 0; hinting = !!msg; $('stR').disabled = SAVE.stage === STAGES.length - 1; $('stR').classList.toggle('lock', SAVE.stage >= SAVE.open - 1); startUI(); }
 const goStage = d => { if (hinting && d < 0) return stageUI(); const n = SAVE.stage + d; if (n < 0 || n >= STAGES.length) return; if (n >= SAVE.open) return stageUI(`先打倒${lastBoss(SAVE.stage)}`); SAVE.stage = n; save(); stageUI(); };
 $('stL').onclick = () => goStage(-1); $('stR').onclick = () => goStage(1); $('refund').onclick = refund; $('shopX').onclick = () => { $('shop').hidden = true; }; for (const b of document.querySelectorAll('.toShop')) b.onclick = () => { sure = 0; shopUI(); $('shop').hidden = false; };
+function recUI() {
+  const mk = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x }), done = SAVE.clear.filter(Boolean).length;
+  $('recN').textContent = `已留下 ${done}／${STAGES.length} 關的紀錄`; $('recL').replaceChildren(...STAGES.map((s, i) => {
+    const c = SAVE.clear[i], r = mk('li', c ? 'rec' : 'rec no'), t = mk('span', 'rt'); t.append(mk('b', '', s.name), mk('small', '', `魔王 ${lastBoss(i)}`)); r.append(mk('span', 'seal' + (c ? '' : ' off'), i + 1), t);
+    if (c) { const w = mk('span', 'rw'), f = new Image(); f.src = `assets/${c.h}_face.webp`; f.alt = ''; w.append(mk('b', '', mmss(c.t)), mk('small', '', HEROES[c.h].name)); r.append(w, f); } else r.append(mk('span', 'rw', i < SAVE.open - 1 ? '已通關' : i < SAVE.open ? '挑戰中' : '未解鎖')); return r;
+  }));
+}
+$('recB').onclick = () => { recUI(); $('rec').hidden = false; }; $('recX').onclick = () => { $('rec').hidden = true; };
 let found = null; const lvSum = u => Object.values(u).reduce((a, b) => a + b, 0), sumUp = d => `銅錢 ${d.coin.toLocaleString('en-US')}、解鎖到第 ${d.open} 關、強化共 ${lvSum(d.up)} 級`;
 function openCode() { found = null; $('codeOut').value = saveCode(); $('codeNow').textContent = sumUp(SAVE); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeLoad').disabled = true; $('codeCopy').textContent = '複製存檔碼'; $('code').hidden = false; }
 $('codeB').onclick = openCode; $('codeX').onclick = () => { $('code').hidden = true; };
@@ -353,7 +365,7 @@ $('codeCopy').onclick = async () => {
   $('codeCopy').textContent = ok ? '已複製，貼到備忘錄或 LINE' : '請長按上面的字複製';
 };
 $('codeIn').oninput = () => { const v = $('codeIn').value.trim(); found = v ? readCode(v) : null; $('codeLoad').disabled = !found; $('codeMsg').textContent = !v ? '' : found ? `找到存檔：${sumUp(found)}。讀取後會蓋掉目前進度` : '這串存檔碼不完整，請整串重新複製'; $('codeMsg').classList.toggle('bad', !!v && !found); };
-$('codeLoad').onclick = () => { if (!found) return; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.stage = found.open - 1; Object.assign(SAVE.up, found.up); save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} found = null; $('code').hidden = true; sfx('chest'); title(); $('shop').hidden = false; };
+$('codeLoad').onclick = () => { if (!found) return; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.stage = found.open - 1; Object.assign(SAVE.up, found.up); SAVE.clear = found.clear; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} sfx('chest'); title(); openCode(); $('codeMsg').textContent = '讀取完成，進度已經換成這份存檔'; };
 const SCREENS = ['title', 'pick', 'chest', 'pause', 'end']; function show(id) { SCREENS.forEach(s => { $(s).hidden = s !== id; }); $('hud').hidden = id === 'title'; }
 
 /* ── 畫面 ── */
@@ -436,13 +448,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 function input() { if (stick.on) return [stick.mx, stick.my]; const x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0); return [x, y]; }
 function pause() { if (mode !== 'play') return; mode = 'pause'; stick.on = false; show('pause'); }
 $('ult').addEventListener('pointerdown', e => { e.preventDefault(); castUlt(); }); $('pauseB').onclick = pause; $('go').onclick = $('chestB').onclick = () => { if (mode === 'chest' && performance.now() - openAt < 400) return; if (pend > 0) levelUp(); else resume(); };
-const start = id => { audioOn(); newGame(id); Object.assign(ART, W.ST === STAGES[0] ? HOME : buildStage(W.ST.art)); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); const t = $('tip'); t.hidden = false; setTimeout(() => { t.hidden = true; }, 4500); };
-const title = () => { Object.assign(ART, HOME); payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(hero); };
-$('start').onclick = () => start(hero); $('again').onclick = () => start(W.id); for (const b of document.querySelectorAll('.home')) b.onclick = title;
-const muteUI = () => { for (const b of document.querySelectorAll('.mute')) b.textContent = muted ? '聲音：關' : '聲音：開'; if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
-function choose(id) { hero = id; const H = HEROES[id]; startUI(); loadHero(id).then(startUI); $('hName').textContent = H.name; $('hRole').textContent = H.role; $('hDesc').textContent = H.desc; $('hUlt').textContent = `大招「${H.ult}」：${H.ultDesc}`; for (const b of $('roster').children) b.setAttribute('aria-pressed', b.dataset.id === id); stageT = 0; }
+// 大招按鈕的圖：放射光底＋招牌道具＋主角出招的樣子
+const ULT_ART = { smoke: ['#dfe8f2', '#5b7390', 'smoke', 74], orbs: ['#fff0a8', '#d9822b', 'orb', 62], dash: ['#ffd0a0', '#c43d2b', 0], stomp: ['#ffe9ad', '#c4822a', 'pawprint', 62], ram: ['#ffe08a', '#d2571f', 0], paws: ['#e6e4ff', '#5a5fc0', 'paw', 50], warm: ['#fff1b8', '#d98a2b', 'heart', 46], storm: ['#fff6c0', '#d59a1c', 'cheese', 58], rain: ['#ffd9a0', '#8a3f7a', 'pumpkin', 60], hammer: ['#fff3b0', '#d5702a', 'hammer', 86], shield: ['#e2ffd8', '#3f8f56', 'cup', 48], charm: ['#ffe3ee', '#d9547f', 'heart', 50] };
+function drawUlt(id) {
+  const c = $('ultC').getContext('2d'), Z = 240, H = HEROES[id], [a, z, it, sz] = ULT_ART[H.ultK], b = H.dash?.color || z, m = META.art[id], act = m.skill ? 'skill' : 'attack'; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, Z, Z); c.save(); c.beginPath(); c.arc(120, 120, 120, 0, 7); c.clip();
+  const q = c.createRadialGradient(120, 100, 10, 120, 120, 130); q.addColorStop(0, a); q.addColorStop(1, b); c.fillStyle = q; c.fillRect(0, 0, Z, Z); c.fillStyle = '#fff'; c.globalAlpha = .28; for (let i = 0; i < 12; i++) { const r = i / 12 * TAU; c.beginPath(); c.moveTo(120, 108); c.lineTo(120 + Math.cos(r) * 190, 108 + Math.sin(r) * 190); c.lineTo(120 + Math.cos(r + .26) * 190, 108 + Math.sin(r + .26) * 190); c.fill(); } c.globalAlpha = 1;
+  if (it) { const A = ART[it], P = it === 'hammer' ? [[62, 78, -.5]] : [[42, 74, -.4], [200, 62, .4], [208, 148, .2], [34, 150, -.2]]; for (const [x, y, r] of P) { c.save(); c.translate(x, y); c.rotate(r); c.drawImage(A, -sz / 2, -sz * A.height / A.width / 2, sz, sz * A.height / A.width); c.restore(); } }
+  drawHero(c, id, act, m[act].n * .55, 120, 218, 172, -1); c.restore();
+}
+const start = id => { audioOn(); newGame(id); Object.assign(ART, W.ST === STAGES[0] ? HOME : buildStage(W.ST.art)); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); const t = $('tip'); t.hidden = false; setTimeout(() => { t.hidden = true; }, 4500); };
+const title = () => { Object.assign(ART, HOME); payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(mystery ? null : hero); };
+$('start').onclick = () => { start(hero); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id); for (const b of document.querySelectorAll('.home')) b.onclick = title;
+const muteUI = () => { for (const b of document.querySelectorAll('.mute')) { if (b.classList.contains('ico')) { b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? '開啟聲音' : '關閉聲音'); } else b.textContent = muted ? '聲音：關' : '聲音：開'; } if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
+function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，進場才揭曉
+  mystery = !id; if (mystery) { const L = Object.keys(HEROES).filter(k => k !== hero); id = L[Math.random() * L.length | 0]; }
+  hero = id; const H = mystery ? { name: '？？？', role: '隨機主角', desc: '到底是誰？按下出陣才會揭曉' } : HEROES[id]; startUI(); loadHero(id).then(startUI);
+  $('hName').textContent = H.name; $('hRole').textContent = H.role; $('hDesc').textContent = H.desc; $('hUlt').textContent = mystery ? '' : `大招「${H.ult}」：${H.ultDesc}`; for (const b of $('roster').children) b.setAttribute('aria-pressed', mystery ? !b.dataset.id : b.dataset.id === id); stageT = 0;
+}
 const face = (src, label, fn) => { const b = document.createElement('button'), i = new Image(); if (src) { i.src = src; i.alt = ''; b.append(i); } else b.textContent = '？'; b.setAttribute('aria-label', label); b.title = label; b.onclick = fn; return b; };
-$('roster').append(...Object.keys(HEROES).map(id => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => choose(id)); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => { const L = Object.keys(HEROES).filter(k => k !== hero); choose(L[Math.random() * L.length | 0]); }));
+$('roster').append(...Object.keys(HEROES).map(id => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => choose(id)); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => choose(null)));
 
 /* ── 標題舞台 ── */
 let stageT = 0; const st = $('stage'), sg = st.getContext('2d');
@@ -453,8 +477,9 @@ function drawTitle(dt) {
   for (const [k, col, a] of [[.19, '#b8443a', 40], [.11, '#872f33', 26]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 12; x += 12) c.lineTo(x, hz - h * k * (.45 + .55 * Math.abs(Math.sin(x / a / 2.6 + k * 40)) * (.7 + .3 * Math.sin(x / a + 2)))); c.lineTo(w, h); c.fill(); }
   c.fillStyle = c.strokeStyle = '#4a1a22'; c.lineWidth = 2; for (let i = 0; i < w / 15 + 1; i++) { const x = i * 15 + (i * 7 % 6), y = hz + 2 + Math.sin(t * 2.4 + i) * 1.5; c.beginPath(); c.arc(x, y - 9, 5, 0, 7); c.fill(); c.fillRect(x - 6, y - 6, 12, 12); c.beginPath(); c.moveTo(x + 5, y); c.lineTo(x + 5, y - 27 - i * 5 % 9); c.stroke(); if (i % 6 === 2) { const f = Math.sin(t * 3 + i) * 3; c.beginPath(); c.moveTo(x + 5, y); c.lineTo(x + 5, y - 52); c.stroke(); c.beginPath(); c.moveTo(x + 5, y - 52); c.quadraticCurveTo(x + 16, y - 57 + f, x + 28, y - 50 + f); c.lineTo(x + 25, y - 32 + f); c.quadraticCurveTo(x + 15, y - 36 + f, x + 5, y - 33); c.fill(); } }
   const G = c.createLinearGradient(0, hz, 0, h); G.addColorStop(0, '#6d7f3f'); G.addColorStop(1, '#42592f'); c.fillStyle = G; c.fillRect(0, hz, w, h - hz); c.save(); c.globalAlpha = .28; c.beginPath(); c.rect(0, hz, w, h - hz); c.clip(); c.fillStyle = c.createPattern(ART.ground, 'repeat'); c.fillRect(0, hz, w, h - hz); c.restore();
-  const y = h * .9, H = Math.min(h * .56, w * .62) * HEROES[hero].size / 88, A = META.art[hero], loop = 2.6, k = stageT % loop; c.drawImage(ART.shadow, w / 2 - H * .5, y - H * .1, H, H * .2);
+  const y = h * .9, H = Math.min(h * .56, w * .62) * (mystery ? .96 : HEROES[hero].size / 88), A = META.art[hero], loop = 2.6, k = stageT % loop; c.drawImage(ART.shadow, w / 2 - H * .5, y - H * .1, H, H * .2);
   const F = [['grunt', .13], ['spear', .87]]; for (const [n, x] of F) { c.save(); c.translate(w * x, y + 4); const z = H / 95; c.scale(x < .5 ? -z : z, z); c.drawImage(ART.foe[n].n[(t * 5 | 0) & 3], -42, -76, 84, 84); c.restore(); }
+  if (mystery) { const z = H * 1.04 * (1 + Math.sin(t * 2.6) * .015); c.save(); c.globalAlpha = .92; c.drawImage(ART.who, w / 2 - z * .455, y - z, z * .91, z); c.restore(); return; }
   if (k < 1.7) drawHero(c, hero, 'walk', k * 9 % A.walk.n, w / 2, y, H, 1); else drawHero(c, hero, 'attack', Math.min(A.attack.n - 1, (k - 1.7) / .9 * A.attack.n), w / 2, y, H, 1);
 }
 
