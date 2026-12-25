@@ -434,6 +434,23 @@ $('payA').href = LINKS.pay; $('askT').textContent = LINKS.mail;
 $('askA').href = `mailto:${LINKS.mail}?subject=${encodeURIComponent('萌將生存 購買自創角色')}&body=${encodeURIComponent('角色名字：\r\n構想（個性、招式、大招）：\r\n\r\n請記得附上角色圖片\r\n如果是真人，請附上本人同意')}`;
 $('askC').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(LINKS.mail); ok = true; } catch { const r = document.createRange(); r.selectNodeContents($('askT')); getSelection().removeAllRanges(); getSelection().addRange(r); try { ok = document.execCommand('copy'); } catch {} } $('askC').textContent = ok ? '已複製' : '請長按信箱複製'; };
 $('helpUsB').onclick = () => { $('askC').textContent = '複製信箱'; $('helpUs').hidden = false; }; $('helpUsX').onclick = () => { $('helpUs').hidden = true; };
+// 加到主畫面：安卓能一鍵安裝，iPhone 只能教使用者自己按，LINE／FB／IG 內建瀏覽器要先換瀏覽器
+const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), INAPP = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(UA); let ask = null;
+const SHARE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10H6v11h12V10h-2M12 15V3M8.5 6.5 12 3l3.5 3.5"/></svg>';
+const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch {} const a = Object.assign(document.createElement('textarea'), { value: t, readOnly: true }); a.style.cssText = 'position:fixed;top:0;opacity:0;user-select:text;-webkit-user-select:text'; document.body.append(a); a.select(); a.setSelectionRange(0, 9999); let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); return ok; };
+function addUI() {
+  const b = IOS ? 'Safari' : 'Chrome';
+  $('addT').textContent = INAPP ? `你現在是在 App 裡面看網頁，要換到 ${b} 才能加。` : ask ? '桌面會多一個遊戲圖示，點下去就能玩。' : '照下面做，桌面就會多一個遊戲圖示。';
+  $('addGo').hidden = !ask || INAPP; $('addCopy').hidden = !INAPP; $('addCopy').textContent = '複製遊戲網址'; $('addCode').textContent = '複製存檔碼'; $('addS').hidden = !IOS;
+  $('addL').innerHTML = (INAPP ? ['按上面的按鈕複製網址', `打開 <b>${b}</b>，貼上網址`, '在那邊再按一次「加到主畫面」'] : ask ? [] : IOS ? [`按「<b>分享</b>」${SHARE}，沒看到就先按「<b>⋯</b>」`, '往下滑，按「<b>加入主畫面</b>」；沒看到就先按「更多」', '按右上角「<b>加入</b>」'] : ['按瀏覽器右上角的選單「<b>⋮</b>」', '選「<b>加到主畫面</b>」或「<b>安裝應用程式</b>」', '按「<b>安裝</b>」或「<b>新增</b>」']).map(x => `<li>${x}</li>`).join('');
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; if (!$('add').hidden) addUI(); });
+addEventListener('appinstalled', () => { ask = null; $('add').hidden = true; $('addB').hidden = true; });
+$('addB').hidden = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;   // 已經是從主畫面打開就不用再顯示
+$('addB').onclick = () => { addUI(); $('add').hidden = false; }; $('addX').onclick = () => { $('add').hidden = true; };
+$('addGo').onclick = async () => { const e = ask; ask = null; if (e) { e.prompt(); await e.userChoice.catch(() => {}); } addUI(); };   // 瀏覽器規定一次提示只能用一次，按取消就改顯示手動步驟
+$('addCopy').onclick = async () => { $('addCopy').textContent = await copy(location.origin + location.pathname) ? '已複製網址' : '複製失敗，請從右上角選單用瀏覽器開啟'; };
+$('addCode').onclick = async () => { $('addCode').textContent = await copy(saveCode()) ? '已複製，先貼到記事本留著' : '複製失敗，請到首頁「存檔」複製'; };
 $('codeB').onclick = openCode; $('codeX').onclick = () => { $('code').hidden = true; };
 $('codeCopy').onclick = async () => {
   const t = $('codeOut'); let ok = false; try { await navigator.clipboard.writeText(t.value); ok = true; } catch {}
