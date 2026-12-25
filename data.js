@@ -92,6 +92,11 @@ const UPS = {
   fire:  { name: '火圈',   seal: '火', kind: '招式', max: 5, txt: l => l ? '火圈更大、更燙' : '腳下燃起火圈，靠近就燒傷' },
   ice:   { name: '冰刺',   seal: '冰', kind: '招式', max: 5, txt: l => l ? '範圍和傷害提高' : '冰刺炸開，敵人變慢' },
   arrow: { name: '箭雨',   seal: '箭', kind: '招式', max: 5, txt: l => l ? '多射一支箭' : '朝最近的敵人射出扇形飛箭' },
+  hole:   { name: '黑洞',   seal: '洞', kind: '招式', max: 5, txt: l => l ? '吸力範圍和傷害提高' : '把一群敵人吸成一團' },
+  meteor: { name: '隕石',   seal: '隕', kind: '招式', max: 5, txt: l => l ? '範圍和傷害提高' : '隕石砸向敵人最多的地方' },
+  poison: { name: '毒霧',   seal: '毒', kind: '招式', max: 5, txt: l => l ? '毒更痛、留更久' : '走過的地方留下毒，追來的敵人會中毒' },
+  wheel:  { name: '飛輪',   seal: '輪', kind: '招式', max: 5, txt: l => l ? '多一個飛輪，也更痛' : '飛輪繞著你轉，碰到就受傷' },
+  trap:   { name: '地刺陣', seal: '刺', kind: '招式', max: 5, txt: l => l ? '多放一個地刺，也更痛' : '在身邊埋地刺，敵人踩到會定住' },
   pow:   { name: '猛力',   seal: '攻', kind: '體質', max: 5, txt: () => '所有傷害 +14%' },
   haste: { name: '疾攻',   seal: '疾', kind: '體質', max: 5, txt: () => '普攻和招式加快 8%' },
   body:  { name: '強身',   seal: '血', kind: '體質', max: 5, txt: () => '最大血量 +22%，並補滿增加的量' },
@@ -100,6 +105,7 @@ const UPS = {
   guanyu:   { name: '關羽', ally: true, kind: '援軍', max: 4, txt: l => l ? '大刀傷害和範圍提高' : '揮大刀重劈靠近的敵人' },
   zhangfei: { name: '張飛', ally: true, kind: '援軍', max: 4, txt: l => l ? '怒吼傷害和範圍提高' : '一聲怒吼震退並震暈敵人' },
 };
+const MOVE_MAX = 5;   // 每場最多帶幾種招式，體質和援軍不算
 const TRIO = ['liubei', 'guanyu', 'zhangfei'];
 const xpNeed = l => Math.round(5 + l * 4.2 + l * l * 0.42);
 // 敵人成長：血量隨分鐘提高；同時在場上限；每秒生成數
