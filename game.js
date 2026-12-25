@@ -415,6 +415,19 @@ function recUI() {
 $('recB').onclick = () => { recUI(); $('rec').hidden = false; }; $('recX').onclick = () => { $('rec').hidden = true; };
 let found = null; const lvSum = u => Object.values(u).reduce((a, b) => a + b, 0), sumUp = d => `銅錢 ${d.coin.toLocaleString('en-US')}、解鎖到第 ${d.open} 關、強化共 ${lvSum(d.up)} 級`;
 function openCode() { found = null; $('codeOut').value = saveCode(); $('codeNow').textContent = sumUp(SAVE); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeLoad').disabled = true; $('codeCopy').textContent = '複製存檔碼'; $('code').hidden = false; }
+// 說明與更新紀錄：文字都在 data.js 的 GUIDE、NEWS
+const el = (t, c, x, ...kids) => { const e = Object.assign(document.createElement(t), { className: c || '', textContent: x || '' }); e.append(...kids); return e; };
+const para = ([h, t]) => el('div', 'gd', '', el('b', '', h), el('p', '', t));
+const pic = k => UPS[k].ally ? Object.assign(el('span', 'pic'), { style: `background-image:url(assets/${k}.webp)` }) : el('span', UPS[k].kind === '體質' ? 'seal jade' : 'seal', UPS[k].seal);
+function helpUI(t) {
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.t === t);
+  const row = k => { const u = UPS[k], E = EVO[k], d = el('div', '', '', el('b', '', u.name), el('p', '', u.txt(0))); if (E) d.append(el('i', '', `練滿 5 級＋${UPS[E.need].name}＝${E.name}：${E.txt}`)); return el('div', 'gd gs', '', pic(k), d); };
+  const part = (h, s, kind) => [el('h3', '', h, el('small', '', s)), ...Object.keys(UPS).filter(k => UPS[k].kind === kind).map(row)];
+  $('helpL').replaceChildren(...t === 'move' ? [...part('招式', `　每場最多帶 ${MOVE_MAX} 種，最高 5 級`, '招式'), ...part('體質', '　學 1 級就能拿來合體', '體質'), ...part('援軍', '　三位到齊會桃園三結義，威力大增', '援軍')] : GUIDE[t].map(para)); $('helpL').scrollTop = 0;
+}
+for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => helpUI(b.dataset.t);
+$('helpB').onclick = () => { $('help').hidden = false; helpUI('play'); }; $('helpX').onclick = () => { $('help').hidden = true; };
+$('newsB').onclick = () => { $('newsL').replaceChildren(...NEWS.map(([v, d, L]) => el('div', 'gd', '', el('small', '', d), el('b', '', `版本 ${v}`), el('ul', '', '', ...L.map(x => el('li', '', x)))))); $('news').hidden = false; $('newsL').scrollTop = 0; }; $('newsX').onclick = () => { $('news').hidden = true; };
 $('codeB').onclick = openCode; $('codeX').onclick = () => { $('code').hidden = true; };
 $('codeCopy').onclick = async () => {
   const t = $('codeOut'); let ok = false; try { await navigator.clipboard.writeText(t.value); ok = true; } catch {}

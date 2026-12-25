@@ -62,10 +62,16 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 #banner:has(img+img) img{height:84px;margin:-14px -10px 2px}
 #banner.on{animation:ban 2.1s both}@keyframes ban{0%{opacity:0;transform:translateX(-60%)}14%,80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(50%)}}
 
+.side{position:absolute;top:61px;right:10px;display:grid;gap:7px}.side button{width:44px;height:44px;padding:0;border-radius:10px;background:#3d1512b8;color:#fff6dc;font-weight:900;font-size:16px}
+#help,#news{background:#2a1710f7;overflow:hidden}#help .box,#news .box{height:100%;max-height:760px;grid-template-rows:auto minmax(0,1fr) auto}#help .box{grid-template-rows:auto auto minmax(0,1fr) auto}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.tabs button{min-height:46px;padding:0;border-radius:11px;background:#5a3a2c;color:#ffe9ad;font-weight:900;font-size:17px}.tabs [aria-selected=true]{background:var(--gold);color:#3b2208}
+.scr{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;display:grid;gap:8px;align-content:start;border-radius:13px}
+.gd{background:var(--paper);border-radius:13px;padding:10px 13px}.gd b{font-weight:900;font-size:17px;color:var(--red2)}.gd p,.gd ul{margin:2px 0 0;font-size:15px;line-height:1.5}.gd ul{padding-left:20px}.gd small{float:right;font-size:14px;font-weight:700;color:var(--soft);line-height:26px}
+.gs{display:grid;grid-template-columns:42px 1fr;gap:11px;align-items:center}.gs .seal,.gs .pic{width:42px;height:42px;font-size:22px;border-radius:10px}.gs i{display:block;font-style:normal;font-size:14px;line-height:1.45;margin-top:3px;font-weight:700;color:#94610f}.scr h3{margin:6px 2px 0;color:#ffe9ad;font-size:17px;font-weight:900}.scr h3 small{font-size:14px;font-weight:500;color:#e8d8b8}
 .toShop{position:relative}.toShop.can::after{content:"";position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #fff}
 .bar1 .shopB{background:var(--gold);color:#3b2208;display:flex;align-items:center;gap:7px;box-shadow:0 3px 0 #a87418}
 .cash{display:inline-block;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#7a4a12 0 0) center/6px 6px no-repeat #f3c452;border:2px solid #7a4a12;flex:none}
-.go{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;align-items:stretch}
+.go{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;align-items:stretch}.go>small{font-size:14px;font-weight:900;line-height:1;color:var(--red2);text-align:center;margin-bottom:-5px}#start{grid-column:2;grid-row:1/3}
 #stage-pick{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;background:var(--paper2);border-radius:14px;text-align:center}
 #stage-pick button{height:58px;background:none;font-weight:900;font-size:26px;color:var(--red2)}#stage-pick button:disabled{opacity:.25}#stage-pick .lock{opacity:.4}
 #stage-pick small{white-space:nowrap;display:block;font-size:13px;font-weight:700;color:var(--soft);line-height:1.3}#stage-pick b{display:block;font-weight:900;font-size:16px;line-height:1.25;white-space:nowrap}
@@ -96,7 +102,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}#pause p{margin:0;font-size:15px;color:var(--soft)}
 #endI{height:150px;margin:-84px auto 0;display:block;filter:grayscale(.8)}#end.win #endI{filter:none}#endS,#endB,#endG,#endE,#endU{margin:0;text-align:center}#endG{color:var(--soft);font-weight:700;font-size:15px;margin-bottom:-8px}#endE{display:flex;justify-content:center;align-items:center;gap:6px;font-weight:700;font-size:18px}#endE b{font-size:24px;font-weight:900;color:#8a5a0c}#endU{font-weight:900;color:var(--red2);font-size:18px}#endB{font-weight:700;color:var(--jade)}
 #endN{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:var(--paper2);border-radius:14px;padding:10px}#endN div{display:grid}#endN b{font-size:27px;font-weight:900;line-height:1.2}#endN small{font-size:14px}
-@media(min-width:800px) and (min-aspect-ratio:1/1){#title{grid-template:1fr/minmax(0,1.5fr) minmax(360px,1fr)}#title h1{right:40%;font-size:min(9vw,104px)}.bar1{right:calc(40% + 10px)}#roster{margin:0}#panel{gap:20px;padding:32px}}
+@media(min-width:800px) and (min-aspect-ratio:1/1){.side{right:calc(40% + 10px)}#title{grid-template:1fr/minmax(0,1.5fr) minmax(360px,1fr)}#title h1{right:40%;font-size:min(9vw,104px)}.bar1{right:calc(40% + 10px)}#roster{margin:0}#panel{gap:20px;padding:32px}}
 @media(max-height:620px){.cbox{padding:9px 12px;gap:5px}.cbox textarea{padding:5px 8px;line-height:1.25}.cbox .big{min-height:44px}.over{padding:10px 16px}.box{gap:7px}#perms{gap:8px}.perm{padding:5px 9px;gap:0}.pc{padding:1px 6px}#shop h2{font-size:22px}#end .box{padding:12px 18px}#endI{height:88px;margin-top:0}#end h2{font-size:27px}#endN{padding:5px}#roster{margin-top:-34px}#panel{gap:8px;padding-bottom:12px}}
 @media(prefers-reduced-motion:reduce){#ult.full{animation:none}@keyframes ban{0%,100%{opacity:0}14%,80%{opacity:1}}}
 </style>
@@ -118,11 +124,11 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 </div>
 <section id="title" hidden>
   <div id="scene"><canvas id="stage" aria-hidden="true"></canvas></div>
-  <h1>萌將生存</h1><nav class="bar1"><button class="shopB toShop" aria-label="永久強化"><i class="cash"></i><span class="coin">0</span><span>強化</span></button><button id="recB">紀錄</button><button id="codeB">存檔</button><button class="mute ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5m0-5l-5 5"/></svg></button></nav>
+  <h1>萌將生存</h1><nav class="bar1"><button class="shopB toShop" aria-label="永久強化"><i class="cash"></i><span class="coin">0</span><span>強化</span></button><button id="recB">紀錄</button><button id="codeB">存檔</button><button class="mute ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5m0-5l-5 5"/></svg></button></nav><div class="side"><button id="helpB">說明</button><button id="newsB">更新</button></div>
   <div id="panel">
     <div id="roster"></div>
     <div id="info"><h2><span id="hName"></span><small id="hRole"></small></h2><p id="hDesc"></p><p id="hUlt"></p></div>
-    <div class="go"><div id="stage-pick"><button id="stL" aria-label="上一關">‹</button><span><small id="stN"></small><b id="stT"></b></span><button id="stR" aria-label="下一關">›</button></div><button id="start" class="big">出陣</button></div>
+    <div class="go"><small>選擇關卡</small><div id="stage-pick"><button id="stL" aria-label="上一關">‹</button><span><small id="stN"></small><b id="stT"></b></span><button id="stR" aria-label="下一關">›</button></div><button id="start" class="big">出陣</button></div>
   </div>
 </section>
 <section id="pick" class="over" hidden><div class="box"><h2 id="pickT"></h2><div id="cards"></div></div></section>
@@ -131,11 +137,13 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 <section id="end" class="over" hidden><div class="box"><img id="endI" alt=""><h2 id="endT"></h2><p id="endG"></p><p id="endS"></p><div id="endN"></div><p id="endE"><i class="cash"></i>銅錢 <b id="endC"></b></p><p id="endU"></p><p id="endB"></p><button id="again" class="big">再來一場</button><div class="row"><button class="sub toShop">永久強化</button><button class="sub home">回首頁</button></div></div></section>
 <section id="shop" class="over" hidden><div class="box"><h2>永久強化</h2><div class="bal"><i class="cash"></i><span class="coin">0</span></div><p id="nosave" hidden>這個瀏覽器不能存檔，關掉頁面後進度會不見</p><div id="perms"></div><div class="row"><button id="refund" class="sub"></button><button id="shopX" class="sub">完成</button></div></div></section>
 <section id="rec" class="over" hidden><div class="box"><h2>通關紀錄</h2><p id="recN"></p><ol id="recL"></ol><button id="recX" class="sub">返回</button></div></section>
+<section id="help" class="over" hidden><div class="box"><h2>遊戲說明</h2><div class="tabs" role="tablist"><button role="tab" data-t="play">玩法</button><button role="tab" data-t="move">招式</button><button role="tab" data-t="save">存檔</button></div><div id="helpL" class="scr"></div><button id="helpX" class="sub">返回</button></div></section>
+<section id="news" class="over" hidden><div class="box"><h2>更新紀錄</h2><div id="newsL" class="scr"></div><button id="newsX" class="sub">返回</button></div></section>
 <section id="code" class="over" hidden><div class="box"><h2>存檔</h2>
   <div class="cbox"><b>備份這支手機的進度</b><p id="codeNow"></p><textarea id="codeOut" rows="3" readonly aria-label="我的存檔碼"></textarea><button id="codeCopy" class="big">複製存檔碼</button></div>
   <div class="cbox"><b>讀取別支手機的進度</b><textarea id="codeIn" rows="3" placeholder="把存檔碼貼在這裡" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="貼上存檔碼"></textarea><p id="codeMsg" role="status"></p><button id="codeLoad" class="sub" disabled>讀取這份存檔</button></div>
   <button id="codeX" class="sub">返回</button></div></section>
 <div id="load"><h1>萌將生存</h1><i><b id="bar"></b></i><span id="loadT">載入中</span></div>
-<script src="meta.js?v=17"></script><script src="data.js?v=17"></script><script src="art.js?v=17"></script><script src="game.js?v=17"></script>
+<script src="meta.js?v=18"></script><script src="data.js?v=18"></script><script src="art.js?v=18"></script><script src="game.js?v=18"></script>
 </body>
 </html>
