@@ -431,7 +431,7 @@ for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => hel
 $('helpB').onclick = () => { $('help').hidden = false; helpUI('play'); }; $('helpX').onclick = () => { $('help').hidden = true; };
 $('newsB').onclick = () => { $('newsL').replaceChildren(...NEWS.map(([v, d, L]) => el('div', 'gd', '', el('small', '', d), el('b', '', `版本 ${v}`), el('ul', '', '', ...L.map(x => el('li', '', x)))))); $('news').hidden = false; $('newsL').scrollTop = 0; }; $('newsX').onclick = () => { $('news').hidden = true; };
 $('payA').href = LINKS.pay; $('askT').textContent = LINKS.mail;
-$('askA').href = `mailto:${LINKS.mail}?subject=${encodeURIComponent('萌將生存 購買自創角色')}&body=${encodeURIComponent('角色名字：\r\n構想（個性、招式、大招）：\r\n\r\n請記得附上角色圖片')}`;
+$('askA').href = `mailto:${LINKS.mail}?subject=${encodeURIComponent('萌將生存 購買自創角色')}&body=${encodeURIComponent('角色名字：\r\n構想（個性、招式、大招）：\r\n\r\n請記得附上角色圖片\r\n如果是真人，請附上本人同意')}`;
 $('askC').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(LINKS.mail); ok = true; } catch { const r = document.createRange(); r.selectNodeContents($('askT')); getSelection().removeAllRanges(); getSelection().addRange(r); try { ok = document.execCommand('copy'); } catch {} } $('askC').textContent = ok ? '已複製' : '請長按信箱複製'; };
 $('helpUsB').onclick = () => { $('askC').textContent = '複製信箱'; $('helpUs').hidden = false; }; $('helpUsX').onclick = () => { $('helpUs').hidden = true; };
 $('codeB').onclick = openCode; $('codeX').onclick = () => { $('code').hidden = true; };
