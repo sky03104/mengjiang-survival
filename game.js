@@ -343,7 +343,8 @@ function shopUI() {
   $('perms').replaceChildren(...Object.keys(PERMS).map(k => {
     const p = PERMS[k], l = SAVE.up[k], full = l >= PERM_MAX, c = permCost(k, l), pc = n => p.txt(+(n * p.add * 100).toFixed(1)), b = document.createElement('button'), mk = (t, c, x) => Object.assign(document.createElement(t), { className: c, textContent: x });
     b.className = 'perm'; b.dataset.k = k; b.disabled = full || c > SAVE.coin; const h = mk('span', 'ph', ''); h.append(mk('span', 'seal jade', p.seal), mk('b', '', p.name), mk('small', '', `${l} 級`));
-    b.append(h, mk('span', 'pt', full ? pc(l) : l ? pc(l) + ' → ' + pc(l + 1).replace(/^\D+(?=[+\-]?\d)/, '') : pc(1)), mk('span', 'pc', full ? '已滿級' : c.toLocaleString('en-US')));
+    const num = v => v.toLocaleString('en-US'), price = mk('span', 'pc', full ? '已滿級' : c > SAVE.coin ? `${num(c)}・還差 ${num(c - SAVE.coin)}` : ''); if (!b.disabled) price.append('升級', mk('i', 'cash', ''), num(c));
+    b.append(h, mk('span', 'pt', full ? pc(l) : l ? pc(l) + ' → ' + pc(l + 1).replace(/^\D+(?=[+\-]?\d)/, '') : pc(1)), price);
     b.onclick = () => { if (SAVE.up[k] >= PERM_MAX || SAVE.coin < c) return; SAVE.coin -= c; SAVE.up[k]++; save(); audioOn(); sfx('lv'); sure = 0; shopUI(); document.querySelector(`[data-k=${k}].perm`)?.focus({ preventScroll: true }); }; return b;
   }));
   $('refund').hidden = !Object.values(SAVE.up).some(v => v); $('refund').textContent = sure ? '確定退回' : '退回重配'; $('nosave').hidden = canSave;
