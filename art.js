@@ -1,0 +1,105 @@
+// 用程式畫的圖：小兵、地面、裝飾、光球等。武將圖在 assets/
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const INK = '#2f1d14';
+
+function whiteOf(src, w = src.width, h = src.height) {   // 受擊閃白用的剪影
+  const c = mk(w, h), g = c.getContext('2d');
+  g.drawImage(src, 0, 0, w, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  return c;
+}
+
+function drawSoldier(g, t, f) {   // 原點＝腳底中央，面向左，高約 48
+  const sw = [0, 4, 0, -4][f], bob = f % 2 ? -1.5 : 0;
+  const P = {
+    grunt: { cloth: '#c98a2b', dark: '#8f5a1c', hat: '#f2c230' }, spear: { cloth: '#b8472f', dark: '#7c2a1d', hat: '#f2c230' },
+    archer: { cloth: '#5f7f4a', dark: '#3d5630', hat: '#e9b62c' }, rider: { cloth: '#8c3b5f', dark: '#5d223d', hat: '#f2c230' },
+    shield: { cloth: '#56657a', dark: '#37424f', hat: '#c9ced6' },
+  }[t];
+  g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 2.4;
+  const fs = c => { g.fillStyle = c; g.fill(); g.stroke(); };
+  const rr = (x, y, w, h, r, c) => { g.beginPath(); g.roundRect(x, y, w, h, r); fs(c); };
+  const ln = (c, w, ...p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.strokeStyle = INK; g.lineWidth = w + 3; g.stroke(); g.strokeStyle = c; g.lineWidth = w; g.stroke(); g.strokeStyle = INK; g.lineWidth = 2.4; };
+  g.save();
+  if (t === 'rider') {
+    for (const [x, s] of [[-11, sw], [-7, -sw], [9, sw], [13, -sw]]) rr(x - 2.5 + s, -14, 5, 14, 2, '#6b4226');
+    g.beginPath(); g.moveTo(15, -24); g.quadraticCurveTo(25, -22, 22, -8); g.lineWidth = 6; g.stroke(); g.lineWidth = 2.4;
+    g.beginPath(); g.ellipse(1, -19, 18, 9.5, 0, 0, 7); fs('#8a5833');
+    g.beginPath(); g.moveTo(-10, -24); g.lineTo(-16, -39); g.lineTo(-22, -37); g.lineTo(-31, -28); g.lineTo(-28, -23); g.lineTo(-20, -25); g.lineTo(-14, -13); g.closePath(); fs('#8a5833');
+    g.beginPath(); g.moveTo(-15, -40); g.lineTo(-7, -24); g.lineWidth = 5; g.stroke(); g.lineWidth = 2.4;
+    g.fillStyle = INK; g.beginPath(); g.arc(-22, -32, 1.5, 0, 7); g.fill();
+    rr(-5, -31, 14, 8, 3, '#c9402c'); g.translate(3, -20); g.scale(.82, .82);
+  } else {
+    rr(-8 + sw, -10, 6.5, 10, 2.5, P.dark); rr(1.5 - sw, -10, 6.5, 10, 2.5, P.dark);
+  }
+  g.translate(0, bob);
+  if (t === 'archer') { rr(6, -31, 6, 15, 2, '#7a4a26'); ln('#e8e0c8', 1, 8, -31, 9, -36); }
+  g.beginPath(); g.moveTo(-8, -24); g.lineTo(8, -24); g.lineTo(11, -7); g.lineTo(-11, -7); g.closePath(); fs(P.cloth);
+  g.fillStyle = P.dark; g.fillRect(-9.6, -15, 19.4, 3.4);
+  if (t === 'shield') { g.fillStyle = '#7f8ea3'; g.fillRect(-6, -23, 12, 6); }
+  // 頭
+  g.beginPath(); g.arc(-1, -33, 12.5, 0, 7); fs('#f0bf93');
+  g.beginPath(); g.arc(-1, -33, 12.5, Math.PI * 1.03, Math.PI * 1.97); g.quadraticCurveTo(-1, -33, -13.5, -34); g.closePath(); fs(P.hat);
+  if (t === 'shield') { rr(-3, -51, 4, 7, 2, '#c9402c'); }
+  else { g.beginPath(); g.moveTo(9, -38); g.quadraticCurveTo(20, -42, 21, -33 + sw / 2); g.quadraticCurveTo(14, -35, 10, -33); g.closePath(); fs(P.hat); }
+  g.fillStyle = INK; g.beginPath(); g.ellipse(-8.5, -29.5, 1.7, 2.3, 0, 0, 7); g.ellipse(-1, -29.5, 1.7, 2.3, 0, 0, 7); g.fill();
+  g.lineWidth = 1.8; g.beginPath(); g.moveTo(-11.5, -34); g.lineTo(-6.5, -32.3); g.moveTo(2, -34); g.lineTo(-3, -32.3); g.moveTo(-6.5, -24.5); g.lineTo(-3, -24.5); g.stroke(); g.lineWidth = 2.4;
+  // 武器
+  const hand = (x, y) => { g.beginPath(); g.arc(x, y, 3.4, 0, 7); fs('#f0bf93'); };
+  if (t === 'grunt') { g.beginPath(); g.moveTo(-12, -16); g.lineTo(-17, -35); g.quadraticCurveTo(-24, -28, -16, -15); g.closePath(); fs('#dfe5ea'); hand(-12, -15); }
+  if (t === 'spear' || t === 'rider') { ln('#9b6a3a', 2.4, 8, -8, -24, -27); g.beginPath(); g.moveTo(-34, -33); g.lineTo(-23, -30); g.lineTo(-26, -24); g.closePath(); fs('#e6ebef'); g.beginPath(); g.arc(-22, -26, 2.8, 0, 7); fs('#d9563e'); hand(-9, -18); }
+  if (t === 'archer') { g.beginPath(); g.arc(-10, -18, 13, Math.PI * .62, Math.PI * 1.38); g.strokeStyle = INK; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#a8703b'; g.lineWidth = 2.4; g.stroke(); g.strokeStyle = '#f4ecd8'; g.lineWidth = 1; g.beginPath(); g.moveTo(-14, -30); g.lineTo(-14, -6); g.stroke(); g.strokeStyle = INK; g.lineWidth = 2.4; hand(-19, -18); }
+  if (t === 'shield') { g.beginPath(); g.roundRect(-22, -27, 15, 23, 5); fs('#8d2f25'); g.beginPath(); g.arc(-14.5, -15.5, 3.8, 0, 7); fs('#d1a039'); }
+  g.restore();
+}
+
+function buildArt() {
+  const A = { foe: {} }, R = 3;
+  for (const t in ENEMIES) {
+    A.foe[t] = { n: [], w: [] };
+    for (let f = 0; f < 4; f++) {
+      const c = mk(84 * R, 84 * R), g = c.getContext('2d');
+      g.scale(R, R); g.translate(42, 76); drawSoldier(g, t, f);
+      A.foe[t].n.push(c); A.foe[t].w.push(whiteOf(c));
+    }
+  }
+  // 地面磚（512，四邊可接）
+  const T = 512, c = A.ground = mk(T, T), g = c.getContext('2d');
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#86a05c'; g.fillRect(0, 0, T, T);
+  const wrap = (x, y, r, fn) => { for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]) if (x + ox > -r && x + ox < T + r && y + oy > -r && y + oy < T + r) { g.save(); g.translate(x + ox, y + oy); fn(); g.restore(); } };
+  const blob = (r, col, a) => { const x = rnd() * T, y = rnd() * T, k = [...Array(9)].map(() => .75 + rnd() * .4); wrap(x, y, r * 1.3, () => { g.globalAlpha = a; g.fillStyle = col; g.beginPath(); for (let i = 0; i <= 9; i++) { const q = i / 9 * 6.283, m = (i + .5) / 9 * 6.283, z = r * k[i % 9]; const X = Math.cos(q) * z, Y = Math.sin(q) * z * .7; i ? g.quadraticCurveTo(Math.cos(m - .7) * z * 1.12, Math.sin(m - .7) * z * .8, X, Y) : g.moveTo(X, Y); } g.fill(); }); };
+  for (let i = 0; i < 9; i++) blob(50 + rnd() * 50, '#7a9552', .55);
+  for (let i = 0; i < 8; i++) blob(34 + rnd() * 40, '#94ac68', .55);
+  for (let i = 0; i < 4; i++) { const q = s; blob(44 + rnd() * 26, '#b39d6b', .5); }
+  for (let i = 0; i < 190; i++) { const x = rnd() * T, y = rnd() * T, l = 4 + rnd() * 5, d = rnd() < .5; wrap(x, y, 12, () => { g.strokeStyle = d ? '#6b8547' : '#a3b976'; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-3, 0); g.lineTo(-4, -l * .7); g.moveTo(0, 0); g.lineTo(0, -l); g.moveTo(3, 0); g.lineTo(4.5, -l * .7); g.stroke(); }); }
+  for (let i = 0; i < 22; i++) { const x = rnd() * T, y = rnd() * T, k = ['#f6efd9', '#eebf4f', '#e2836f'][i % 3]; wrap(x, y, 6, () => { g.fillStyle = k; for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(Math.cos(j * 1.57) * 2, Math.sin(j * 1.57) * 2, 1.5, 0, 7); g.fill(); } }); }
+  // 裝飾
+  const deco = (w, h, fn) => { const c = mk(w * 2, h * 2), g = c.getContext('2d'); g.scale(2, 2); g.translate(w / 2, h - 6); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 2; fn(g); return { c, w, h }; };
+  A.deco = [
+    deco(64, 44, g => { g.fillStyle = '#8c8f86'; g.beginPath(); g.moveTo(-24, 0); g.lineTo(-20, -18); g.lineTo(-6, -29); g.lineTo(10, -24); g.lineTo(23, -8); g.lineTo(24, 0); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#b4b7ab'; g.beginPath(); g.moveTo(-17, -17); g.lineTo(-6, -26); g.lineTo(6, -22); g.lineTo(-4, -13); g.closePath(); g.fill(); }),
+    deco(60, 50, g => { for (const [x, y, r, k] of [[-13, -10, 12, '#567239'], [13, -10, 12, '#567239'], [0, -19, 15, '#668547'], [-4, -23, 8, '#7d9c58']]) { g.fillStyle = k; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); if (r > 10) { g.globalAlpha = .5; g.stroke(); g.globalAlpha = 1; } } }),
+    deco(66, 96, g => { g.lineWidth = 6; g.beginPath(); g.moveTo(0, 0); g.lineTo(5, -80); g.stroke(); g.strokeStyle = '#9b6a3a'; g.lineWidth = 3; g.stroke(); g.strokeStyle = INK; g.lineWidth = 2; g.fillStyle = '#c9402c'; g.beginPath(); g.moveTo(5, -78); g.quadraticCurveTo(-10, -84, -25, -74); g.lineTo(-20, -60); g.lineTo(-27, -48); g.quadraticCurveTo(-10, -54, 3, -48); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#f2d487'; g.font = '900 17px "Noto Serif TC",serif'; g.textAlign = 'center'; g.fillText('漢', -10, -58); }),
+    deco(50, 60, g => { g.lineWidth = 5; for (const [a, b] of [[-14, 10], [12, -12]]) { g.strokeStyle = INK; g.lineWidth = 5.5; g.beginPath(); g.moveTo(a, 0); g.lineTo(b, -46); g.stroke(); g.strokeStyle = '#a2764a'; g.lineWidth = 2.6; g.stroke(); } g.fillStyle = '#cfd5da'; g.strokeStyle = INK; g.lineWidth = 2; for (const [x, d] of [[10, 1], [-12, -1]]) { g.beginPath(); g.moveTo(x, -44); g.lineTo(x + d * 6, -53); g.lineTo(x + d * 7, -42); g.closePath(); g.fill(); g.stroke(); } }),
+  ];
+  const rad = (r, stops) => { const c = mk(r * 2, r * 2), g = c.getContext('2d'), q = g.createRadialGradient(r, r, 0, r, r, r); stops.forEach(([p, k]) => q.addColorStop(p, k)); g.fillStyle = q; g.fillRect(0, 0, r * 2, r * 2); return c; };
+  A.orb = rad(48, [[0, '#fffbe0'], [.35, '#ffe066'], [.6, '#f5a623'], [.72, 'rgba(245,150,30,.45)'], [1, 'rgba(245,150,30,0)']]);
+  A.smoke = rad(64, [[0, 'rgba(238,240,244,.85)'], [.5, 'rgba(205,210,220,.6)'], [1, 'rgba(180,186,198,0)']]);
+  A.shadow = rad(32, [[0, 'rgba(25,30,10,.42)'], [.6, 'rgba(25,30,10,.3)'], [1, 'rgba(25,30,10,0)']]);
+  const gem = (a, b) => { const c = mk(36, 44), g = c.getContext('2d'); g.scale(2, 2); g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = 1.8; g.beginPath(); g.moveTo(9, 2); g.lineTo(16, 10); g.lineTo(9, 20); g.lineTo(2, 10); g.closePath(); g.fillStyle = a; g.fill(); g.stroke(); g.fillStyle = b; g.beginPath(); g.moveTo(9, 4.5); g.lineTo(9, 16); g.lineTo(4.5, 10); g.closePath(); g.fill(); return c; };
+  A.gem = [gem('#3fb8d6', '#b5f0fb'), gem('#58b85c', '#c8f5bd'), gem('#e2604a', '#ffc7ae')];
+  A.meat = (() => { const c = mk(72, 72), g = c.getContext('2d'); g.scale(2, 2); g.strokeStyle = INK; g.lineWidth = 2.2; g.lineCap = 'round'; g.fillStyle = '#f7ecd2'; g.save(); g.translate(18, 18); g.rotate(-.75); g.beginPath(); g.roundRect(4, -2.5, 12, 5, 2); g.fill(); g.stroke(); for (const y of [-3, 3]) { g.beginPath(); g.arc(15.5, y, 3, 0, 7); g.fill(); g.stroke(); } g.fillStyle = '#c9702b'; g.beginPath(); g.ellipse(-4, 0, 11.5, 8.5, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#eda655'; g.beginPath(); g.ellipse(-7, -3, 4.5, 2.6, -.3, 0, 7); g.fill(); g.restore(); return c; })();
+  A.magnet = (() => { const c = mk(72, 72), g = c.getContext('2d'); g.scale(2, 2); g.lineCap = 'butt'; for (const [w, k] of [[12, INK], [8, '#d9563e']]) { g.strokeStyle = k; g.lineWidth = w; g.beginPath(); g.moveTo(9, 29); g.lineTo(9, 17); g.arc(18, 17, 9, Math.PI, 0); g.lineTo(27, 29); g.stroke(); } g.fillStyle = '#eef1f3'; g.fillRect(5, 23, 8, 5); g.fillRect(23, 23, 8, 5); return c; })();
+  // 主角丟出去的東西
+  const item = (w, h, fn) => { const c = mk(w * 2, h * 2), g = c.getContext('2d'); g.scale(2, 2); g.translate(w / 2, h / 2); g.strokeStyle = INK; g.lineWidth = 2; g.lineJoin = g.lineCap = 'round'; fn(g, k => { g.fillStyle = k; g.fill(); g.stroke(); }); return c; };
+  const pads = (g, z) => { g.beginPath(); g.ellipse(0, 5 * z, 9 * z, 7.5 * z, 0, 0, 7); for (const [x, y] of [[-10, -4], [-4, -10], [4, -10], [10, -4]]) { g.moveTo(x * z + 4 * z, y * z); g.ellipse(x * z, y * z, 3.8 * z, 5 * z, x * .05, 0, 7); } };
+  A.paw = item(36, 36, (g, fs) => { pads(g, 1); fs('#a9b2ff'); g.beginPath(); g.ellipse(0, 6, 5, 4, 0, 0, 7); g.fillStyle = '#fff'; g.fill(); });
+  A.pawprint = item(150, 150, g => { pads(g, 4.6); g.fillStyle = '#ffd86b'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#c4822a'; g.stroke(); });
+  A.cheese = item(38, 34, (g, fs) => { g.beginPath(); g.moveTo(-16, 2); g.lineTo(12, -12); g.quadraticCurveTo(17, -6, 16, 2); g.closePath(); fs('#ffe27a'); g.beginPath(); g.rect(-16, 2, 32, 10); fs('#f5b92e'); g.fillStyle = '#d08c18'; for (const [x, y, r] of [[-8, 7, 2.6], [3, 8, 2], [10, 5, 2.4]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } });
+  A.pumpkin = item(48, 46, (g, fs) => { g.beginPath(); g.ellipse(-9, 3, 11, 15, 0, 0, 7); fs('#e8761d'); g.beginPath(); g.ellipse(9, 3, 11, 15, 0, 0, 7); fs('#e8761d'); g.beginPath(); g.ellipse(0, 3, 10, 16, 0, 0, 7); fs('#ff9433'); g.beginPath(); g.moveTo(-2, -12); g.lineTo(1, -20); g.lineTo(5, -19); g.lineTo(4, -12); g.closePath(); fs('#5f8a3a'); g.fillStyle = '#4a1f0c'; g.beginPath(); g.moveTo(-10, 1); g.lineTo(-6, -6); g.lineTo(-2, 1); g.moveTo(2, 1); g.lineTo(6, -6); g.lineTo(10, 1); g.moveTo(-10, 6); g.lineTo(-4, 9); g.lineTo(0, 6); g.lineTo(4, 9); g.lineTo(10, 6); g.quadraticCurveTo(0, 18, -10, 6); g.fill(); });
+  A.cup = item(30, 38, (g, fs) => { g.beginPath(); g.moveTo(3, -8); g.lineTo(7, -18); fs('#fff'); g.beginPath(); g.moveTo(-10, -8); g.lineTo(10, -8); g.lineTo(7, 16); g.lineTo(-7, 16); g.closePath(); fs('#d9b27a'); g.beginPath(); g.roundRect(-12, -11, 24, 5, 2); fs('#fff'); g.fillStyle = '#5a3420'; for (const [x, y] of [[-4, 12], [0, 9], [4, 12], [-2, 5], [4, 6]]) { g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill(); } });
+  A.candy = item(36, 36, (g, fs) => { for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * 7, 0); g.lineTo(d * 16, -7); g.lineTo(d * 14, 0); g.lineTo(d * 16, 7); g.closePath(); fs('#ffc2d8'); } g.beginPath(); g.arc(0, 0, 9, 0, 7); fs('#ff7fab'); g.strokeStyle = '#fff'; g.beginPath(); g.arc(0, 0, 4.5, .4, 5); g.stroke(); });
+  A.heart = item(24, 24, (g, fs) => { g.beginPath(); g.moveTo(0, 9); g.bezierCurveTo(-15, -2, -7, -13, 0, -5); g.bezierCurveTo(7, -13, 15, -2, 0, 9); fs('#ff6f9f'); });
+  A.hammer = item(230, 250, (g, fs) => { g.lineWidth = 6; g.beginPath(); g.roundRect(-10, -118, 20, 140, 8); fs('#b8791f'); g.beginPath(); g.roundRect(-100, 12, 200, 104, 14); fs('#f5b92e'); g.beginPath(); g.roundRect(-100, 12, 28, 104, 10); fs('#ffd86b'); g.beginPath(); g.roundRect(72, 12, 28, 104, 10); fs('#d9941c'); g.fillStyle = '#7a3a10'; g.font = '900 46px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.fillText('100T', 0, 81); });
+  A.chest = (() => { const c = mk(104, 92), g = c.getContext('2d'); g.scale(2, 2); g.strokeStyle = INK; g.lineWidth = 2.6; g.lineJoin = 'round'; const b = (x, y, w, h, r, k) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = k; g.fill(); g.stroke(); }; b(5, 20, 42, 22, 3, '#b8472f'); b(3, 6, 46, 17, [9, 9, 2, 2], '#d9563e'); b(9, 7, 6, 35, 1, '#e3b34b'); b(37, 7, 6, 35, 1, '#e3b34b'); b(21, 16, 10, 12, 2, '#f3d27a'); g.fillStyle = INK; g.fillRect(25, 20, 2, 5); return c; })();
+  return A;
+}
