@@ -6,16 +6,16 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const IMG = {}, WHITE = {}; let ART, HOME, W = null, mystery = false, hero = 'shark', mode = 'load', pend = 0;
 
 /* ── 聲音（全部即時合成，沒有音檔） ── */
-let ac, master, muted = false, lastS = {};
+let ac, master, homeBus, out, muted = false, lastS = {};
 try { muted = localStorage.getItem('musou-mute') === '1'; } catch {}
 function audioOn() {
-  if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); master = ac.createGain(); master.gain.value = muted ? 0 : .5; master.connect(ac.destination); setInterval(music, 120); }
-  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); master = ac.createGain(); master.gain.value = muted ? 0 : .5; master.connect(ac.destination); homeBus = ac.createGain(); homeBus.connect(master); setInterval(music, 120); }
+  if (ac.state !== 'running') ac.resume().catch(() => {});
 }
 function tone(type, a, b, d, v, at = 0) {
   if (!ac || muted) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, b), t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(master); o.start(t); o.stop(t + d + .02);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(out || master); o.start(t); o.stop(t + d + .02);
 }
 const SFX = {
   hit: () => tone('triangle', 210, 70, .08, .16), gem: () => tone('sine', 900 + rand(0, 300), 1500, .06, .07), hurt: () => tone('sawtooth', 170, 60, .2, .22),
@@ -26,8 +26,25 @@ const SFX = {
 };
 function sfx(n) { const t = performance.now(); if (!ac || t - (lastS[n] || 0) < (n === 'hit' ? 55 : 40)) return; lastS[n] = t; SFX[n](); }
 let beat = 0, nextT = 0; const TUNE = [0, 0, 3, 5, 7, 5, 3, 0, 0, 3, 5, 10, 7, 5, 3, 5];
+/* 首頁音樂：D 大調五聲音階，16 小節循環，一小節 8 格。旋律數字是五聲音階第幾個音，「.」是延續；和弦是離 D 幾個半音，半小節一個 */
+const HOME_M = ('5.457.5. 4.342... 3.234.5. 3...1... 5.457.8. 7.545... 4.543.2. 2.1.0... ' + '7.789.8. 7.5.7... 9.875.4. 6.....45 7.78a.9. 8.758... 4.545432 1.3.5...').replaceAll(' ', '');
+const HOME_C = [0, 0, 9, 9, 0, 0, 7, 7, 0, 0, 9, 9, 5, 5, 0, 0, 9, 9, 0, 0, 5, 5, 7, 7, 9, 9, 0, 0, 5, 5, 7, 0]; let homeI = 0, homeT = 0;
+const semi = (n, base = 293.66) => base * 2 ** (n / 12), pent = n => 12 * (n / 5 | 0) + [0, 2, 4, 7, 9][n % 5];
+function homeMusic() {
+  const on = mode === 'title' && !muted; homeBus.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, on ? .02 : .08); if (!on || ac.state !== 'running') { homeT = 0; if (mode !== 'title') homeI = 0; return; }
+  if (homeT < ac.currentTime) homeT = ac.currentTime + .08; out = homeBus;
+  while (homeT < ac.currentTime + .6) {   // 多排一點，切換主角載圖時才不會斷
+    const at = homeT - ac.currentTime, i = homeI++ % 128, s = i % 8, r = HOME_C[i >> 2], m = HOME_M[i], minor = r === 9;
+    if (m !== '.') { const f = semi(pent(parseInt(m, 16))), d = HOME_M[(i + 1) % 128] === '.' ? .75 : .4; tone('triangle', f, f, d, .17, at); tone('sine', f * 2, f * 2, d * .5, .05, at); if (s === 0) tone('sine', f * 3, f * 3, .12, .02, at); }
+    if (s % 4 === 0) { const f = semi(r > 6 ? r - 12 : r, 146.83) * (s && r === HOME_C[(i >> 2) - 1] ? 1.5 : 1); tone('triangle', f, f, .5, .15, at); }
+    if (s % 4 === 2) for (const n of [minor ? 3 : 4, 7]) { const f = semi(r + n - (r > 4 ? 12 : 0)); tone('triangle', f, f, .22, .035, at); }
+    if (s === 0) tone('sine', 120, 55, .16, .2, at); if (s === 4 || (i % 32 === 30)) tone('sine', 1150, 820, .05, .05, at);
+    homeT += .29;
+  }
+  out = null;
+}
 function music() {
-  if (mode !== 'play' || muted) { nextT = 0; return; }
+  homeMusic(); if (mode !== 'play' || muted) { nextT = 0; return; }
   if (nextT < ac.currentTime) nextT = ac.currentTime + .05;
   while (nextT < ac.currentTime + .3) {
     const at = nextT - ac.currentTime, i = beat++ % 32, sp = W.boss ? .15 : .18;
@@ -562,7 +579,8 @@ addEventListener('pointermove', e => { if (!stick.on || e.pointerId !== stick.id
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === stick.id) stick.on = false; });
 addEventListener('keydown', e => { keys[e.code] = true; if (mode === 'play') { if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'Space') castUlt(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); } else if (mode === 'pick' && /^Digit[123]$/.test(e.code)) $('cards').children[e.code[5] - 1]?.click(); else if (mode === 'pause' && e.code === 'Escape') resume(); });
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; stick.on = false; });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); document.addEventListener('contextmenu', e => { if (!e.target.closest?.('textarea')) e.preventDefault(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); ac?.suspend().catch(() => {}); } else if (ac) audioOn(); });
+document.addEventListener('click', audioOn, true);   // 瀏覽器規定要先點一下畫面才能出聲，所以首頁音樂從第一次點擊開始；從 LINE 切回來沒聲音時也靠這個接回 document.addEventListener('contextmenu', e => { if (!e.target.closest?.('textarea')) e.preventDefault(); });
 function input() { if (stick.on) return [stick.mx, stick.my]; const x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0); return [x, y]; }
 function pause() { if (mode !== 'play') return; mode = 'pause'; stick.on = false; const L = Object.keys(EVO).filter(lvl);
   $('evoL').replaceChildren(...L.map(k => { const E = EVO[k], d = document.createElement('div'), t = document.createElement('span'), done = evo(k); t.textContent = done ? '已合體' : `${UPS[k].name} ${lvl(k)}／5${lvl(k) > 4 ? ' ✓' : ''}＋${UPS[E.need].name}${lvl(E.need) ? ' ✓' : ''}`; d.append(Object.assign(document.createElement('b'), { textContent: E.name }), t); d.className = done || evoReady(k) ? 'ok' : ''; return d; })); $('evoL').hidden = !L.length; show('pause'); }
