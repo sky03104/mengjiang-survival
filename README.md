@@ -11,6 +11,8 @@
 - 關卡：`STAGES` 決定每關四位魔王、兵種和地圖配色，`BOSSES` 是魔王招式，`SLOTS` 是出場時間和強度。改完程式要把 `index.html` 的 `?v=` 加一
 - `assets/`：角色與特效圖；特效授權見 `LICENSE-fx.txt`
 
+特效共 72 組，多數來自 pixelfx（244 種，MIT）。`EL` 是魔王屬性用的特效，`HFX` 是每位主角用的特效。想加新的：在 pixelfx 跑 `node tools/sheets.mjs <分類/名稱>`，裁成 `assets/fx_<名稱>.webp`，再到 `meta.js` 的 `fx` 登記影格。選到主角或關卡才載入需要的圖。
+
 主角共 13 位，圖選到才載入。加新主角：把走路和攻擊動畫圖放進 `assets/`，在 `meta.js` 登記格子，再到 `data.js` 的 `HEROES` 加一筆。
 
 永久升級（`PERMS`）、關卡倍率（`STAGES`）和銅錢算法（`runCoin`）都在 `data.js`。存檔在玩家瀏覽器的 localStorage（`musou-save`）。
