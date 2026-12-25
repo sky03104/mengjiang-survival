@@ -75,7 +75,7 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 .scr{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;display:grid;gap:8px;align-content:start;border-radius:13px}
 .gd{background:var(--paper);border-radius:13px;padding:10px 13px}.gd b{font-weight:900;font-size:17px;color:var(--red2)}.gd p,.gd ul{margin:2px 0 0;font-size:15px;line-height:1.5}.gd ul{padding-left:20px}.gd small{float:right;font-size:14px;font-weight:700;color:var(--soft);line-height:26px}
 .gs{display:grid;grid-template-columns:56px 1fr;gap:10px 12px;align-items:center}.gs .mv,.gs .pic{width:56px;height:56px}.gs b.evn{color:#94610f}.gs .mixr{float:none;display:flex;align-items:center;gap:4px;color:#94610f}.gs .mixr .mv{width:22px;height:22px;border-radius:6px}.scr h3{margin:6px 2px 0;color:#ffe9ad;font-size:17px;font-weight:900}.scr h3 small{font-size:14px;font-weight:500;color:#e8d8b8}
-.side #helpUsB{background:var(--red);box-shadow:0 0 0 2px #fff6dc}a.big{display:grid;place-items:center;text-align:center;text-decoration:none}.big.jade{background:var(--jade);box-shadow:0 5px 0 #28574a}
+.side #helpUsB{background:var(--red);box-shadow:0 0 0 2px #fff6dc}.cbox strong{color:var(--red2);font-weight:900}.mail{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:15px}.mail span{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.cbox .mail .sub{flex:none;min-height:44px;padding:6px 12px;background:var(--paper2);color:var(--ink);font-size:15px}a.big{display:grid;place-items:center;text-align:center;text-decoration:none}.big.jade{background:var(--jade);box-shadow:0 5px 0 #28574a}
 #helpUs{background:#2a1710f7}.toShop{position:relative}.toShop.can::after{content:"";position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #fff}
 .bar1 .shopB{background:var(--gold);color:#3b2208;display:flex;align-items:center;gap:7px;box-shadow:0 3px 0 #a87418}
 .cash{display:inline-block;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#7a4a12 0 0) center/6px 6px no-repeat #f3c452;border:2px solid #7a4a12;flex:none}
@@ -148,7 +148,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 <section id="help" class="over" hidden><div class="box"><h2>遊戲說明</h2><div class="tabs" role="tablist"><button role="tab" data-t="play">玩法</button><button role="tab" data-t="move">招式</button><button role="tab" data-t="save">存檔</button><button role="tab" data-t="legal">版權</button></div><div id="helpL" class="scr"></div><button id="helpX" class="sub">返回</button></div></section>
 <section id="helpUs" class="over" hidden><div class="box"><h2>贊助與聯絡</h2>
   <div class="cbox"><b>喜歡這個遊戲嗎？</b><p>你的支持是咖哩繼續做下去的動力。贊助是自由支持，不影響遊戲內容。</p><a id="payA" class="big" target="_blank" rel="noopener noreferrer">贊助支持</a></div>
-  <div class="cbox"><b>想把自己或寵物做成主角？</b><p>可以跟咖哩購買自創角色，費用和做法直接聯絡討論。</p><a id="askA" class="big jade" target="_blank" rel="noopener noreferrer">聯絡咖哩購買自創角色</a><p id="askM" role="status" hidden>聯絡方式準備中，請稍後再來看看</p></div>
+  <div class="cbox"><b>想把自己或寵物做成主角？</b><p>購買自創角色一隻<strong>台幣 100 元</strong>，請跟咖哩本人聯絡，附上圖片及構想。</p><a id="askA" class="big jade">聯絡咖哩購買自創角色</a><div class="mail"><span id="askT"></span><button id="askC" class="sub">複製信箱</button></div></div>
   <button id="helpUsX" class="sub">返回</button></div></section>
 <section id="news" class="over" hidden><div class="box"><h2>更新紀錄</h2><div id="newsL" class="scr"></div><button id="newsX" class="sub">返回</button></div></section>
 <section id="code" class="over" hidden><div class="box"><h2>存檔</h2>
@@ -156,6 +156,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <div class="cbox"><b>讀取別支手機的進度</b><textarea id="codeIn" rows="3" placeholder="把存檔碼貼在這裡" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="貼上存檔碼"></textarea><p id="codeMsg" role="status"></p><button id="codeLoad" class="sub" disabled>讀取這份存檔</button></div>
   <button id="codeX" class="sub">返回</button></div></section>
 <div id="load"><h1>萌將生存</h1><img src="assets/crew.webp" alt=""><div class="ld"><i><b id="bar"></b></i><span id="loadT">載入中</span><small>版權所有 © 咖哩AI個人工作室</small></div></div>
-<script src="meta.js?v=21"></script><script src="data.js?v=21"></script><script src="art.js?v=21"></script><script src="game.js?v=21"></script>
+<script src="meta.js?v=22"></script><script src="data.js?v=22"></script><script src="art.js?v=22"></script><script src="game.js?v=22"></script>
 </body>
 </html>
