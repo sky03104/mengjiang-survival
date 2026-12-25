@@ -599,11 +599,11 @@ function drawTitle(dt) {
   const y = h * .9, H = Math.min(h * .56, w * .62, Math.max(80, y - logoY + 16)) * (mystery ? .96 : HEROES[hero].size / 88), A = META.art[hero]; c.drawImage(ART.shadow, w / 2 - H * .5, y - H * .1, H, H * .2);
   const F = [['grunt', .13], ['spear', .87]]; for (const [n, x] of F) { c.save(); c.translate(w * x, y + 4); const z = H / 95; c.scale(x < .5 ? -z : z, z); c.drawImage(ART.foe[n].n[(t * 5 | 0) & 3], -42, -76, 84, 84); c.restore(); }
   if (mystery) { const z = H * 1.04 * (1 + Math.sin(t * 2.6) * .015); c.save(); c.globalAlpha = .92; c.drawImage(ART.who, w / 2 - z * .455, y - z, z * .91, z); c.restore(); return; }
-  // 待機動作播兩輪，攻擊一次，再重來。沒有待機圖（或還沒載好）就站著呼吸
-  const M = META.idle[hero], im = M && IMG[hero + '_idle'], rest = im ? M.n * 2 / M.fps : 4, k = stageT % (rest + .9);
+  // 待機動作播兩輪，攻擊一次，再重來。沒有待機圖的走路＋攻擊；待機圖還沒載好就先站著
+  const M = META.idle[hero], im = M && IMG[hero + '_idle'], rest = im ? M.n * 2 / M.fps : 1.7, k = stageT % (rest + .9);
   if (k >= rest) drawHero(c, hero, 'attack', Math.min(A.attack.n - 1, (k - rest) / .9 * A.attack.n), w / 2, y, H, 1);
   else if (im) { const i = Math.min(M.n * 2 - 1, k * M.fps | 0) % M.n, z = H / M.b; c.save(); c.translate(w / 2, y); c.scale(-z, z); c.drawImage(im, i % M.c * M.w, (i / M.c | 0) * M.h, M.w, M.h, -M.w / 2, -M.g, M.w, M.h); c.restore(); }
-  else { const b = Math.sin(k / rest * TAU * 2); c.save(); c.translate(w / 2, y); c.scale(1 - b * .01, 1 + b * .018); drawHero(c, hero, hero === 'yuge' ? 'attack' : 'walk', hero === 'yuge' ? A.attack.n - 1 : 0, 0, 0, H, 1); c.restore(); }
+  else drawHero(c, hero, 'walk', M ? 0 : k * 9 % A.walk.n, w / 2, y, H, 1);
 }
 
 /* ── 主迴圈：出錯不會整個停住，太慢會自動降畫質 ── */
