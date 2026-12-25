@@ -430,6 +430,8 @@ function helpUI(t) {
 for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => helpUI(b.dataset.t);
 $('helpB').onclick = () => { $('help').hidden = false; helpUI('play'); }; $('helpX').onclick = () => { $('help').hidden = true; };
 $('newsB').onclick = () => { $('newsL').replaceChildren(...NEWS.map(([v, d, L]) => el('div', 'gd', '', el('small', '', d), el('b', '', `版本 ${v}`), el('ul', '', '', ...L.map(x => el('li', '', x)))))); $('news').hidden = false; $('newsL').scrollTop = 0; }; $('newsX').onclick = () => { $('news').hidden = true; };
+$('payA').href = LINKS.pay; if (LINKS.contact) $('askA').href = LINKS.contact; else { $('askA').setAttribute('role', 'button'); $('askA').tabIndex = 0; $('askA').onclick = () => { $('askM').hidden = false; }; }
+$('helpUsB').onclick = () => { $('askM').hidden = true; $('helpUs').hidden = false; }; $('helpUsX').onclick = () => { $('helpUs').hidden = true; };
 $('codeB').onclick = openCode; $('codeX').onclick = () => { $('code').hidden = true; };
 $('codeCopy').onclick = async () => {
   const t = $('codeOut'); let ok = false; try { await navigator.clipboard.writeText(t.value); ok = true; } catch {}
