@@ -418,8 +418,19 @@ function recUI() {
 $('recB').onclick = () => { recUI(); $('rec').hidden = false; }; $('recX').onclick = () => { $('rec').hidden = true; };
 let found = null; const lvSum = u => Object.values(u).reduce((a, b) => a + b, 0), sumUp = d => `銅錢 ${d.coin.toLocaleString('en-US')}、解鎖到第 ${d.open} 關、強化共 ${lvSum(d.up)} 級`;
 function openCode() { found = null; $('codeOut').value = saveCode(); $('codeNow').textContent = sumUp(SAVE); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeLoad').disabled = true; $('codeCopy').textContent = '複製存檔碼'; $('code').hidden = false; }
-// 說明與更新紀錄：文字都在 data.js 的 GUIDE、NEWS
 const el = (t, c, x, ...kids) => { const e = Object.assign(document.createElement(t), { className: c || '', textContent: x || '' }); e.append(...kids); return e; };
+// 點關卡名稱：打開列表直接選關
+$('stM').onclick = () => {
+  const now = SAVE.stage; stageUI();
+  $('stLs').replaceChildren(...STAGES.map((s, i) => {
+    const c = SAVE.clear[i], open = i < SAVE.open, face = el('span', 'pic'); face.style.backgroundImage = `url(assets/${s.boss.at(-1)}.webp)`;
+    const b = el('button', open && i === SAVE.open - 1 && !c ? 'st now' : 'st', '', face, el('span', '', '', el('small', '', `第 ${i + 1} 關・${lastBoss(i)}`), el('b', '', s.name)), el('em', '', !open ? '未解鎖' : c ? `最快 ${mmss(c.t)}` : i < SAVE.open - 1 ? '已通關' : '挑戰中'));
+    b.disabled = !open; b.setAttribute('aria-current', i === now); b.onclick = () => { $('stages').hidden = true; SAVE.stage = i; save(); stageUI(); }; return b;
+  }));
+  $('stages').hidden = false; $('stLs').children[now].scrollIntoView({ block: 'center' });
+};
+$('stX').onclick = () => { $('stages').hidden = true; };
+// 說明與更新紀錄：文字都在 data.js 的 GUIDE、NEWS
 const para = ([h, t]) => el('div', 'gd', '', el('b', '', h), el('p', '', t));
 function helpUI(t) {
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.t === t);
