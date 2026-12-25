@@ -620,5 +620,25 @@ const loadStage = i => stWait[i] ||= (async () => { await 0; loadFx(stageFxs(i))
 function startUI() { loadStage(SAVE.stage); const st = stageOk(SAVE.stage), ok = st && loaded(hero); $('start').disabled = !ok; $('start').textContent = ok ? '出陣' : '準備中'; $('again').disabled = !st; $('again').textContent = st ? againT : '準備中'; }
 const files = [...sheets(hero), ...TRIO, ...STAGES[SAVE.stage].boss, ...'spin bolt fire ice arrow cleave quake smite claw crit dark heal lvup boom tornado fireball double'.split(' ').map(k => 'fx_' + k)]; let done = 0;   // 開場只載共用圖和第一位主角，其他人選到才載
 Promise.all(files.map(f => loadImg(f).then(() => { $('bar').style.transform = `scaleX(${++done / files.length})`; }))).then(() => { ART = Object.assign(buildArt(), HOME = buildStage(STAGES[0].art)); $('load').remove(); title(); loadFx(COMMON); requestAnimationFrame(loop); }, () => { $('loadT').textContent = '圖片載入失敗，請重新整理頁面'; });
+// 自動更新：從主畫面開的遊戲不會自己換新版，所以開啟、切回來、每 5 分鐘各問一次網站上的 index.html。
+// 版本號就是 index.html 裡 game.js 的 ?v=。只在讀取中或首頁沒開其他頁時才重新整理，不打斷戰鬥；同一版只試一次，避免一直重整。
+const verOf = s => +(/game\.js\?v=(\d+)/.exec(s)?.[1] || 0), VER = verOf(document.querySelector('script[src*="game.js"]')?.getAttribute('src') || ''), UPD = 'musou-upd';
+let newV = 0, askedAt = -1e9, updT = 0;
+const tried = () => { try { return +sessionStorage.getItem(UPD) || 0; } catch { return Infinity; } };
+function update() {
+  if (!$('load') && (mode !== 'title' || document.querySelector('section.over:not([hidden]):not(#title)'))) return;
+  clearInterval(updT); updT = 0; try { sessionStorage.setItem(UPD, newV); } catch { return; } location.reload();
+}
+async function checkVer() {
+  if (document.hidden || updT || performance.now() - askedAt < 3e4) return; askedAt = performance.now();
+  try {
+    const r = await fetch(location.href.split('#')[0], { cache: 'reload' }); if (!r.ok) return; newV = verOf(await r.text());
+    if (newV > VER && tried() < newV && !updT) { updT = setInterval(update, 1000); update(); }
+  } catch {}   // 沒網路就下次再問
+}
+if (VER) {
+  document.addEventListener('visibilitychange', checkVer); addEventListener('pageshow', checkVer); setInterval(checkVer, 3e5); checkVer();
+  if (tried() === VER) { try { sessionStorage.setItem(UPD, VER + .5); } catch {} const t = el('div', '', '已更新到最新版'); t.id = 'upd'; t.setAttribute('role', 'status'); document.body.append(t); setTimeout(() => t.remove(), 4000); }
+}
 window.__musou = { loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
 }
