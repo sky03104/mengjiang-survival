@@ -11,7 +11,7 @@
 - 關卡：`STAGES` 決定每關四位魔王、兵種和地圖配色，`BOSSES` 是魔王招式，`SLOTS` 是出場時間和強度。改完程式要把 `index.html` 的 `?v=` 加一
 - `assets/`：角色與特效圖；特效授權見 `LICENSE-fx.txt`
 
-招式共 10 種，每場最多帶 5 種（`data.js` 的 `MOVE_MAX`）；加招式要改 `UPS`，效果寫在 `game.js` 的 `skills()`。
+招式共 10 種，每場最多帶 5 種（`data.js` 的 `MOVE_MAX`）；每種練滿再配上指定體質可以合體（`EVO`）；加招式要改 `UPS`，效果寫在 `game.js` 的 `skills()`。
 
 特效共 74 組，多數來自 pixelfx（244 種，MIT）。`EL` 是魔王屬性用的特效，`HFX` 是每位主角用的特效。想加新的：在 pixelfx 跑 `node tools/sheets.mjs <分類/名稱>`，裁成 `assets/fx_<名稱>.webp`，再到 `meta.js` 的 `fx` 登記影格。選到主角或關卡才載入需要的圖。
 

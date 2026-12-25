@@ -91,7 +91,7 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 .card{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:center;text-align:left;background:var(--paper);border-radius:16px;padding:12px 14px;box-shadow:inset 0 0 0 3px #fff,0 5px 0 #b9a77f}
 button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--red),0 1px 0 #b9a77f}
 .txt{display:grid;gap:1px}.txt b{font-size:20px;font-weight:900;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.txt small{font-size:14px;color:var(--red2);font-weight:700}.txt>span{font-size:15px}.txt i{font-style:normal;font-size:14px;font-weight:700;color:var(--jade)}
-.seal,.pic{display:grid;place-items:center;width:64px;height:64px;border-radius:14px;background:var(--red2);color:#fff3d6;font:900 34px/1 "Noto Serif TC",serif}.seal.jade{background:var(--jade)}.pic{background:#cfe0c8 50% 4%/118% auto no-repeat}
+.seal,.pic{display:grid;place-items:center;width:64px;height:64px;border-radius:14px;background:var(--red2);color:#fff3d6;font:900 34px/1 "Noto Serif TC",serif}.seal.jade{background:var(--jade)}.seal.gold{background:var(--gold);color:#5a1f12;box-shadow:inset 0 0 0 3px #fff3c4}.card.evo{box-shadow:inset 0 0 0 4px var(--gold),0 5px 0 #a8741c}.txt i.mix{color:#94610f}#evoL{display:grid;gap:4px;font-size:14px;text-align:left}#evoL[hidden]{display:none}#evoL div{display:flex;justify-content:space-between;gap:8px;white-space:nowrap;background:#ece2c8;border-radius:8px;padding:3px 10px}#evoL .ok{background:var(--gold);color:#3b2208}.pic{background:#cfe0c8 50% 4%/118% auto no-repeat}
 #pause .box,#end .box{background:var(--paper);border-radius:20px;padding:22px;box-shadow:inset 0 0 0 4px #fff}#pause h2,#end h2{color:var(--red2);text-shadow:none;font-size:34px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}#pause p{margin:0;font-size:15px;color:var(--soft)}
 #endI{height:150px;margin:-84px auto 0;display:block;filter:grayscale(.8)}#end.win #endI{filter:none}#endS,#endB,#endG,#endE,#endU{margin:0;text-align:center}#endG{color:var(--soft);font-weight:700;font-size:15px;margin-bottom:-8px}#endE{display:flex;justify-content:center;align-items:center;gap:6px;font-weight:700;font-size:18px}#endE b{font-size:24px;font-weight:900;color:#8a5a0c}#endU{font-weight:900;color:var(--red2);font-size:18px}#endB{font-weight:700;color:var(--jade)}
@@ -127,7 +127,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 </section>
 <section id="pick" class="over" hidden><div class="box"><h2 id="pickT"></h2><div id="cards"></div></div></section>
 <section id="chest" class="over" hidden><div class="box"><h2>打開寶箱，一次拿三樣</h2><div id="loot"></div><button id="chestB" class="big">收下</button></div></section>
-<section id="pause" class="over" hidden><div class="box"><h2>暫停</h2><p>拖曳移動，攻擊自動。右下角集滿就能放大招。電腦可用 WASD 或方向鍵移動、空白鍵放大招。</p><button id="go" class="big">繼續</button><div class="row"><button class="sub mute"></button><button class="sub home">回首頁</button></div></div></section>
+<section id="pause" class="over" hidden><div class="box"><h2>暫停</h2><p>拖曳移動，攻擊自動。右下角集滿就能放大招。電腦可用 WASD 或方向鍵移動、空白鍵放大招。</p><div id="evoL" hidden></div><button id="go" class="big">繼續</button><div class="row"><button class="sub mute"></button><button class="sub home">回首頁</button></div></div></section>
 <section id="end" class="over" hidden><div class="box"><img id="endI" alt=""><h2 id="endT"></h2><p id="endG"></p><p id="endS"></p><div id="endN"></div><p id="endE"><i class="cash"></i>銅錢 <b id="endC"></b></p><p id="endU"></p><p id="endB"></p><button id="again" class="big">再來一場</button><div class="row"><button class="sub toShop">永久強化</button><button class="sub home">回首頁</button></div></div></section>
 <section id="shop" class="over" hidden><div class="box"><h2>永久強化</h2><div class="bal"><i class="cash"></i><span class="coin">0</span></div><p id="nosave" hidden>這個瀏覽器不能存檔，關掉頁面後進度會不見</p><div id="perms"></div><div class="row"><button id="refund" class="sub"></button><button id="shopX" class="sub">完成</button></div></div></section>
 <section id="rec" class="over" hidden><div class="box"><h2>通關紀錄</h2><p id="recN"></p><ol id="recL"></ol><button id="recX" class="sub">返回</button></div></section>
@@ -136,6 +136,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <div class="cbox"><b>讀取別支手機的進度</b><textarea id="codeIn" rows="3" placeholder="把存檔碼貼在這裡" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="貼上存檔碼"></textarea><p id="codeMsg" role="status"></p><button id="codeLoad" class="sub" disabled>讀取這份存檔</button></div>
   <button id="codeX" class="sub">返回</button></div></section>
 <div id="load"><h1>萌將生存</h1><i><b id="bar"></b></i><span id="loadT">載入中</span></div>
-<script src="meta.js?v=16"></script><script src="data.js?v=16"></script><script src="art.js?v=16"></script><script src="game.js?v=16"></script>
+<script src="meta.js?v=17"></script><script src="data.js?v=17"></script><script src="art.js?v=17"></script><script src="game.js?v=17"></script>
 </body>
 </html>

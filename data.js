@@ -40,7 +40,7 @@ const SLOTS = [
   { hp: 900,   spd: 50, dmg: 16, r: 26, h: 106, xp: 30, at: 95,  gap: 3.4, coin: 25 },
   { hp: 3000,  spd: 50, dmg: 20, r: 32, h: 128, xp: 70, at: 180, gap: 2.6, coin: 50, big: true },
   { hp: 4200,  spd: 56, dmg: 20, r: 26, h: 108, xp: 60, at: 245, gap: 2.8, coin: 60 },
-  { hp: 25000, spd: 62, dmg: 26, r: 36, h: 150, xp: 0,  at: 300, gap: 1.9, coin: 200, big: true, last: true },
+  { hp: 28000, spd: 62, dmg: 26, r: 36, h: 150, xp: 0,  at: 300, gap: 1.9, coin: 200, big: true, last: true },
 ];
 // 招式：charge 衝鋒、slam 跳劈、spin 橫掃、ring 火球圈、volley 連射、bolts 落雷、burn 火攻、call 召兵、spiral 旋轉彈幕、trap 八方陣、breath 吐息。k 是血量倍率，combo 是固定連衝次數
 const BOSSES = {
@@ -104,6 +104,19 @@ const UPS = {
   liubei:   { name: '劉備', ally: true, kind: '援軍', max: 4, txt: l => l ? '補血和聖光更強' : '定時幫你補血，並降下聖光' },
   guanyu:   { name: '關羽', ally: true, kind: '援軍', max: 4, txt: l => l ? '大刀傷害和範圍提高' : '揮大刀重劈靠近的敵人' },
   zhangfei: { name: '張飛', ally: true, kind: '援軍', max: 4, txt: l => l ? '怒吼傷害和範圍提高' : '一聲怒吼震退並震暈敵人' },
+};
+// 招式合體：招式練到滿級，又學過 need 那個體質，升級或開寶箱就會出現
+const EVO = {
+  spin:   { need: 'pow',   name: '旋風無雙', seal: '嵐', txt: '橫掃範圍加大，還會甩出三道龍捲風' },
+  bolt:   { need: 'haste', name: '雷神降世', seal: '霆', txt: '落雷不停劈滿整個畫面' },
+  fire:   { need: 'body',  name: '朱雀火海', seal: '雀', txt: '火圈變成火海，還會飛出火鳥追敵人' },
+  ice:    { need: 'boots', name: '冰封千里', seal: '凍', txt: '整個畫面的敵人一起凍住' },
+  arrow:  { need: 'haste', name: '萬箭齊發', seal: '萬', txt: '向四面八方射出一整圈冰槍' },
+  hole:   { need: 'body',  name: '吞天黑洞', seal: '吞', txt: '黑洞更大，消失時還會大爆炸' },
+  meteor: { need: 'pow',   name: '天崩地裂', seal: '崩', txt: '一次砸下三顆大隕石' },
+  poison: { need: 'boots', name: '五毒瘴氣', seal: '瘴', txt: '毒池變大，毒倒的敵人會炸開傷到旁邊' },
+  wheel:  { need: 'haste', name: '乾坤飛輪', seal: '乾', txt: '內外兩圈飛輪，反方向一起轉' },
+  trap:   { need: 'pow',   name: '天羅地網', seal: '羅', txt: '埋下滿地大地刺，踩到就炸一大片' },
 };
 const MOVE_MAX = 5;   // 每場最多帶幾種招式，體質和援軍不算
 const TRIO = ['liubei', 'guanyu', 'zhangfei'];
