@@ -361,7 +361,10 @@ function choices(n) {
   while (out.length < n && pool.length) { let s = pool.reduce((a, b) => a + b[1], 0) * Math.random(), i = 0; while (i < pool.length - 1 && (s -= pool[i][1]) > 0) i++; out.push(pool.splice(i, 1)[0][0]); }
   while (out.length < Math.min(n, 1)) out.push('feast'); return out;
 }
-const icon = k => { if (k[0] === '+' || evo(k)) return Object.assign(document.createElement('span'), { className: 'seal gold', textContent: EVO[k.replace('+', '')].seal }); if (k !== 'feast' && UPS[k].ally) { const s = document.createElement('span'); s.className = 'pic'; s.style.backgroundImage = `url(assets/${k}.webp)`; return s; } return Object.assign(document.createElement('span'), { className: 'seal ' + (k === 'feast' || UPS[k].kind === '體質' ? 'jade' : ''), textContent: k === 'feast' ? '宴' : UPS[k].seal }); };
+// 圖示：icons.webp 一列 6 格，順序＝10 招、10 種合體、4 種體質；援軍用自己的立繪
+const ICONS = [...Object.keys(EVO), ...Object.keys(EVO).map(k => '+' + k), ...Object.keys(UPS).filter(k => UPS[k].kind === '體質')];
+const pic = k => { const s = document.createElement('span'), i = ICONS.indexOf(k); if (k === 'feast') { s.className = 'seal jade'; s.textContent = '宴'; } else if (i < 0) { s.className = 'pic'; s.style.backgroundImage = `url(assets/${k}.webp)`; } else { s.className = k[0] === '+' ? 'mv gold' : 'mv'; s.style.backgroundPosition = `${i % 6 * 20}% ${(i / 6 | 0) / 3 * 100}%`; } return s; };
+const icon = k => pic(k !== 'feast' && k[0] !== '+' && evo(k) ? '+' + k : k);
 function card(k, tag = 'button') {
   const E = k[0] === '+' && EVO[k.slice(1)], u = E ? { name: E.name, kind: '合體', max: 0, txt: () => E.txt } : UPS[k] || { name: '犒賞大餐', kind: '補給', max: 0, txt: () => '補回一半血量' }, l = lvl(k), b = document.createElement(tag); b.className = E ? 'card evo' : 'card'; const T = document.createElement('span'); T.className = 'txt';
   const h = document.createElement('b'); h.textContent = u.name; const s = document.createElement('small'); s.textContent = u.kind + (u.max ? l ? `・第 ${l + 1} 級` : '・新' : ''); const p = document.createElement('span'); p.textContent = u.txt(l);
@@ -418,10 +421,9 @@ function openCode() { found = null; $('codeOut').value = saveCode(); $('codeNow'
 // 說明與更新紀錄：文字都在 data.js 的 GUIDE、NEWS
 const el = (t, c, x, ...kids) => { const e = Object.assign(document.createElement(t), { className: c || '', textContent: x || '' }); e.append(...kids); return e; };
 const para = ([h, t]) => el('div', 'gd', '', el('b', '', h), el('p', '', t));
-const pic = k => UPS[k].ally ? Object.assign(el('span', 'pic'), { style: `background-image:url(assets/${k}.webp)` }) : el('span', UPS[k].kind === '體質' ? 'seal jade' : 'seal', UPS[k].seal);
 function helpUI(t) {
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.t === t);
-  const row = k => { const u = UPS[k], E = EVO[k], d = el('div', '', '', el('b', '', u.name), el('p', '', u.txt(0))); if (E) d.append(el('i', '', `練滿 5 級＋${UPS[E.need].name}＝${E.name}：${E.txt}`)); return el('div', 'gd gs', '', pic(k), d); };
+  const row = k => { const u = UPS[k], E = EVO[k], d = el('div', '', '', el('b', '', u.name), el('p', '', u.txt(0))); if (!E) return el('div', 'gd gs', '', pic(k), d); return el('div', 'gd gs', '', pic(k), d, pic('+' + k), el('div', '', '', el('b', 'evn', E.name), el('small', 'mixr', '', '練滿 5 級＋', pic(E.need), UPS[E.need].name), el('p', '', E.txt))); };
   const part = (h, s, kind) => [el('h3', '', h, el('small', '', s)), ...Object.keys(UPS).filter(k => UPS[k].kind === kind).map(row)];
   $('helpL').replaceChildren(...t === 'move' ? [...part('招式', `　每場最多帶 ${MOVE_MAX} 種，最高 5 級`, '招式'), ...part('體質', '　學 1 級就能拿來合體', '體質'), ...part('援軍', '　三位到齊會桃園三結義，威力大增', '援軍')] : GUIDE[t].map(para)); $('helpL').scrollTop = 0;
 }
