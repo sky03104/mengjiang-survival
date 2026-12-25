@@ -544,7 +544,7 @@ function draw() {
 let hudKey = '';
 function hud(force) {
   $('xp').style.transform = `scaleX(${clamp(W.xp / xpNeed(W.lv), 0, 1)})`; $('hp').style.transform = `scaleX(${W.hp / W.max})`; $('ult').style.setProperty('--p', W.ult * 360 + 'deg'); $('ult').classList.toggle('full', W.ult >= 1);
-  const k = [W.lv, Math.ceil(W.hp), W.t | 0, W.kills, W.boss?.boss].join(); if (k !== hudKey || force) { hudKey = k; $('lv').textContent = W.lv; $('hpT').textContent = `${Math.min(Math.ceil(W.hp), Math.round(W.max))}／${Math.round(W.max)}`; $('time').textContent = mmss(W.t); $('kills').textContent = W.kills; $('bossN').textContent = W.boss ? W.boss.d.name : ''; $('boss').hidden = !W.boss; }
+  const xpP = Math.floor(clamp(W.xp / xpNeed(W.lv), 0, 1) * 100), k = [W.lv, xpP, Math.ceil(W.hp), W.t | 0, W.kills, W.boss?.boss].join(); if (k !== hudKey || force) { hudKey = k; if (+$('lv').textContent < W.lv && W.lv > 1) { $('lvB').classList.remove('up'); void $('lvB').offsetWidth; $('lvB').classList.add('up'); } $('lv').textContent = W.lv; $('xpT').textContent = `經驗 ${xpP}%`; $('hpT').textContent = `${Math.min(Math.ceil(W.hp), Math.round(W.max))}／${Math.round(W.max)}`; $('time').textContent = mmss(W.t); $('kills').textContent = W.kills; $('bossN').textContent = W.boss ? W.boss.d.name : ''; $('boss').hidden = !W.boss; }
   if (W.boss) $('bossH').style.transform = `scaleX(${Math.max(0, W.boss.hp / W.boss.max)})`;
   if (force) $('own').replaceChildren(...Object.keys(W.up).map(k => { const s = document.createElement('span'); s.className = 'own'; const n = document.createElement('em'); n.textContent = lvl(k); s.append(icon(k), n); s.title = evo(k) ? EVO[k].name : UPS[k].name; return s; }));
 }

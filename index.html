@@ -55,10 +55,11 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 
 /* 戰鬥資訊 */
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
-#xpB{height:9px;background:#2f1d14bb}#xp{height:100%;background:#45c4e0;transform-origin:0 0}
-.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:10px;padding:8px 10px}
-.hp{display:flex;align-items:center;gap:6px;max-width:210px}
-#lv{flex:none;width:36px;height:36px;border-radius:50%;background:var(--red);border:3px solid var(--paper);display:grid;place-items:center;font-weight:900;font-size:16px;line-height:1}
+/* 等級章：金底大字寫「等級」，藍色經驗條的小寶石跟地上撿的同一顆 */
+#xpB{position:relative;height:17px;margin:4px 0 0 -5px;border-radius:0 9px 9px 0;background:#1d2f3fdd;box-shadow:0 0 0 2px #2f1d14;overflow:hidden}#xp{height:100%;background:linear-gradient(#7fe0f5,#2c9fc4);transform-origin:0 0}#xpT{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:900;line-height:1;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 2px #000}#xpT::before{content:"";width:7px;height:10px;background:#8fe9ff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) auto auto;align-items:start;gap:10px;padding:8px 10px}
+.hp{display:flex;align-items:center;max-width:250px}.hp>div:last-child{flex:1}.hp .bar{height:22px;margin-left:-5px;border-radius:0 11px 11px 0}
+#lvB{position:relative;z-index:1;flex:none;width:54px;height:54px;border-radius:15px;border:2.500px solid #fff0b3;background:linear-gradient(#ffdc7a,#d9922a);box-shadow:0 0 0 2px #2f1d14,0 4px 0 1px #2f1d14;display:grid;align-content:center;justify-items:center;color:#4a1a0c}#lvB small{font-size:13px;font-weight:900;line-height:1}#lv{font-weight:900;font-size:27px;line-height:1;font-variant-numeric:tabular-nums}#lvB.up{animation:lvup .9s}@keyframes lvup{25%{transform:scale(1.4) rotate(-7deg);background:#fff}55%{transform:scale(.95)}}
 .bar{position:relative;flex:1;height:20px;border-radius:10px;background:#2f1d14cc;overflow:hidden;box-shadow:0 0 0 2px #2f1d14}
 .bar i{display:block;height:100%;transform-origin:0 0;background:#62b84a}.bar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;line-height:1;text-shadow:0 1px 2px #000}
 #time{font-weight:900;font-size:25px;line-height:36px;text-shadow:0 2px 0 var(--ink),0 0 6px #0008;font-variant-numeric:tabular-nums}
@@ -143,16 +144,16 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 #pauseB{border:2px solid #f0c060;background:linear-gradient(#8d5236,#4a2114);box-shadow:0 0 0 1.500px #2f1d14,0 3px 0 1px #2f1d14}#pauseB i{background:#fff0b3}
 #ult{border:3px solid #2f1d14;box-shadow:0 0 0 2.500px #f0c060,0 0 0 4.500px #2f1d14,0 6px 10px #0006}#ultN{border:2px solid #f0c060;background:linear-gradient(#8d5236,#4a2114);box-shadow:0 0 0 1.500px #2f1d14}#ult.full #ultN{background:linear-gradient(#e8674b,#b5371f)}#ult.full{box-shadow:0 0 0 2.500px #fff0b3,0 0 0 5px #d9922a,0 0 30px #ffd45e}
 @media(min-width:800px) and (min-aspect-ratio:1/1){.side{right:calc(40% + 10px)}#title{grid-template:1fr/minmax(0,1.5fr) minmax(360px,1fr)}#title h1{right:40%;font-size:min(9vw,104px)}.bar1{right:calc(40% + 10px)}#roster{margin:0}#panel{gap:20px;padding:32px}}
+@media(max-width:374px){.top{position:relative;gap:7px}#time{font-size:22px;line-height:28px}.right>span{position:absolute;right:62px;top:36px;font-size:13px;line-height:18px}}
 @media(max-height:620px){.tb{height:46px;padding-bottom:1px}.tb .ui{width:26px;height:26px}.tb b{line-height:15px}.side{top:61px;gap:5px}#addB{top:120px}#title h1{top:58px}#stage-pick .ar::before{width:22px;height:22px}.cbox{padding:9px 12px;gap:5px}.cbox textarea{padding:5px 8px;line-height:1.25}.cbox .big{min-height:44px}.over{padding:10px 16px}.box{gap:7px}#perms{gap:8px}.perm{padding:5px 9px;gap:0}.pc{padding:1px 6px}#shop h2{font-size:22px}#end .box{padding:12px 18px}#endI{height:88px;margin-top:0}#end h2{font-size:27px}#endN{padding:5px}#roster{margin-top:-34px}#panel{gap:8px;padding-bottom:12px}}
-@media(prefers-reduced-motion:reduce){#ult.full,#start::after{animation:none!important}@keyframes ban{0%,100%{opacity:0}14%,80%{opacity:1}}}
+@media(prefers-reduced-motion:reduce){#ult.full,#lvB.up,#start::after{animation:none!important}@keyframes ban{0%,100%{opacity:0}14%,80%{opacity:1}}}
 </style>
 </head>
 <body>
 <canvas id="cv" aria-label="戰場"></canvas>
 <div id="hud" hidden>
-  <div id="xpB"><div id="xp"></div></div>
   <div class="top">
-    <div class="hp"><div id="lv">1</div><div class="bar"><i id="hp"></i><span id="hpT"></span></div></div>
+    <div class="hp"><div id="lvB"><small>等級</small><span id="lv">1</span></div><div><div class="bar"><i id="hp"></i><span id="hpT"></span></div><div id="xpB"><div id="xp"></div><span id="xpT"></span></div></div></div>
     <div id="time">0:00</div>
     <div class="right"><span>擊敗 <span id="kills">0</span></span><button id="pauseB" aria-label="暫停"><i></i><i></i></button></div>
   </div>
@@ -193,6 +194,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <div class="cbox"><b>讀取別支手機的進度</b><textarea id="codeIn" rows="3" placeholder="把存檔碼貼在這裡" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="貼上存檔碼"></textarea><p id="codeMsg" role="status"></p><button id="codeLoad" class="sub" disabled>讀取這份存檔</button></div>
   <button id="codeX" class="sub">返回</button></div></section>
 <div id="load"><h1>萌將生存</h1><img src="assets/crew.webp" alt=""><div class="ld"><i><b id="bar"></b></i><span id="loadT">載入中</span><small>版權所有 © 咖哩AI個人工作室</small></div></div>
-<script src="meta.js?v=26"></script><script src="data.js?v=26"></script><script src="art.js?v=26"></script><script src="game.js?v=26"></script>
+<script src="meta.js?v=27"></script><script src="data.js?v=27"></script><script src="art.js?v=27"></script><script src="game.js?v=27"></script>
 </body>
 </html>
