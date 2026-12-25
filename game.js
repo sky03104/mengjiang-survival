@@ -448,7 +448,8 @@ $('helpUsB').onclick = () => { $('askC').textContent = '複製信箱'; $('helpUs
 // 加到主畫面：安卓能一鍵安裝，iPhone 只能教使用者自己按，LINE／FB／IG 內建瀏覽器要先換瀏覽器
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), INAPP = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(UA); let ask = null;
 const SHARE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10H6v11h12V10h-2M12 15V3M8.5 6.5 12 3l3.5 3.5"/></svg>';
-const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch {} const a = Object.assign(document.createElement('textarea'), { value: t, readOnly: true }); a.style.cssText = 'position:fixed;top:0;opacity:0;user-select:text;-webkit-user-select:text'; document.body.append(a); a.select(); a.setSelectionRange(0, 9999); let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); return ok; };
+const copyNow = t => { const a = Object.assign(document.createElement('textarea'), { value: t, readOnly: true }); a.style.cssText = 'position:fixed;top:0;opacity:0;user-select:text;-webkit-user-select:text'; document.body.append(a); a.select(); a.setSelectionRange(0, 9999); let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); return ok; };
+const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch { return copyNow(t); } };
 function addUI() {
   const b = IOS ? 'Safari' : 'Chrome';
   $('addT').textContent = INAPP ? `你現在是在 App 裡面看網頁，要換到 ${b} 才能加。` : ask ? '桌面會多一個遊戲圖示，點下去就能玩。' : '照下面做，桌面就會多一個遊戲圖示。';
@@ -462,6 +463,11 @@ $('addB').onclick = () => { addUI(); $('add').hidden = false; }; $('addX').oncli
 $('addGo').onclick = async () => { const e = ask; ask = null; if (e) { e.prompt(); await e.userChoice.catch(() => {}); } addUI(); };   // 瀏覽器規定一次提示只能用一次，按取消就改顯示手動步驟
 $('addCopy').onclick = async () => { $('addCopy').textContent = await copy(location.origin + location.pathname) ? '已複製網址' : '複製失敗，請從右上角選單用瀏覽器開啟'; };
 $('addCode').onclick = async () => { $('addCode').textContent = await copy(saveCode()) ? '已複製，先貼到記事本留著' : '複製失敗，請到首頁「存檔」複製'; };
+// 小提示，幾秒後自己消失
+let tipT = 0; const tip = s => { $('upd')?.remove(); clearTimeout(tipT); const t = el('div', '', s); t.id = 'upd'; t.setAttribute('role', 'status'); document.body.append(t); tipT = setTimeout(() => t.remove(), 4000); };
+// 分享：手機直接叫出 LINE 選朋友；電腦版用 LINE 的分享網頁。換到 LINE 後網頁會暫停，所以要先用同步的方式複製完
+$('shareB').href = IOS || /Android/.test(UA) ? `https://line.me/R/share?text=${encodeURIComponent(`${LINKS.say}\n${LINKS.site}`)}` : `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(LINKS.site)}&text=${encodeURIComponent(LINKS.say)}`;
+$('shareB').onclick = () => { if (copyNow(LINKS.site)) tip('已複製連結，正在打開 LINE'); else copy(LINKS.site).then(ok => tip(ok ? '已複製連結，正在打開 LINE' : '正在打開 LINE')); };
 $('codeB').onclick = openCode; $('codeX').onclick = () => { $('code').hidden = true; };
 $('codeCopy').onclick = async () => {
   const t = $('codeOut'); let ok = false; try { await navigator.clipboard.writeText(t.value); ok = true; } catch {}
@@ -638,7 +644,7 @@ async function checkVer() {
 }
 if (VER) {
   document.addEventListener('visibilitychange', checkVer); addEventListener('pageshow', checkVer); setInterval(checkVer, 3e5); checkVer();
-  if (tried() === VER) { try { sessionStorage.setItem(UPD, VER + .5); } catch {} const t = el('div', '', '已更新到最新版'); t.id = 'upd'; t.setAttribute('role', 'status'); document.body.append(t); setTimeout(() => t.remove(), 4000); }
+  if (tried() === VER) { try { sessionStorage.setItem(UPD, VER + .5); } catch {} tip('已更新到最新版'); }
 }
 window.__musou = { loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
 }

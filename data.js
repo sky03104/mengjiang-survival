@@ -244,10 +244,11 @@ const GUIDE = {
 };
 
 // ── 首頁「贊助」：贊助網址，和購買自創角色的聯絡信箱（價錢寫在 index.html） ──
-const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com' };
+const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com', site: 'https://sky03104.github.io/mengjiang-survival/', say: '一隻柴犬打一百個！來玩《萌將生存》，免費、不用下載，點開就能玩' };
 
 // ── 首頁「更新」：最新的放最上面 ──
 const NEWS = [
+  ['1.21', '12/25', ['首頁新增「分享」，會複製遊戲連結並打開 LINE 傳給朋友']],
   ['1.20', '12/25', ['首頁和讀取畫面換上新的標題字', '版權說明加上購買自創角色的說明']],
   ['1.19', '12/25', ['有新版本時會自動更新，加到主畫面的也會']],
   ['1.18', '12/25', ['戰鬥畫面的等級變大變清楚，加上經驗條百分比']],

@@ -5,6 +5,16 @@
 <meta name="color-scheme" content="light only">
 <meta name="darkreader-lock">
 <title>萌將生存</title>
+<meta name="description" content="一隻柴犬打一百個！三國割草生存小遊戲，免費、不用下載，點開就能玩。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="萌將生存">
+<meta property="og:description" content="一隻柴犬打一百個！三國割草生存小遊戲，免費、不用下載，點開就能玩。">
+<meta property="og:url" content="https://sky03104.github.io/mengjiang-survival/">
+<meta property="og:image" content="https://sky03104.github.io/mengjiang-survival/assets/og.jpg?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="三國題材的割草生存小遊戲，手機直向單手玩。玩家從十三位主將挑一位，拖曳走位、自動攻擊，升級三選一，召喚劉關張當援軍，十個關卡各有四位魔王。畫面是夕陽戰場與 Q 版三國角色。類型：survivor-like、roguelite、horde survival。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="manifest" href="app.webmanifest">
@@ -84,7 +94,7 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 .gd{background:var(--paper);border-radius:13px;padding:10px 13px}.gd b{font-weight:900;font-size:17px;color:var(--red2)}.gd p{white-space:pre-line}.gd p,.gd ul{margin:2px 0 0;font-size:15px;line-height:1.5}.gd ul{padding-left:20px}.gd small{float:right;font-size:14px;font-weight:700;color:var(--soft);line-height:26px}
 .gs{display:grid;grid-template-columns:56px 1fr;gap:10px 12px;align-items:center}.gs .mv,.gs .pic{width:56px;height:56px}.gs b.evn{color:#94610f}.gs .mixr{float:none;display:flex;align-items:center;gap:4px;color:#94610f}.gs .mixr .mv{width:22px;height:22px;border-radius:6px}.scr h3{margin:6px 2px 0;color:#ffe9ad;font-size:17px;font-weight:900}.scr h3 small{font-size:14px;font-weight:500;color:#e8d8b8}
 .cbox strong{color:var(--red2);font-weight:900}.mail{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:15px}.mail span{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.cbox .mail .sub{flex:none;min-height:44px;padding:6px 12px;background:var(--paper2);color:var(--ink);font-size:15px}a.big{display:grid;place-items:center;text-align:center;text-decoration:none}.big.jade{background:var(--jade);box-shadow:0 5px 0 #28574a}
-#helpUs{background:#2a1710f7}#addB{position:absolute;top:128px;left:10px}
+#helpUs{background:#2a1710f7}.lside{position:absolute;top:128px;left:10px;display:grid;gap:6px}
 #add{background:#2a1710f7}.appt{display:flex;align-items:center;gap:12px}.appt img{border-radius:15px;flex:none}#addL{margin:0;padding-left:22px;display:grid;gap:6px;font-size:15px;line-height:1.45}#addL:empty{display:none}#addL b{color:var(--red2);font-weight:900}#addL svg{display:inline-block;vertical-align:-4px;color:#0a6fd6}
 .toShop{position:relative}.toShop.can::after{content:"";position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #fff}
 .cash{display:inline-block;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#7a4a12 0 0) center/6px 6px no-repeat #f3c452;border:2px solid #7a4a12;flex:none}
@@ -123,7 +133,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 .ui{display:block;width:30px;height:30px;background:url(assets/ui.svg?v=1) 0 0/1000% 100%}.u1{background-position:11.111% 0}.u2{background-position:22.222% 0}.u3{background-position:33.333% 0}.u4{background-position:44.444% 0}.u5{background-position:55.556% 0}.u6{background-position:66.667% 0}.u7{background-position:77.778% 0}.off .u7{background-position:88.889% 0}
 .tb{--a:#8d5236;--b:#4a2114;width:50px;height:53px;padding:2px 0 3px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border:2px solid #f0c060;border-radius:13px;background:linear-gradient(#fff4,#fff0 45%),linear-gradient(var(--a),var(--b));box-shadow:inset 0 0 0 1.5px #2f1d1499,0 0 0 1.5px #2f1d14,0 4px 0 1px #2f1d14;color:#fff6dc}
 .tb .ui{margin-top:-4px;filter:drop-shadow(0 2px 0 #0004)}.tb b{font-weight:900;font-size:14px;line-height:16px;white-space:nowrap;text-shadow:0 1px 0 #2f1d14,0 0 3px #2f1d14}.tb:active{transform:translateY(3px);box-shadow:inset 0 0 0 1.5px #2f1d1499,0 0 0 1.5px #2f1d14,0 1px 0 1px #2f1d14}
-.tb.blu{--a:#4a86b5;--b:#1f4468}.tb.grn{--a:#58a08a;--b:#23554a}.tb.org{--a:#d98a35;--b:#8a4517}.tb.red{--a:#e8674b;--b:#96281b}
+.tb.blu{--a:#4a86b5;--b:#1f4468}.tb.grn{--a:#58a08a;--b:#23554a}.tb.org{--a:#d98a35;--b:#8a4517}.tb.red{--a:#e8674b;--b:#96281b}.tb.line{--a:#63c24f;--b:#1f6b2b;text-decoration:none}.line .ui{background:url(assets/share.svg?v=1) 0 0/100% 100%}
 .tb.shopB{--a:#ffdc7a;--b:#d9922a;border-color:#fff0b3;width:auto;min-width:78px;padding-inline:7px 10px;color:#3b1f0c}.tb.shopB>span{display:flex;align-items:center;gap:3px;font-weight:900;font-size:16px;line-height:1;font-variant-numeric:tabular-nums}.tb.shopB b{text-shadow:none}
 .big{border:2px solid #ffd98a;background:radial-gradient(circle at 0 0,#0000 9px,#ffd98a88 9.500px 11px,#0000 11.500px) 5px 5px/50% 50% no-repeat,radial-gradient(circle at 100% 0,#0000 9px,#ffd98a88 9.500px 11px,#0000 11.500px) calc(100% - 5px) 5px/50% 50% no-repeat,radial-gradient(circle at 0 100%,#0000 9px,#ffd98a88 9.500px 11px,#0000 11.500px) 5px calc(100% - 5px)/50% 50% no-repeat,radial-gradient(circle at 100% 100%,#0000 9px,#ffd98a88 9.500px 11px,#0000 11.500px) calc(100% - 5px) calc(100% - 5px)/50% 50% no-repeat,linear-gradient(#fff3,#fff0 48%),linear-gradient(var(--a),var(--b));--a:#e8674b;--b:#b5371f;box-shadow:0 0 0 2px #5c1a10,0 6px 0 1px #5c1a10;text-shadow:0 2px 0 #5c1a10}
 .big:active{box-shadow:0 0 0 2px #5c1a10,0 2px 0 1px #5c1a10}.big.jade{--a:#58a08a;--b:#2b6a5a;box-shadow:0 0 0 2px #1d463b,0 6px 0 1px #1d463b;text-shadow:0 2px 0 #1d463b}
@@ -147,7 +157,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 #ult{border:3px solid #2f1d14;box-shadow:0 0 0 2.500px #f0c060,0 0 0 4.500px #2f1d14,0 6px 10px #0006}#ultN{border:2px solid #f0c060;background:linear-gradient(#8d5236,#4a2114);box-shadow:0 0 0 1.500px #2f1d14}#ult.full #ultN{background:linear-gradient(#e8674b,#b5371f)}#ult.full{box-shadow:0 0 0 2.500px #fff0b3,0 0 0 5px #d9922a,0 0 30px #ffd45e}
 @media(min-width:800px) and (min-aspect-ratio:1/1){.side{right:calc(40% + 10px)}#title{grid-template:1fr/minmax(0,1.5fr) minmax(360px,1fr)}#title h1{right:40%}#title h1 img{width:min(36vw,560px)}.bar1{right:calc(40% + 10px)}#roster{margin:0}#panel{gap:20px;padding:32px}}
 @media(max-width:374px){.top{position:relative;gap:7px}#time{font-size:22px;line-height:28px}.right>span{position:absolute;right:62px;top:36px;font-size:13px;line-height:18px}}
-@media(max-height:620px){.tb{height:46px;padding-bottom:1px}.tb .ui{width:26px;height:26px}.tb b{line-height:15px}.side{top:61px;gap:5px}#addB{top:120px}#title h1{top:58px}#title h1 img{width:min(50vw,400px)}#stage-pick .ar::before{width:22px;height:22px}.cbox{padding:9px 12px;gap:5px}.cbox textarea{padding:5px 8px;line-height:1.25}.cbox .big{min-height:44px}.over{padding:10px 16px}.box{gap:7px}#perms{gap:8px}.perm{padding:5px 9px;gap:0}.pc{padding:1px 6px}#shop h2{font-size:22px}#end .box{padding:12px 18px}#endI{height:88px;margin-top:0}#end h2{font-size:27px}#endN{padding:5px}#roster{margin-top:-34px}#panel{gap:8px;padding-bottom:12px}}
+@media(max-height:620px){.tb{height:46px;padding-bottom:1px}.tb .ui{width:26px;height:26px}.tb b{line-height:15px}.side{top:61px;gap:5px}.lside{top:120px;gap:5px}#title h1{top:58px}#title h1 img{width:min(50vw,400px)}#stage-pick .ar::before{width:22px;height:22px}.cbox{padding:9px 12px;gap:5px}.cbox textarea{padding:5px 8px;line-height:1.25}.cbox .big{min-height:44px}.over{padding:10px 16px}.box{gap:7px}#perms{gap:8px}.perm{padding:5px 9px;gap:0}.pc{padding:1px 6px}#shop h2{font-size:22px}#end .box{padding:12px 18px}#endI{height:88px;margin-top:0}#end h2{font-size:27px}#endN{padding:5px}#roster{margin-top:-34px}#panel{gap:8px;padding-bottom:12px}}
 @media(prefers-reduced-motion:reduce){#ult.full,#lvB.up,#start::after{animation:none!important}@keyframes ban{0%,100%{opacity:0}14%,80%{opacity:1}}}
 </style>
 </head>
@@ -167,7 +177,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 </div>
 <section id="title" hidden>
   <div id="scene"><canvas id="stage" aria-hidden="true"></canvas></div>
-  <h1><img src="assets/logo.svg?v=1" width="887" height="306" alt="萌將生存"></h1><nav class="bar1"><button class="tb shopB toShop" aria-label="永久強化"><span><i class="ui u0"></i><span class="coin">0</span></span><b>強化</b></button><button id="recB" class="tb blu"><i class="ui u1"></i><b>紀錄</b></button><button id="codeB" class="tb grn"><i class="ui u2"></i><b>存檔</b></button><button class="mute ico tb"><i class="ui u7"></i><b>聲音</b></button></nav><button id="addB" class="tb grn" aria-label="加到主畫面"><i class="ui u6"></i><b>主畫面</b></button><div class="side"><button id="helpB" class="tb blu"><i class="ui u3"></i><b>說明</b></button><button id="newsB" class="tb org"><i class="ui u4"></i><b>更新</b></button><button id="helpUsB" class="tb red"><i class="ui u5"></i><b>贊助</b></button></div>
+  <h1><img src="assets/logo.svg?v=1" width="887" height="306" alt="萌將生存"></h1><nav class="bar1"><button class="tb shopB toShop" aria-label="永久強化"><span><i class="ui u0"></i><span class="coin">0</span></span><b>強化</b></button><button id="recB" class="tb blu"><i class="ui u1"></i><b>紀錄</b></button><button id="codeB" class="tb grn"><i class="ui u2"></i><b>存檔</b></button><button class="mute ico tb"><i class="ui u7"></i><b>聲音</b></button></nav><div class="lside"><button id="addB" class="tb grn" aria-label="加到主畫面"><i class="ui u6"></i><b>主畫面</b></button><a id="shareB" class="tb line" target="_blank" rel="noopener noreferrer" aria-label="分享遊戲，複製連結並打開 LINE"><i class="ui"></i><b>分享</b></a></div><div class="side"><button id="helpB" class="tb blu"><i class="ui u3"></i><b>說明</b></button><button id="newsB" class="tb org"><i class="ui u4"></i><b>更新</b></button><button id="helpUsB" class="tb red"><i class="ui u5"></i><b>贊助</b></button></div>
   <div id="panel">
     <div id="roster"></div>
     <div id="info"><h2><span id="hName"></span><small id="hRole"></small></h2><p id="hDesc"></p><p id="hUlt"></p></div>
@@ -196,6 +206,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <div class="cbox"><b>讀取別支手機的進度</b><textarea id="codeIn" rows="3" placeholder="把存檔碼貼在這裡" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="貼上存檔碼"></textarea><p id="codeMsg" role="status"></p><button id="codeLoad" class="sub" disabled>讀取這份存檔</button></div>
   <button id="codeX" class="sub">返回</button></div></section>
 <div id="load"><h1><img src="assets/logo.svg?v=1" width="887" height="306" alt="萌將生存"></h1><img src="assets/crew.webp" alt=""><div class="ld"><i><b id="bar"></b></i><span id="loadT">載入中</span><small>版權所有 © 咖哩AI個人工作室</small></div></div>
-<script src="meta.js?v=29"></script><script src="data.js?v=29"></script><script src="art.js?v=29"></script><script src="game.js?v=29"></script>
+<script src="meta.js?v=30"></script><script src="data.js?v=30"></script><script src="art.js?v=30"></script><script src="game.js?v=30"></script>
 </body>
 </html>
