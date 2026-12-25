@@ -21,6 +21,7 @@ const SFX = {
   hit: () => tone('triangle', 210, 70, .08, .16), gem: () => tone('sine', 900 + rand(0, 300), 1500, .06, .07), hurt: () => tone('sawtooth', 170, 60, .2, .22),
   lv: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .18, .2, i * .07)), boom: () => { tone('sine', 130, 32, .45, .6); tone('square', 80, 30, .22, .1); },
   bolt: () => tone('sawtooth', 1200, 90, .14, .07), ult: () => { tone('sawtooth', 200, 880, .35, .16); tone('sine', 90, 40, .6, .5, .2); }, chest: () => [784, 988, 1175, 1568].forEach((f, i) => tone('square', f, f, .12, .07, i * .08)),
+  tick: () => tone('square', 1100, 1100, .05, .08), off: () => tone('triangle', 620, 160, .28, .22),
   win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, .3, .22, i * .13)), lose: () => [392, 349, 311, 262].forEach((f, i) => tone('triangle', f, f, .35, .2, i * .2)),
 };
 function sfx(n) { const t = performance.now(); if (!ac || t - (lastS[n] || 0) < (n === 'hit' ? 55 : 40)) return; lastS[n] = t; SFX[n](); }
@@ -179,6 +180,24 @@ function castUlt() {
   if (K === 'warm') { on('warm', 1.2, 3); heal(W.max * .4); W.allyT = 6; fx('heal', W.x, W.y, 1.4, { sp: 1.2, foot: true }); }
   if (K === 'charm') { on('charm', 5); W.hearts = 5; fx('smite', W.x, W.y, 2, { sp: 1.4 }); blast(W.x, W.y, 270, 30 * p, 0); for (const e of W.foes) if (inR(e, W.x, W.y, 270)) { e.charm = 5; if (e.boss) e.slow = 3; else e.stun = 5; } }
 }
+// 無敵倒數：W.god = { t: 還剩幾秒, T: 總共幾秒 }，只算大招的無敵，挨打後的短暫閃爍不算
+const godLeft = () => { const K = W.ultOn; return K === 'ram' || K === 'shield' ? W.ultT + .8 : K === 'stomp' ? Math.max(0, W.ultT) + W.ultN * .42 + .08 : K === 'dash' ? Math.max(0, W.ultT) + Math.max(0, W.ultN) * .13 + 1 : W.god ? W.inv : 0; };
+function godStep(dt) {
+  const t = W.over ? 0 : godLeft(), G = W.god;
+  if (t > 0) { if (!G) W.god = { t, T: t }; else { if (t < 1.2 && Math.ceil(t / .4) < Math.ceil(G.t / .4)) sfx('tick'); G.t = t; G.T = Math.max(G.T, t); } }
+  else if (G) { W.god = null; if (!W.over) { sfx('off'); say(W.x, W.y - W.H.size - 14, '無敵結束', '#ffb3a0', true); W.godEnd = .35; } }
+  if (W.godEnd > 0) W.godEnd -= dt;
+}
+// 金色光罩＋頭上倒數條；最後 1.2 秒變紅閃爍
+function drawGod() {
+  const G = W.god, R = W.H.size * .62, cy = W.y - W.H.size * .46;
+  if (W.godEnd > 0) { const k = 1 - W.godEnd / .35; g.globalAlpha = 1 - k; g.lineWidth = 4; g.strokeStyle = '#ff6a4a'; g.beginPath(); g.arc(W.x, cy, R * (1 + k * .7), 0, TAU); g.stroke(); g.globalAlpha = 1; }
+  if (!G) return; const low = G.t < 1.2, on = !low || (G.t * 10 | 0) % 2, c = low ? '#ff5a3c' : '#ffd23f', w = 74, x = W.x - w / 2, y = W.y - W.H.size - 24;
+  g.globalAlpha = on ? .26 : .08; g.fillStyle = c; g.beginPath(); g.arc(W.x, cy, R, 0, TAU); g.fill();
+  g.globalAlpha = on ? 1 : .35; g.lineWidth = 4; g.strokeStyle = c; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke(); g.globalAlpha = 1;
+  g.fillStyle = '#2f1d14'; g.fillRect(x - 3, y - 3, w + 6, 14); g.fillStyle = c; g.fillRect(x, y, w * clamp(G.t / G.T, 0, 1), 8);
+  g.textAlign = 'center'; g.lineJoin = 'round'; g.font = '900 15px "Noto Sans TC",system-ui,sans-serif'; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; const v = `無敵 ${G.t.toFixed(1)}`; g.strokeText(v, W.x, y - 8); g.fillStyle = low ? '#ffb3a0' : '#fff0b0'; g.fillText(v, W.x, y - 8);
+}
 function ultStep(dt) {
   if (!W.ultOn) return; W.ultT -= dt;
   const tick = n => (W.ultTick -= dt) <= 0 && (W.ultTick = n);
@@ -270,7 +289,7 @@ function step(dt, mx, my) {
   if (W.moving && W.ultOn !== 'dash') { const s = W.H.spd * (1 + perm('spd')) * (1 + lvl('boots') * .09) * (W.ultOn === 'ram' ? 1.9 : 1) * Math.min(1, m) / m; W.x += mx * s * dt; W.y += my * s * dt; W.walk += dt * 10; if (W.atkT >= W.atkD && Math.abs(mx) > .12) W.face = mx > 0 ? 1 : -1; }
   W.atkT += dt; if (W.skillT != null && (W.skillT += dt) > .8) W.skillT = null;
   if (W.later && (W.later.t -= dt) <= 0) { const f = W.later.f; W.later = null; f(); }
-  attack(dt); skills(dt); ultStep(dt);
+  attack(dt); skills(dt); ultStep(dt); godStep(dt);
   // 出兵
   const t = W.t; while (W.bossI < 4 && t >= SLOTS[W.bossI].at) addBoss(W.bossI++);
   if (W.ring < RINGS.length && t >= RINGS[W.ring][0]) { const [, n, k] = RINGS[W.ring++]; const r = Math.hypot(VW, VH) * .5; for (let i = 0; i < n; i++) addFoe(k, W.x + Math.cos(i / n * TAU) * r, W.y + Math.sin(i / n * TAU) * r); banner('敵軍包圍'); }
@@ -420,7 +439,7 @@ function draw() {
   for (const A of W.allies) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.k], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); g.drawImage(IMG[A.k], -w / 2, -h, w, h); g.restore(); }]); }
   L.push([W.y, () => {
     shadow(W.x, W.y, W.H.size * .42); let act = 'walk', i = W.moving ? W.walk % META.art[W.id].walk.n : 0; if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * META.art[W.id].skill.n; } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
-    const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !/dash|ram|shield/.test(W.ultOn)) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
+    const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
     drawHero(g, W.id, act, i, W.x, y, W.H.size * (!W.moving && act === 'walk' ? 1 + Math.sin(performance.now() / 260) * .012 : 1), W.face, W.flash > 0); g.restore();
   }]);
   L.sort((a, b) => a[0] - b[0]); for (const q of L) q[1]();
@@ -434,6 +453,7 @@ function draw() {
   if (W.allyT > 0) for (const A of W.allies) g.drawImage(ART.heart, A.x - 9, A.y - 92 + Math.sin(W.t * 7 + A.x) * 3, 18, 18);
   for (const f of W.fx) if (!f.foot) drawFx(f);
   for (const z of W.zones) { const a = Math.min(1, z.t * 4, (z.T - z.t) * 2); for (let i = 0; i < 26; i++) { const q = i * 2.4 + z.t * .25, r = z.r * Math.sqrt((i + .5) / 26) * Math.min(1, z.t * 3), R = 48 + (i % 4) * 9; g.globalAlpha = a * .5; g.drawImage(ART.smoke, z.x + Math.cos(q) * r - R, z.y - 16 + Math.sin(q) * r / KY + Math.sin(z.t * 2 + i) * 5 - R, R * 2, R * 2); } g.globalAlpha = 1; }
+  drawGod();
   g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of W.nums) { const k = n.t / .7, z = n.big ? 21 : 15; g.globalAlpha = k > .6 ? (1 - k) / .4 : 1; g.font = `900 ${z * (n.t < .08 ? 1.35 : 1)}px "Noto Sans TC",system-ui,sans-serif`; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(n.v, n.x, n.y - k * 26); g.fillStyle = n.c; g.fillText(n.v, n.x, n.y - k * 26); } g.globalAlpha = 1;
   g.setTransform(Q, 0, 0, Q, 0, 0); if (stick.on) { g.globalAlpha = .35; g.fillStyle = '#2f1d14'; g.beginPath(); g.arc(stick.x, stick.y, 50, 0, 7); g.fill(); g.globalAlpha = .85; g.fillStyle = '#f7f1e3'; g.beginPath(); g.arc(stick.x + stick.mx * 44, stick.y + stick.my * 44, 22, 0, 7); g.fill(); g.globalAlpha = 1; }
   if (W.hp < W.max * .3 && !W.over) { const w = innerWidth, h = innerHeight, q = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .42, w / 2, h / 2, Math.hypot(w, h) * .55); q.addColorStop(0, 'rgba(190,30,20,0)'); q.addColorStop(1, `rgba(190,30,20,${.38 + Math.sin(W.t * 6) * .1})`); g.fillStyle = q; g.fillRect(0, 0, w, h); }
