@@ -18,13 +18,16 @@ function tone(type, a, b, d, v, at = 0) {
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(out || master); o.start(t); o.stop(t + d + .02);
 }
 const SFX = {
+  // 選角：木琴「叮咚」加一聲「啾」，音階跟首頁音樂同一個調，每位主角音高不同；x 是第幾位，-1＝隨機，改成一串往上爬的音
+  pick: x => { const f = n => 440 * 2 ** ((12 * (n / 5 | 0) + [0, 2, 4, 7, 9][n % 5]) / 12), a = x < 0 ? [3, 5, 7, 9, 10] : [x % 7 + 3, x % 7 + 5], g = x < 0 ? .06 : .075;
+    a.forEach((n, i) => { tone('sine', f(n), f(n), .24, .34, i * g); tone('triangle', f(n), f(n), .1, .12, i * g); tone('sine', f(n) * 4, f(n) * 4, .04, .05, i * g); }); tone('sine', 900, 1900, .09, .13, a.length * g + .02); },
   hit: () => tone('triangle', 210, 70, .08, .16), gem: () => tone('sine', 900 + rand(0, 300), 1500, .06, .07), hurt: () => tone('sawtooth', 170, 60, .2, .22),
   lv: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .18, .2, i * .07)), boom: () => { tone('sine', 130, 32, .45, .6); tone('square', 80, 30, .22, .1); },
   bolt: () => tone('sawtooth', 1200, 90, .14, .07), ult: () => { tone('sawtooth', 200, 880, .35, .16); tone('sine', 90, 40, .6, .5, .2); }, chest: () => [784, 988, 1175, 1568].forEach((f, i) => tone('square', f, f, .12, .07, i * .08)),
   tick: () => tone('square', 1100, 1100, .05, .08), off: () => tone('triangle', 620, 160, .28, .22),
   win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, .3, .22, i * .13)), lose: () => [392, 349, 311, 262].forEach((f, i) => tone('triangle', f, f, .35, .2, i * .2)),
 };
-function sfx(n) { const t = performance.now(); if (!ac || t - (lastS[n] || 0) < (n === 'hit' ? 55 : 40)) return; lastS[n] = t; SFX[n](); }
+function sfx(n, x) { const t = performance.now(); if (!ac || t - (lastS[n] || 0) < (n === 'hit' ? 55 : 40)) return; lastS[n] = t; SFX[n](x); }
 /* 背景音樂：三首都是木琴小曲，一小節 8 格。m 旋律＝五聲音階第幾個音（a 是第 10 個），「.」是休息；c 和弦＝離主音幾個半音，半小節一個，min 是其中的小三和弦；dt 單數格、雙數格各幾秒 */
 const SONGS = {
   home: { base: 440, sc: [0, 2, 4, 7, 9], min: [9], dt: [.235, .185], v: 1, i: 0, m: '5.78.75. 5.45..4. 4.54.54. 6.36.... 5.78.75. 9.87..5. 4.5.6.8. 5.55.... 9.99.87. 8.75.... 9.99.a9. 8.68.... 9.79.75. 8.75.35. 4.546.8. 5.55..a.', c: [0, 0, 9, 9, 5, 5, 7, 7, 0, 0, 9, 9, 5, 7, 0, 0, 5, 5, 0, 0, 5, 5, 7, 7, 9, 9, 0, 0, 5, 7, 0, 0] },
@@ -603,7 +606,7 @@ function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，
   $('hName').textContent = H.name; $('hRole').textContent = H.role; $('hDesc').textContent = H.desc; $('hUlt').textContent = mystery ? '' : `大招「${H.ult}」：${H.ultDesc}`; for (const b of $('roster').children) b.setAttribute('aria-pressed', mystery ? !b.dataset.id : b.dataset.id === id); stageT = 0;
 }
 const face = (src, label, fn) => { const b = document.createElement('button'), i = new Image(); if (src) { i.src = src; i.alt = ''; b.append(i); } else b.textContent = '？'; b.setAttribute('aria-label', label); b.title = label; b.onclick = fn; return b; };
-$('roster').append(...Object.keys(HEROES).map(id => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => choose(id)); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => choose(null)));
+$('roster').append(...Object.keys(HEROES).map((id, i) => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => { sfx('pick', i); choose(id); }); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => { sfx('pick', -1); choose(null); }));
 
 /* ── 標題舞台 ── */
 let stageT = 0, logoY = 0; const st = $('stage'), sg = st.getContext('2d');
