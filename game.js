@@ -26,20 +26,23 @@ const SFX = {
 };
 function sfx(n) { const t = performance.now(); if (!ac || t - (lastS[n] || 0) < (n === 'hit' ? 55 : 40)) return; lastS[n] = t; SFX[n](); }
 let beat = 0, nextT = 0; const TUNE = [0, 0, 3, 5, 7, 5, 3, 0, 0, 3, 5, 10, 7, 5, 3, 5];
-/* 首頁音樂：D 大調五聲音階，16 小節循環，一小節 8 格。旋律數字是五聲音階第幾個音，「.」是延續；和弦是離 D 幾個半音，半小節一個 */
-const HOME_M = ('5.457.5. 4.342... 3.234.5. 3...1... 5.457.8. 7.545... 4.543.2. 2.1.0... ' + '7.789.8. 7.5.7... 9.875.4. 6.....45 7.78a.9. 8.758... 4.545432 1.3.5...').replaceAll(' ', '');
-const HOME_C = [0, 0, 9, 9, 0, 0, 7, 7, 0, 0, 9, 9, 5, 5, 0, 0, 9, 9, 0, 0, 5, 5, 7, 7, 9, 9, 0, 0, 5, 5, 7, 0]; let homeI = 0, homeT = 0;
-const semi = (n, base = 293.66) => base * 2 ** (n / 12), pent = n => 12 * (n / 5 | 0) + [0, 2, 4, 7, 9][n % 5];
+/* 首頁音樂：可愛的木琴小曲，A 大調五聲音階，16 小節循環，一小節 8 格。旋律數字是五聲音階第幾個音，「.」是休息；和弦是離 A 幾個半音，半小節一個 */
+const HOME_M = ('5.78.75. 5.45..4. 4.54.54. 6.36.... 5.78.75. 9.87..5. 4.5.6.8. 5.55.... ' + '9.99.87. 8.75.... 9.99.a9. 8.68.... 9.79.75. 8.75.35. 4.546.8. 5.55..a.').replaceAll(' ', '');
+const HOME_C = [0, 0, 9, 9, 5, 5, 7, 7, 0, 0, 9, 9, 5, 7, 0, 0, 5, 5, 0, 0, 5, 5, 7, 7, 9, 9, 0, 0, 5, 7, 0, 0]; let homeI = 0, homeT = 0;
+const semi = (n, base = 440) => base * 2 ** (n / 12), pent = n => 12 * (n / 5 | 0) + [0, 2, 4, 7, 9][n % 5];
 function homeMusic() {
   const on = mode === 'title' && !muted; homeBus.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, on ? .02 : .08); if (!on || ac.state !== 'running') { homeT = 0; if (mode !== 'title') homeI = 0; return; }
   if (homeT < ac.currentTime) homeT = ac.currentTime + .08; out = homeBus;
   while (homeT < ac.currentTime + .6) {   // 多排一點，切換主角載圖時才不會斷
-    const at = homeT - ac.currentTime, i = homeI++ % 128, s = i % 8, r = HOME_C[i >> 2], m = HOME_M[i], minor = r === 9;
-    if (m !== '.') { const f = semi(pent(parseInt(m, 16))), d = HOME_M[(i + 1) % 128] === '.' ? .75 : .4; tone('triangle', f, f, d, .17, at); tone('sine', f * 2, f * 2, d * .5, .05, at); if (s === 0) tone('sine', f * 3, f * 3, .12, .02, at); }
-    if (s % 4 === 0) { const f = semi(r > 6 ? r - 12 : r, 146.83) * (s && r === HOME_C[(i >> 2) - 1] ? 1.5 : 1); tone('triangle', f, f, .5, .15, at); }
-    if (s % 4 === 2) for (const n of [minor ? 3 : 4, 7]) { const f = semi(r + n - (r > 4 ? 12 : 0)); tone('triangle', f, f, .22, .035, at); }
-    if (s === 0) tone('sine', 120, 55, .16, .2, at); if (s === 4 || (i % 32 === 30)) tone('sine', 1150, 820, .05, .05, at);
-    homeT += .29;
+    const at = homeT - ac.currentTime, i = homeI++ % 128, s = i % 8, bar = i >> 3, r = HOME_C[i >> 2], m = HOME_M[i];
+    if (m !== '.') {   // 木琴：短短的主音＋很快消失的高音；每兩小節開頭加一個小裝飾音
+      const n = parseInt(m, 16), f = semi(pent(n)); tone('sine', f, f, .3, .2, at); tone('triangle', f, f, .13, .07, at); tone('sine', f * 4, f * 4, .05, .035, at);
+      if (s === 0 && bar % 2 === 0) { const q = semi(pent(n - 1)); tone('sine', q, q, .07, .1, at - .05); }
+    }
+    if (s % 4 === 0) { const f = semi(r > 6 ? r - 12 : r, 220) * (s && r === HOME_C[(i >> 2) - 1] ? .75 : 1); tone('triangle', f, f, .16, .17, at); tone('sine', 150, 70, .07, .1, at); }   // 蹦
+    if (s % 4 === 2) { for (const n of [r === 9 ? 3 : 4, 7]) { const f = semi(r + n - (r > 4 ? 12 : 0)); tone('triangle', f, f, .09, .045, at); } tone('sine', 1500, 1100, .035, .04, at); }   // 恰
+    if (bar % 4 === 3 && s === 5) tone('sine', 700, 1400, .09, .07, at); if (bar % 8 === 3 && s === 6) tone('sine', 900, 1800, .09, .07, at);   // 句尾的「啾」
+    homeT += i % 2 ? .185 : .235;   // 前長後短，聽起來一蹦一蹦的
   }
   out = null;
 }
