@@ -63,14 +63,24 @@ function drawWolf(g, t, f) {   // 原點＝腳底中央，面向左
   dot(-16, -33, 2.8, 2.2, '#ffd34d'); dot(-16.6, -33, 1.2, 1.9, INK); g.beginPath(); g.moveTo(-20, -37.5); g.lineTo(-13, -35.5); g.lineWidth = 2; g.stroke(); g.restore();
 }
 
+function drawToad(g, t, f) {   // 同上，毒蛙
+  const h = f % 2 ? -5 : 0; g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 2.4;
+  const dot = (x, y, a, b, c) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fillStyle = c; g.fill(); }, E = (...p) => { dot(...p); g.stroke(); };
+  E(13, -5, 9, 5, '#3f7a3a'); E(-12, -3, 7, 3.2, '#5aa04a'); g.translate(0, h);
+  E(2, -17, 19, 15, '#5aa04a'); dot(-3, -10, 13, 7, '#e6e8a0'); for (const [x, y, r] of [[12, -25, 3], [17, -17, 2.4], [6, -29, 2.2]]) dot(x, y, r, r, '#8f3fb0');
+  for (const [x, y] of [[-12, -32], [2, -34]]) { E(x, y, 6.5, 6.5, '#5aa04a'); dot(x - .6, y - .5, 4, 4, '#ffe27a'); dot(x - 1.6, y - .5, 1.6, 3, INK); }
+  g.beginPath(); g.moveTo(-18, -18); g.quadraticCurveTo(-8, -11, 8, -19); g.stroke(); g.beginPath(); g.moveTo(-13, -15.2); g.lineTo(-12, -8); g.lineTo(-8, -8); g.lineTo(-7, -14.4); g.closePath(); g.fillStyle = '#b05fd0'; g.fill(); g.stroke();
+  g.restore();
+}
+
 function buildStage(C, mob = []) {   // 每一關自己的小兵、地面、裝飾。mob 是這關的新小兵
   const A = { foe: {} }, R = 3;
   for (const t in ENEMIES) {
-    if (ENEMIES[t].pack && !mob.includes(t)) continue;
+    if (ENEMIES[t].mob && !mob.includes(t)) continue;
     A.foe[t] = { n: [], w: [] };
     for (let f = 0; f < 4; f++) {
       const c = mk(84 * R, 84 * R), g = c.getContext('2d');
-      g.scale(R, R); g.translate(42, 76); (t === 'wolf' ? drawWolf : drawSoldier)(g, t, f, C);
+      g.scale(R, R); g.translate(42, 76); ({ wolf: drawWolf, toad: drawToad }[t] || drawSoldier)(g, t, f, C);
       A.foe[t].n.push(c); A.foe[t].w.push(whiteOf(c));
     }
   }
