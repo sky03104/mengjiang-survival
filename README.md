@@ -8,6 +8,7 @@
 - `game.js`：主程式。`step(dt)` 算邏輯，`draw()` 畫圖
 - `art.js`：程式畫的小兵、地面、道具
 - `meta.js`：圖片與特效影格尺寸
+- 第 11 關起的關卡是 `data.js` 裡的一張表：類型看 `TYPES`、章節和援軍看 `CHAPTERS`、魔王羈絆看 `BONDS`、整數關變身看 `AWAKE`
 - 關卡：`STAGES` 決定每關四位魔王、兵種和地圖配色，`BOSSES` 是魔王招式，`SLOTS` 是出場時間和強度。改完程式要把 `index.html` 的 `?v=` 加一
 - `assets/`：角色與特效圖；特效授權見 `LICENSE-fx.txt`
 
@@ -18,13 +19,13 @@
 首頁「贊助」的網址和聯絡信箱在 `data.js` 的 `LINKS`。
 招式圖示都在 `assets/icons.webp`（一列 6 格，順序見 `game.js` 的 `ICONS`）；新增招式要補一格圖示。
 
-招式共 10 種，每場最多帶 5 種（`data.js` 的 `MOVE_MAX`）；每種練滿再配上指定體質可以合體（`EVO`）；加招式要改 `UPS`，效果寫在 `game.js` 的 `skills()`。
+招式共 13 種（`at`＝通關第幾關解鎖），每場從已解鎖的抽 10 種（`POOL`），最多帶 5 種（`data.js` 的 `MOVE_MAX`）；每種練滿再配上指定體質可以合體（`EVO`）；加招式要改 `UPS`，效果寫在 `game.js` 的 `skills()`。
 
 特效共 74 組，多數來自 pixelfx（244 種，MIT）。`EL` 是魔王屬性用的特效，`HFX` 是每位主角用的特效。想加新的：在 pixelfx 跑 `node tools/sheets.mjs <分類/名稱>`，裁成 `assets/fx_<名稱>.webp`，再到 `meta.js` 的 `fx` 登記影格。選到主角或關卡才載入需要的圖。
 
 主角共 13 位，圖選到才載入。加新主角：把走路和攻擊動畫圖放進 `assets/`，在 `meta.js` 登記格子，再到 `data.js` 的 `HEROES` 加一筆。
 
-永久升級（`PERMS`）、關卡倍率（`STAGES`）和銅錢算法（`runCoin`）都在 `data.js`。存檔在玩家瀏覽器的 localStorage（`musou-save`）。
+永久升級（`PERMS`）、關卡倍率（`STAGES`）和銅錢算法（`runCoin`）都在 `data.js`；強化上限跟著通關進度走（`GATES`）。存檔在玩家瀏覽器的 localStorage（`musou-save2`；舊鍵 `musou-save` 第一次會搬過來並保留）。
 
 試玩版沒有：抽卡、儲值、雲端存檔（換手機要用首頁「存檔」的存檔碼搬進度；存檔碼照 `PERMS`、`HEROES`、`STAGES` 的順序存，新增項目只能加在最後面）。
 

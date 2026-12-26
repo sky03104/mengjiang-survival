@@ -52,13 +52,25 @@ function drawSoldier(g, t, f, C) {   // 原點＝腳底中央，面向左，高�
   g.restore();
 }
 
-function buildStage(C) {   // 每一關自己的小兵、地面、裝飾
+function drawWolf(g, t, f) {   // 原點＝腳底中央，面向左
+  const sw = [0, 4, 0, -4][f], bob = f % 2 ? -1.5 : 0; g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 2.4;
+  const fs = c => { g.fillStyle = c; g.fill(); g.stroke(); }, dot = (x, y, a, b, c) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fillStyle = c; g.fill(); }, leg = (x, c) => { g.beginPath(); g.roundRect(x - 2.5, -12, 5.5, 12, 2.5); fs(c); };
+  const P = (c, ...p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += p[i] === 'q' ? 5 : 2) p[i] === 'q' ? g.quadraticCurveTo(p[i + 1], p[i + 2], p[i + 3], p[i + 4]) : g.lineTo(p[i], p[i + 1]); g.closePath(); fs(c); };
+  leg(8 - sw, '#4d5570'); leg(-8 + sw, '#4d5570'); P('#6b7590', 13, -20, 'q', 26, -22, 29, -36 + sw / 2, 'q', 33, -20, 14, -13);
+  g.translate(0, bob); g.beginPath(); g.ellipse(2, -18, 16, 9, -.05, 0, 7); fs('#6b7590'); dot(3, -13.5, 10, 3.4, '#c9d0de'); P('#4d5570', -6, -29, -1, -34, 2, -28, 7, -31, 8, -25, 13, -26, 10, -20, -4, -20);
+  g.translate(0, -bob); leg(12 + sw, '#7f8aa6'); leg(-4 - sw, '#7f8aa6'); g.translate(0, bob); P('#6b7590', -5, -37, -3, -49, -12, -41); P('#7f8aa6', -16, -39, -17, -50, -23, -39);
+  g.beginPath(); g.ellipse(-13, -31, 11.5, 10.5, 0, 0, 7); fs('#7f8aa6'); P('#dfe4ee', -18, -32, 'q', -30, -31, -31, -26, 'q', -28, -20, -15, -22); dot(-30, -28, 2.6, 2.2, INK); P('#fff', -26, -22.5, -24.5, -18, -22.5, -22.5);
+  dot(-16, -33, 2.8, 2.2, '#ffd34d'); dot(-16.6, -33, 1.2, 1.9, INK); g.beginPath(); g.moveTo(-20, -37.5); g.lineTo(-13, -35.5); g.lineWidth = 2; g.stroke(); g.restore();
+}
+
+function buildStage(C, mob = []) {   // 每一關自己的小兵、地面、裝飾。mob 是這關的新小兵
   const A = { foe: {} }, R = 3;
   for (const t in ENEMIES) {
+    if (ENEMIES[t].pack && !mob.includes(t)) continue;
     A.foe[t] = { n: [], w: [] };
     for (let f = 0; f < 4; f++) {
       const c = mk(84 * R, 84 * R), g = c.getContext('2d');
-      g.scale(R, R); g.translate(42, 76); drawSoldier(g, t, f, C);
+      g.scale(R, R); g.translate(42, 76); (t === 'wolf' ? drawWolf : drawSoldier)(g, t, f, C);
       A.foe[t].n.push(c); A.foe[t].w.push(whiteOf(c));
     }
   }
@@ -103,6 +115,7 @@ function buildArt() {
   A.pumpkin = item(48, 46, (g, fs) => { g.beginPath(); g.ellipse(-9, 3, 11, 15, 0, 0, 7); fs('#e8761d'); g.beginPath(); g.ellipse(9, 3, 11, 15, 0, 0, 7); fs('#e8761d'); g.beginPath(); g.ellipse(0, 3, 10, 16, 0, 0, 7); fs('#ff9433'); g.beginPath(); g.moveTo(-2, -12); g.lineTo(1, -20); g.lineTo(5, -19); g.lineTo(4, -12); g.closePath(); fs('#5f8a3a'); g.fillStyle = '#4a1f0c'; g.beginPath(); g.moveTo(-10, 1); g.lineTo(-6, -6); g.lineTo(-2, 1); g.moveTo(2, 1); g.lineTo(6, -6); g.lineTo(10, 1); g.moveTo(-10, 6); g.lineTo(-4, 9); g.lineTo(0, 6); g.lineTo(4, 9); g.lineTo(10, 6); g.quadraticCurveTo(0, 18, -10, 6); g.fill(); });
   A.cup = item(30, 38, (g, fs) => { g.beginPath(); g.moveTo(3, -8); g.lineTo(7, -18); fs('#fff'); g.beginPath(); g.moveTo(-10, -8); g.lineTo(10, -8); g.lineTo(7, 16); g.lineTo(-7, 16); g.closePath(); fs('#d9b27a'); g.beginPath(); g.roundRect(-12, -11, 24, 5, 2); fs('#fff'); g.fillStyle = '#5a3420'; for (const [x, y] of [[-4, 12], [0, 9], [4, 12], [-2, 5], [4, 6]]) { g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill(); } });
   A.candy = item(36, 36, (g, fs) => { for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * 7, 0); g.lineTo(d * 16, -7); g.lineTo(d * 14, 0); g.lineTo(d * 16, 7); g.closePath(); fs('#ffc2d8'); } g.beginPath(); g.arc(0, 0, 9, 0, 7); fs('#ff7fab'); g.strokeStyle = '#fff'; g.beginPath(); g.arc(0, 0, 4.5, .4, 5); g.stroke(); });
+  A.sickle = item(60, 60, (g, fs) => { g.beginPath(); g.roundRect(-3, -2, 6, 30, 3); fs('#8a5833'); g.beginPath(); g.arc(4, 2, 25, Math.PI * .98, Math.PI * 1.95); g.quadraticCurveTo(12, -17, -14, 3); g.closePath(); fs('#e9eef6'); g.strokeStyle = '#a66bff'; g.lineWidth = 2.5; g.beginPath(); g.arc(4, 2, 21, Math.PI * 1.08, Math.PI * 1.85); g.stroke(); });
   A.heart = item(24, 24, (g, fs) => { g.beginPath(); g.moveTo(0, 9); g.bezierCurveTo(-15, -2, -7, -13, 0, -5); g.bezierCurveTo(7, -13, 15, -2, 0, 9); fs('#ff6f9f'); });
   A.hammer = item(230, 250, (g, fs) => { g.lineWidth = 6; g.beginPath(); g.roundRect(-10, -118, 20, 140, 8); fs('#b8791f'); g.beginPath(); g.roundRect(-100, 12, 200, 104, 14); fs('#f5b92e'); g.beginPath(); g.roundRect(-100, 12, 28, 104, 10); fs('#ffd86b'); g.beginPath(); g.roundRect(72, 12, 28, 104, 10); fs('#d9941c'); g.fillStyle = '#7a3a10'; g.font = '900 46px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.fillText('100T', 0, 81); });
   A.chest = (() => { const c = mk(104, 92), g = c.getContext('2d'); g.scale(2, 2); g.strokeStyle = INK; g.lineWidth = 2.6; g.lineJoin = 'round'; const b = (x, y, w, h, r, k) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = k; g.fill(); g.stroke(); }; b(5, 20, 42, 22, 3, '#b8472f'); b(3, 6, 46, 17, [9, 9, 2, 2], '#d9563e'); b(9, 7, 6, 35, 1, '#e3b34b'); b(37, 7, 6, 35, 1, '#e3b34b'); b(21, 16, 10, 12, 2, '#f3d27a'); g.fillStyle = INK; g.fillRect(25, 20, 2, 5); return c; })();
