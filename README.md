@@ -21,7 +21,7 @@
 
 招式共 13 種（`at`＝通關第幾關解鎖），每場從已解鎖的抽 10 種（`POOL`），最多帶 5 種（`data.js` 的 `MOVE_MAX`）；每種練滿再配上指定體質可以合體（`EVO`）；加招式要改 `UPS`，效果寫在 `game.js` 的 `skills()`。
 
-特效共 78 組，多數來自 pixelfx（244 種，MIT）。`EL` 是魔王屬性用的特效，`HFX` 是每位主角用的特效。`v_` 開頭的 4 組是覺醒魔王大招，由 00GameDevs VFX Library（3D，MIT）拍成連續圖。想加新的：在 pixelfx 跑 `node tools/sheets.mjs <分類/名稱>`，裁成 `assets/fx_<名稱>.webp`，再到 `meta.js` 的 `fx` 登記影格。選到主角或關卡才載入需要的圖。
+特效共 84 組，多數來自 pixelfx（244 種，MIT）。`EL` 是魔王屬性用的特效，`HFX` 是每位主角用的特效。`v_` 開頭的 10 組（4 組覺醒魔王大招、6 組範圍招式，對照表是 `game.js` 的 `FLAT`）由 00GameDevs VFX Library（3D，MIT）拍成連續圖。想加新的：在 pixelfx 跑 `node tools/sheets.mjs <分類/名稱>`，裁成 `assets/fx_<名稱>.webp`，再到 `meta.js` 的 `fx` 登記影格。選到主角或關卡才載入需要的圖。
 
 主角共 13 位，圖選到才載入。加新主角：把走路和攻擊動畫圖放進 `assets/`，在 `meta.js` 登記格子，再到 `data.js` 的 `HEROES` 加一筆。
 
