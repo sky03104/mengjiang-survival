@@ -588,7 +588,10 @@ function helpUI(t) {
   const part = (h, s, kind) => [el('h3', '', h, el('small', '', s)), ...Object.keys(UPS).filter(k => UPS[k].kind === kind).map(row)];
   const face = id => { const s = el('span', 'pic'); s.style.backgroundImage = `url(assets/${id}.webp)`; return s; };
   const crews = () => [el('h3', '', '援軍', el('small', '', '　每章不同，三位到齊就放絕招')), ...CHAPTERS.map((c, i) => { const [n, a, b, d, , , txt] = c.crew, soon = i * 10 >= STAGES.length; return el('div', 'gd cr3', '', el('small', '', soon ? '之後開放' : `第 ${i + 1} 章`), el('b', '', n), el('div', 'tri', '', ...[[a, '補血'], [b, '重擊'], [d, '震退']].map(([id, t]) => el('span', '', '', face(id), el('em', '', who(id).name), t))), el('p', '', '絕招：' + txt)); })];
-  $('helpL').replaceChildren(...t === 'move' ? [...part('招式', `　每場最多帶 ${MOVE_MAX} 種，最高 5 級`, '招式'), ...part('體質', '　學 1 級就能拿來合體', '體質'), ...crews()] : GUIDE[t].map(para)); $('helpL').scrollTop = 0;
+  const foes = () => { const kinds = FOES.map(f => f[0]), A = ART.guide ||= buildStage(STAGES[0].art, kinds).foe; return FOES.map(([k, n, a, b]) => {   // 小兵的圖是程式畫的，縮一份到說明裡
+    const c = document.createElement('canvas'), at = STAGES.findIndex(s => s.mob?.includes(k)) + 1; c.width = c.height = 168; c.className = 'foe'; c.getContext('2d').drawImage(A[k].n[0], 0, 0, 168, 168);
+    return el('div', 'gd gs', '', c, el('div', '', '', el('b', '', n), el('small', 'lk', at ? `第 ${at} 關起` : '每關都有'), el('p', '', a), el('p', 'how', '對付：' + b))); }); };
+  $('helpL').replaceChildren(...t === 'foe' ? foes() : t === 'move' ? [...part('招式', `　每場最多帶 ${MOVE_MAX} 種，最高 5 級`, '招式'), ...part('體質', '　學 1 級就能拿來合體', '體質'), ...crews()] : GUIDE[t].map(para)); $('helpL').scrollTop = 0;
 }
 for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => helpUI(b.dataset.t);
 $('helpB').onclick = () => { $('help').hidden = false; helpUI('play'); }; $('helpX').onclick = () => { $('help').hidden = true; };

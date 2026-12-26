@@ -14,7 +14,7 @@
 
 標題字 `assets/logo.svg`：以 Potta One 字體（SIL Open Font License）的字形加工而成，已轉成圖形，不用載入字體。
 
-首頁「說明」的文字在 `data.js` 的 `GUIDE`，「更新」在 `NEWS`；每次改版要在 `NEWS` 最上面加一筆。
+首頁「說明」的文字在 `data.js` 的 `GUIDE`，「敵人」分頁在 `FOES`，「更新」在 `NEWS`；每次改版要在 `NEWS` 最上面加一筆。
 加到主畫面：`app.webmanifest` 與 `assets/app-*.png`（iPhone 用 180，安卓用 192／512／mask）。
 首頁「贊助」的網址和聯絡信箱在 `data.js` 的 `LINKS`。
 招式圖示都在 `assets/icons.webp`（一列 6 格，順序見 `game.js` 的 `ICONS`）；新增招式要補一格圖示。
