@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), TAU = 6.2832, KY = 1.45;   // KY：地面有俯角，上下距離要放大才會是圓
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const IMG = {}, WHITE = {}; let ART, HOME, W = null, mystery = false, hero = 'shark', mode = 'load', pend = 0;
+const IMG = {}, WHITE = {}; let ART, HOME, W = null, mystery = false, hero = LINEUP[0], mode = 'load', pend = 0;
 
 /* ── 聲音（全部即時合成，沒有音檔） ── */
 let ac, master, out, muted = false, lastS = {};
@@ -737,7 +737,7 @@ function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，
   $('hName').textContent = H.name; $('hRole').textContent = H.role; $('hDesc').textContent = H.desc; $('hUlt').textContent = mystery ? '' : `大招「${H.ult}」：${H.ultDesc}`; for (const b of $('roster').children) b.setAttribute('aria-pressed', mystery ? !b.dataset.id : b.dataset.id === id); stageT = 0;
 }
 const face = (src, label, fn) => { const b = document.createElement('button'), i = new Image(); if (src) { i.src = src; i.alt = ''; b.append(i); } else b.textContent = '？'; b.setAttribute('aria-label', label); b.title = label; b.onclick = fn; return b; };
-$('roster').append(...Object.keys(HEROES).map((id, i) => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => { sfx('pick', i); choose(id); }); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => { sfx('pick', -1); choose(null); }));
+$('roster').append(...LINEUP.map((id, i) => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => { sfx('pick', i); choose(id); }); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => { sfx('pick', -1); choose(null); }));
 
 /* ── 標題舞台 ── */
 let stageT = 0, logoY = 0; const st = $('stage'), sg = st.getContext('2d');
