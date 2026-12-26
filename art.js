@@ -73,6 +73,18 @@ function drawToad(g, t, f) {   // 同上，毒蛙
   g.restore();
 }
 
+function drawBoar(g, t, f) {   // 同上，山豬
+  const sw = [0, 4, 0, -4][f], bob = f % 2 ? -1.5 : 0; g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 2.4;
+  const fs = c => { g.fillStyle = c; g.fill(); g.stroke(); }, leg = (x, c) => { g.beginPath(); g.roundRect(x - 3, -10, 6.5, 10, 2.5); fs(c); }, dot = (x, y, a, b, c) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fillStyle = c; g.fill(); }, E = (...p) => { dot(...p); g.stroke(); };
+  const P = (c, ...p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += p[i] === 'q' ? 5 : 2) p[i] === 'q' ? g.quadraticCurveTo(p[i + 1], p[i + 2], p[i + 3], p[i + 4]) : g.lineTo(p[i], p[i + 1]); g.closePath(); fs(c); };
+  leg(12 - sw, '#4a2c1c'); leg(-7 + sw, '#4a2c1c'); g.translate(0, bob); g.beginPath(); g.moveTo(21, -26); g.quadraticCurveTo(29, -32, 25, -22); g.stroke();
+  P('#3a2115', -12, -38, -7, -45, -3, -40, 2, -46, 6, -40, 11, -43, 14, -36, 18, -36, 18, -28, -10, -30); E(3, -21, 20, 14.5, '#8a5535'); dot(5, -13, 13, 4.5, '#a9714a');
+  g.translate(0, -bob); leg(15 + sw, '#5f3a24'); leg(-2 - sw, '#5f3a24'); g.translate(0, bob);
+  P('#8a5535', -8, -34, -6, -44, -15, -37); E(-14, -23, 13, 12.5, '#9c6340'); E(-25, -19, 6, 7, '#e0a08a'); dot(-27, -20.5, 1.2, 1.9, INK); dot(-23.2, -20.5, 1.2, 1.9, INK);
+  P('#fff6df', -20, -13, 'q', -29, -10, -30, -20, 'q', -25, -15, -18, -17); dot(-15, -26, 2.2, 2.5, INK); dot(-15.8, -27, .8, .8, '#fff'); g.beginPath(); g.moveTo(-20, -31.5); g.lineTo(-12, -29); g.stroke();
+  g.beginPath(); g.roundRect(-4, -36, 11, 6, 2.5); fs('#c9402c'); g.restore();
+}
+
 function buildStage(C, mob = []) {   // 每一關自己的小兵、地面、裝飾。mob 是這關的新小兵
   const A = { foe: {} }, R = 3;
   for (const t in ENEMIES) {
@@ -80,7 +92,7 @@ function buildStage(C, mob = []) {   // 每一關自己的小兵、地面、裝�
     A.foe[t] = { n: [], w: [] };
     for (let f = 0; f < 4; f++) {
       const c = mk(84 * R, 84 * R), g = c.getContext('2d');
-      g.scale(R, R); g.translate(42, 76); ({ wolf: drawWolf, toad: drawToad }[t] || drawSoldier)(g, t, f, C);
+      g.scale(R, R); g.translate(42, 76); ({ wolf: drawWolf, toad: drawToad, boar: drawBoar }[t] || drawSoldier)(g, t, f, C);
       A.foe[t].n.push(c); A.foe[t].w.push(whiteOf(c));
     }
   }

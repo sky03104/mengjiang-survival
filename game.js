@@ -227,6 +227,7 @@ const inView = () => W.foes.filter(e => !e.gone && Math.abs(e.x - W.x) < VW * .5
 const moves = () => Object.keys(UPS).filter(k => UPS[k].kind === '招式' && lvl(k)).length;
 function skills(dt) {
   const h = haste(); let l;
+  if ((l = lvl('spring')) && W.hp > 0) W.hp = Math.min(W.max, W.hp + W.max * l * .0015 * dt);
   if (evo('spin')) { if (ready('spin', 2.3 * h, dt)) { fx('spin', W.x, W.y - 6, 175 / 78, { sy: 175 / 48, sp: 1.8 }); fxR('leaf', W.x, W.y + 10, 160, .8); blast(W.x, W.y, 175, 115, 190); const o = rand(0, TAU); for (let i = 0; i < 3; i++) { const a = o + i / 3 * TAU; shot({ k: 'tornado', x: W.x, y: W.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150 / KY, r: 30, d: 30, pierce: 99, push: 40, life: 2 }); } } }
   else if ((l = lvl('spin')) && ready('spin', 2.5 * h, dt)) { const r = 84 + l * 11; fx('spin', W.x, W.y - 6, r / 78, { sy: r / 48, sp: 1.8 }); if (l > 4) fxR('leaf', W.x, W.y + 10, r * .9, .8); blast(W.x, W.y, r, 17 + l * 9, 170); }
   if (evo('bolt')) { if (ready('bolt', .45 * h, dt)) { const c = inView(); for (let i = 0; i < 4 && c.length; i++) { const e = c.splice(Math.random() * c.length | 0, 1)[0]; if (!i) fxR('thunder', e.x, e.y, 80, .6); fx('bolt', e.x, e.y, 1.7, { sp: 1.8 }); blast(e.x, e.y, 44, 60, 40, { stun: .3 }); } sfx('bolt'); } }
@@ -342,6 +343,11 @@ function foeStep(e, dt) {
   const dx = W.x - e.x, dy = W.y - e.y, d = Math.hypot(dx, dy) || 1, sp = e.spd * (e.slow > 0 ? .45 : 1);
   if (e.boss) return bossStep(e, dt, dx, dy, d, sp);
   if (d > Math.hypot(VW, VH) * .75) { [e.x, e.y] = edge(1.05); return; }
+  if (e.d.dash) {   // 山豬：停 .55 秒瞄準（頭上有「！」），再照停下那刻的方向直衝 .55 秒，每 4 秒一次
+    if (e.aim > 0) { if ((e.aim -= dt) <= 0) e.run = .55; return; }
+    if (e.run > 0) { e.run -= dt; e.x += e.ux * 330 * dt; e.y += e.uy * 330 * dt; e.ph += dt * 26; if (e.cd <= 0 && Math.abs(dx) < e.r + 13 && Math.abs(dy) < e.r + 8) { e.cd = .8; hurt(e.d.dmg * (1.2 + W.t / 300)); } return; }
+    if ((e.rest = (e.rest || 0) - dt) <= 0 && d < e.d.dash && d > 60) { e.rest = 4; e.aim = .55; e.ux = dx / d; e.uy = dy / d; e.face = dx > 0 ? 1 : -1; return; }
+  }
   e.face = dx > 0 ? 1 : -1; let go = 1;
   if (e.d.range && d < e.d.range) { go = d < e.d.range * .55 ? -.5 : 0; if (e.cd <= 0) { e.cd = 2.6; if (W.bad.length < 60) W.bad.push({ k: e.d.spit ? 'spit' : 'arrow', x: e.x, y: e.y - 16, vx: dx / d * 165, vy: (dy + 10) / d * 165, d: e.d.dmg, r: 7, t: 0 }); } }
   e.x += dx / d * sp * go * dt; e.y += dy / d * sp * go * dt; e.ph += dt * sp * .16 * Math.abs(go);
@@ -472,7 +478,7 @@ function choices(n) {
   while (out.length < Math.min(n, 1)) out.push('feast'); return out;
 }
 // 圖示：icons.webp 一列 6 格、共 6 列，順序就是下面這串，只能往後加；援軍用自己的立繪
-const ICONS = 'spin bolt fire ice arrow hole meteor poison wheel trap +spin +bolt +fire +ice +arrow +hole +meteor +poison +wheel +trap pow haste body boots surge sickle thorn +surge +sickle +thorn keen orb +orb'.split(' '), IROWS = 6;
+const ICONS = 'spin bolt fire ice arrow hole meteor poison wheel trap +spin +bolt +fire +ice +arrow +hole +meteor +poison +wheel +trap pow haste body boots surge sickle thorn +surge +sickle +thorn keen orb +orb spring'.split(' '), IROWS = 6;
 const pic = k => { const s = document.createElement('span'), i = ICONS.indexOf(k); if (k === 'feast') { s.className = 'seal jade'; s.textContent = '宴'; } else if (i < 0) { s.className = 'pic'; s.style.backgroundImage = `url(assets/${UPS[k]?.ally ? allyId(k) : k}.webp)`; } else { s.className = k[0] === '+' ? 'mv gold' : 'mv'; s.style.backgroundPosition = `${i % 6 * 20}% ${(i / 6 | 0) / (IROWS - 1) * 100}%`; } return s; };
 const icon = k => pic(k !== 'feast' && k[0] !== '+' && evo(k) ? '+' + k : k);
 function card(k, tag = 'button') {
@@ -642,7 +648,7 @@ function drawFoe(e, gh) {
     if (e.act === 'morph' && drawMorph(e)) { g.restore(); return; }
     const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); if (e.act === 'dash') g.rotate(-.22); else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
     if (e.act === 'morph') g.translate(rand(-3, 3), 0); const im = IMG[id]; g.drawImage(im, -w / 2, -h, w, h); if (fl) { g.globalAlpha = .5; g.drawImage(WHITE[id] ||= whiteOf(im), -w / 2, -h, w, h); g.globalAlpha = 1; }
-  } else { const k = e.d.h / 46; g.scale(-e.face * k, k); const A = ART.foe[e.type]; const fr = (e.ph | 0) & 3; g.drawImage(A.n[fr], -42, -76, 84, 84); if (fl) { const a = g.globalAlpha; g.globalAlpha = a * .6; g.drawImage(A.w[fr], -42, -76, 84, 84); g.globalAlpha = a; } if (e.slow > 0 && !gh) { g.globalAlpha = .4; g.fillStyle = '#7fd4ff'; g.beginPath(); g.ellipse(0, -2, 15, 5, 0, 0, 7); g.fill(); } if (e.charm > 0 && !gh) { g.globalAlpha = 1; loopFx('charmed', W.t + e.x, 0, -50, 26, 0, 1); } else if (e.stun > .3 && !gh) { g.globalAlpha = 1; loopFx('stunned', W.t + e.x, 0, -52, 34, 0, 1); } }
+  } else { const k = e.d.h / 46; if (e.aim > 0 && !gh) { g.font = '900 24px system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#2f1d14'; g.strokeText('！', 0, -e.d.h - 4); g.fillStyle = '#ffd23f'; g.fillText('！', 0, -e.d.h - 4); g.translate(Math.sin(e.aim * 90) * 1.6, 0); } g.scale(-e.face * k, k); const A = ART.foe[e.type]; const fr = (e.ph | 0) & 3; g.drawImage(A.n[fr], -42, -76, 84, 84); if (fl) { const a = g.globalAlpha; g.globalAlpha = a * .6; g.drawImage(A.w[fr], -42, -76, 84, 84); g.globalAlpha = a; } if (e.slow > 0 && !gh) { g.globalAlpha = .4; g.fillStyle = '#7fd4ff'; g.beginPath(); g.ellipse(0, -2, 15, 5, 0, 0, 7); g.fill(); } if (e.charm > 0 && !gh) { g.globalAlpha = 1; loopFx('charmed', W.t + e.x, 0, -50, 26, 0, 1); } else if (e.stun > .3 && !gh) { g.globalAlpha = 1; loopFx('stunned', W.t + e.x, 0, -52, 34, 0, 1); } }
   g.restore();
 }
 const hash = (x, y) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };

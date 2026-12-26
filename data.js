@@ -38,6 +38,7 @@ const ENEMIES = {
   shield: { hp: 115, spd: 34, dmg: 13, r: 15, xp: 5, h: 54 },   // 盾兵
   wolf:   { hp: 18,  spd: 84, dmg: 7,  r: 13, xp: 1, h: 44, pack: 3, mob: true },   // 野狼：pack 一次出幾隻。mob＝新小兵，CHAPTERS 有寫的章節才會出現
   toad:   { hp: 25,  spd: 36, dmg: 6,  r: 14, xp: 3, h: 44, range: 160, spit: true, mob: true },   // 毒蛙：停在遠處吐毒泡
+  boar:   { hp: 50,  spd: 46, dmg: 8,  r: 17, xp: 4, h: 50, dash: 170, mob: true },   // 山豬：dash 距離內停一下，再直線衝撞
 };
 // 魔王出場順序：每關四位，依序套用這四格的時間和強度；最後一位打倒就過關。關卡類型可以蓋掉其中幾項（見 TYPES）
 const SLOTS = [
@@ -93,9 +94,9 @@ const BOSSES = {
 const AWAKE = {
   lvbu:   { name: '鬼神呂布', h: 205, ult: 'arms', fx: ['v_slash', 'v_claw'], k: 1.12, dmg: 1.2 },
   caocao: { name: '魔龍曹操', h: 205, ult: 'swords', fx: ['v_beam', 'v_sword'], k: 1.2, dmg: 1.2 },
-  // 周瑜在第 40 關；其他五位的關卡（第 50～100 關）還沒開，大招和圖先備好
+  // 周瑜第 40 關、諸葛亮第 50 關；其他四位的關卡（第 60～100 關）還沒開，大招和圖先備好
   zhouyu:     { name: '朱雀周瑜',   h: 205, ult: 'blaze',  fx: ['v_pillar', 'pillar'], k: .52, dmg: 1.2 },
-  zhugeliang: { name: '星神諸葛亮', h: 205, ult: 'stars',  fx: ['v_star', 'thunder'], k: 1.2, dmg: 1.2 },
+  zhugeliang: { name: '星神諸葛亮', h: 205, ult: 'stars',  fx: ['v_star', 'thunder'], k: .75, dmg: 1.2 },
   simayi:     { name: '冥狼司馬懿', h: 215, ult: 'devour', fx: ['v_hole', 'v_venom'], k: 1.2, dmg: 1.2 },
   sunquan:    { name: '海神孫權',   h: 205, ult: 'tides',  fx: ['v_tide', 'splash'], k: 1.2, dmg: 1.2 },
   zhaoyun:    { name: '冰龍趙雲',   h: 205, ult: 'seven',  fx: ['v_lance', 'snow'], k: 1.2, dmg: 1.2 },
@@ -129,6 +130,7 @@ const UPS = {
   body:  { name: '強身',   seal: '血', kind: '體質', max: 5, txt: () => '最大血量 +22%，並補滿增加的量' },
   boots: { name: '神行',   seal: '行', kind: '體質', max: 3, txt: () => '跑速 +9%，撿取範圍 +30%' },
   keen:  { name: '會心',   seal: '會', kind: '體質', max: 5, at: 25, txt: () => '爆擊機率 +8%' },
+  spring: { name: '回春',   seal: '春', kind: '體質', max: 5, at: 50, txt: () => '每秒回復 0.15% 血量' },
   aid:   { ally: true, kind: '援軍', max: 4, txt: l => l ? '補血和攻擊更強' : '定時幫你補血，並攻擊一片敵人' },
   cut:   { ally: true, kind: '援軍', max: 4, txt: l => l ? '重擊傷害和範圍提高' : '重擊靠近的敵人' },
   roar:  { ally: true, kind: '援軍', max: 4, txt: l => l ? '震退傷害和範圍提高' : '震退並震暈身邊一圈敵人' },
@@ -159,7 +161,7 @@ const CHAPTERS = [
   { name: '群雄並起', crew: ['亂世群英', 'xunyu', 'sunce', 'caocao', 'fall', 'hpillar', '聖劍光落在六個敵人頭上'] },
   { name: '曹魏雄兵', crew: ['赤壁英雄', 'lusu', 'ganning', 'zhouyu', 'ring', 'pillar', '身邊連爆三圈火海'], mob: ['wolf'] },
   { name: '江東風雲', crew: ['曹營支柱', 'xunyu', 'dianwei', 'xuchu', 'ring', 'gslam', '身邊連爆三圈大地震'], mob: ['toad', 'toad wolf'] },
-  { name: '蜀漢北伐', crew: ['魏武良將', 'guojia', 'zhangliao', 'xiahoudun', 'fall', 'ice', '冰槍落在六個敵人頭上'] },
+  { name: '蜀漢北伐', crew: ['魏武良將', 'guojia', 'zhangliao', 'xiahoudun', 'fall', 'ice', '冰槍落在六個敵人頭上'], mob: ['boar', 'boar toad'] },
   { name: '中原逐鹿', crew: ['江東英傑', 'xiaoqiao', 'taishici', 'sunquan', 'wind', 'tornado', '六道水龍捲往外衝'] },
   { name: '江東決戰', crew: ['五虎上將', 'huangzhong', 'zhaoyun', 'machao', 'fall', 'smite', '金色箭雨落在六個敵人頭上'] },
   { name: '猛將試煉', crew: ['亂世霸王', 'diaochan', 'lvbu', 'dongzhuo', 'ring', 'dark', '身邊連爆三圈暗黑爆發'] },
@@ -234,7 +236,7 @@ const STAGES = [
     art: { base: '#54404a', dark: '#483640', lite: '#624c56', path: '#7a4436', tuft: ['#33252d', '#8a5a58'], dot: ['#ff9a4a', '#ff5a2e', '#ffcf6a'], bush: ['#2e2230', '#463248', '#6a3f52'], flag: '#1c1420', word: '魔', hat: '#e2482e', cloth: '#3d2a3f' } },
 ];
 // 第 11 關起：[名稱, 類型, 血, 傷, 錢, 四位魔王, 前三位叫誰助陣, 地圖（用第幾關的地圖＋d 白天／e 黃昏／n 夜晚）, 旗號, 最後魔王招式（空白＝用原本的）, 血量係數, 衝鋒多連幾次]
-const FLAGS = { 黃: 0, 董: 1, 曹: 3, 吳: 4 };   // 旗號用第幾關的旗子和軍服
+const FLAGS = { 黃: 0, 董: 1, 曹: 3, 吳: 4, 蜀: 7 };   // 旗號用第幾關的旗子和軍服
 const mixHex = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 function mapArt(code, flag) {
   const A = STAGES[code[0] - 1].art, F = STAGES[FLAGS[flag]].art, [c, k] = { d: ['#000000', 0], e: ['#b8502e', .3], n: ['#16204a', .5] }[code[1]], t = v => Array.isArray(v) ? v.map(t) : mixHex(v, c, k);
@@ -271,6 +273,16 @@ for (const [name, type, hp, dmg, coin, boss, ally, map, flag, moves, k, combo] o
   ['濡須口', 'normal', 4.15, 3.05, 11.7, 'xiaoqiao taishici lusu sunquan', 'daqiao ganning', '5e', '吳', 'burn call volley spiral', .5],
   ['江霧蛟影', 'ring', 4.2, 3.09, 11.7, 'daqiao ganning sunce serpent', 'xiaoqiao taishici', '9n', '吳', 'spiral bolts volley ring', .6],
   ['火燒赤壁', 'awake', 4.25, 3.12, 11.8, 'luxun xiaoqiao taishici zhouyu', 'lusu daqiao', '5n', '吳'],
+  ['水淹樊城', 'ring', 4.3, 3.15, 11.9, 'machao weiyan zhaoyun guanping', 'huangzhong jiangwei', '5d', '蜀', 'spin charge slam volley', .95],
+  ['落鳳坡', 'normal', 4.35, 2.95, 11.9, 'jiangwei zhugeliang huangzhong pangtong', 'weiyan', '1e', '蜀', 'burn bolts ring burn', .75],
+  ['長沙之戰', 'army:shield', 4.41, 2.98, 12, 'ape golemr zhaoyun weiyan', 'serpent golemb', '2e', '蜀', 'spin charge slam ring', .95],
+  ['天蕩山', 'rush', 4.43, 3.24, 12, 'pangtong guanping jiangwei huangzhong', 'zhugeliang weiyan', '8d', '蜀', 'volley bolts volley ring', .55],
+  ['葭萌關', 'duo', 4.46, 3.26, 12.1, 'golemr zhugeliang ape machao', 'golemb pangtong', '2d', '蜀', 'charge volley charge spin', .9, 1],
+  ['天水關', 'ring', 4.49, 3.28, 12.2, 'huangzhong guanping pangtong jiangwei', 'machao weiyan', '6d', '蜀', 'charge volley spin trap', .85, 1],
+  ['長坂坡', 'normal', 4.52, 3.05, 12.2, 'zhugeliang ape pangtong zhaoyun', 'jiangwei serpent', '4d', '蜀', 'charge spin charge volley', .66, 1],
+  ['祁山石陣', 'army:spear', 4.55, 3.32, 12.3, 'weiyan jiangwei guanping golemr', '- zhugeliang', '9d', '蜀', 'burn slam ring spin', .85],
+  ['瀘水巨獸', 'rush', 4.61, 3.35, 12.3, 'huangzhong pangtong machao ape', 'zhaoyun zhugeliang', '1n', '蜀', 'slam spin charge slam', 1],
+  ['七星燈', 'awake', 4.66, 3, 12.4, 'jiangwei golemr zhaoyun zhugeliang', '- golemb machao', '6n', '蜀'],
 ]) {
   const [ty, unit] = type.split(':');
   STAGES.push({ name, type: ty, unit, hp, dmg, coin, boss: boss.split(' '), ally: ally.split(' ').map(x => x.length > 1 ? x : null), mix: unit ? { [unit]: ARMY[unit][1] } : {}, mob: (m => m ? m[STAGES.length % 10 % m.length].split(' ') : [])(CHAPTERS[chOf(STAGES.length)].mob), fin: { h: SLOTS[3].h, ...(ty === 'awake' && { k: AWAKE[boss.split(' ')[3]].k }), ...(moves && { moves: moves.split(' '), k, combo: combo || 0 }) }, art: mapArt(map, flag) });
@@ -329,7 +341,7 @@ const GUIDE = {
     ['換一批', '每場會從解鎖的招式裡隨機抽 10 種出來，最新解鎖的一定在。升級時三張都不喜歡，可以按「換一批」，每場 2 次。'],
     ['閃躲', '地上出現紅圈或紅色長條，就是魔王要打的地方，快點離開。魔王頭上跳出「！」代表要出招了。'],
     ['撿東西', '雞腿補血，磁鐵把全場寶石吸過來。前三位魔王會掉寶箱，一次拿三樣強化。'],
-    ['關卡類型', '第 11 關起有不同玩法。\n包圍：敵軍會包圍八次。\n急行軍：魔王提早來，經驗比較多。\n特攻：某一種兵特別多。\n雙魔王：最後兩位都要打倒才過關。\n覺醒：第 20、30、40 關，最後魔王血剩六成會變身，放出專屬大招。'],
+    ['關卡類型', '第 11 關起有不同玩法。\n包圍：敵軍會包圍八次。\n急行軍：魔王提早來，經驗比較多。\n特攻：某一種兵特別多。\n雙魔王：最後兩位都要打倒才過關。\n覺醒：第 20、30、40、50 關，最後魔王血剩六成會變身，放出專屬大招。'],
     ['魔王羈絆', `第 11 關起，有些魔王頭上會有一圈倒數和一個頭像。倒數完之前打倒他，就不會有人來助陣，還會補 15% 血。沒打倒的話，好夥伴會來助陣，兩位之間連一條線，一起變強。打倒其中一位，線就斷了。\n${Object.values(EF).map(e => `${e[0]}：${e[2]}`).join('\n')}`],
     ['永久強化', '打完不管輸贏都有銅錢，到首頁左上角「強化」花掉，之後每一場、每位主角都會變強。等級上限會跟著通關進度慢慢提高。想重新分配可以按「退回重配」，銅錢全數退還。'],
     ['打不過的時候', '先回前面的關卡多賺銅錢買強化，再試著湊出招式合體。同一關連輸 3 場，敵軍會開始疲憊，血量和傷害變少，最多少 15%；打贏或換關就恢復。'],
@@ -357,6 +369,7 @@ const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com',
 
 // ── 首頁「更新」：最新的放最上面 ──
 const NEWS = [
+  ['1.33', '12/26', ['新增第 41～50 關「蜀漢北伐」，對上蜀漢群雄，援軍換成郭嘉、張遼、夏侯惇', '第 50 關諸葛亮會變身成星神諸葛亮，放出專屬大招', '新小兵山豬：停一下就直線衝撞，看到「！」往旁邊閃', '通關第 50 關解鎖新體質回春，每秒慢慢回血', '永久強化上限：通關第 45 關 24 級、第 50 關 26 級']],
   ['1.32', '12/26', ['第 30 關曹操、第 40 關周瑜的變身動畫做好了，會一步一步變成魔龍曹操、朱雀周瑜']],
   ['1.31', '12/26', ['首頁主角換位置：大寶、九億、鯊魚煙排在最前面']],
   ['1.30', '12/26', ['新增第 31～40 關「江東風雲」，對上江東群雄，援軍換成荀彧、典韋、許褚', '第 40 關周瑜會變身成朱雀周瑜，放出專屬大招', '新小兵毒蛙：停在遠處吐毒泡', '通關第 40 關解鎖新招式雷光球，練滿再配會心可以合體成雷獄', '永久強化上限：通關第 35 關 21 級、第 40 關 23 級']],
