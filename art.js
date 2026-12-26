@@ -85,14 +85,74 @@ function drawBoar(g, t, f) {   // 同上，山豬
   g.beginPath(); g.roundRect(-4, -36, 11, 6, 2.5); fs('#c9402c'); g.restore();
 }
 
+// 同上，蝙蝠、毒蜂、鐵甲龜（第 5 格是縮殼）、毒蜘蛛、巫師、殭屍、炸彈兵、骷髏兵、史萊姆
+function drawMob(g, t, f) {
+  const sw = [0, 4, 0, -4][f], bob = f % 2 ? -1.5 : 0;
+  g.lineJoin = g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 2.4;
+  const fs = c => { g.fillStyle = c; g.fill(); g.stroke(); };
+  const P = (c, ...p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += p[i] === 'q' ? 5 : 2) p[i] === 'q' ? g.quadraticCurveTo(p[i + 1], p[i + 2], p[i + 3], p[i + 4]) : g.lineTo(p[i], p[i + 1]); g.closePath(); fs(c); };
+  const E = (x, y, a, b, c, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); fs(c); };
+  const dot = (x, y, a, b, c) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fillStyle = c; g.fill(); };
+  const RR = (x, y, w, h, r, c) => { g.beginPath(); g.roundRect(x, y, w, h, r); fs(c); };
+  const L = (w, ...p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.lineWidth = w; g.stroke(); g.lineWidth = 2.4; };
+  g.save();
+  if (t === 'bat') {
+    const w = [-14, -2, 8, -2][f]; g.translate(0, -22 + [0, -2, -4, -2][f]);
+    for (const s of [-1, 1]) P('#6b3f94', s * 7, -8, 'q', s * 18, -20 + w, s * 33, -12 + w, 'q', s * 28, -6 + w * .6, s * 27, 2 + w * .4, 'q', s * 21, -4 + w * .4, s * 17, 5 + w * .2, 'q', s * 12, -1, s * 6, 4);
+    P('#4b2a6b', -9, -14, -10, -25, -2, -18); P('#4b2a6b', 9, -14, 10, -25, 2, -18); E(0, -7, 11.5, 11, '#4b2a6b'); dot(0, -1.5, 6, 4, '#8a63b0');
+    dot(-5.5, -9, 3.1, 3.4, '#ff5a4a'); dot(3.5, -9, 3.1, 3.4, '#ff5a4a'); dot(-6, -8.6, 1.3, 1.6, INK); dot(3, -8.6, 1.3, 1.6, INK); L(2, -9.5, -14, -3, -11.5); L(2, 7.5, -14, 1.5, -11.5);
+    P('#fff', -4, -3, -2.8, 2, -1.4, -3); P('#fff', .4, -3, 1.6, 2, 3, -3);
+  } else if (t === 'bee') {
+    g.translate(0, -20 + [0, -3, -5, -2][f]); const w = f % 2 ? 1 : .55;
+    P('#2f1d14', 15, -3, 24, 1, 15, 4); E(4, 0, 14, 10, '#ffc93a'); g.save(); g.beginPath(); g.ellipse(4, 0, 13, 9, 0, 0, 7); g.clip(); g.fillStyle = INK; g.fillRect(2, -12, 5, 24); g.fillRect(11, -12, 4, 24); g.restore();
+    g.globalAlpha = .85; E(3, -14, 6, 12 * w, '#dff3ff', .35); E(10, -13, 5, 10 * w, '#dff3ff', .7); g.globalAlpha = 1;
+    E(-10, -2, 9.5, 9, '#ffd968'); L(2, -13, -10, -17, -18); L(2, -8, -11, -9, -19); dot(-17, -18, 2, 2, INK); dot(-9, -19, 2, 2, INK); dot(-13, -2, 2.3, 3.2, INK); dot(-13.7, -3.2, .9, .9, '#fff'); L(2, -17, -8, -10, -6);
+  } else if (t === 'shell') {
+    if (f === 4) { E(1, -14, 20, 15, '#6f7f8c'); dot(1, -3, 17, 3.5, '#3f4a55'); dot(-13, -7, 5, 3.5, INK); dot(-15, -7.5, 1.4, 1.6, '#ffe27a'); dot(-11, -7.5, 1.4, 1.6, '#ffe27a'); }
+    else { RR(9 - sw, -10, 7, 10, 3, '#5f9a5a'); RR(-10 + sw, -10, 7, 10, 3, '#5f9a5a'); P('#5f9a5a', 18, -9, 27, -6, 18, -5); E(-19, -15 + bob, 9.5, 9, '#7cb86a'); dot(-22.5, -17 + bob, 2, 2.8, INK); dot(-23.2, -18 + bob, .8, .8, '#fff'); L(2, -27, -21 + bob, -20, -20 + bob); L(2, -26, -11 + bob, -21, -11 + bob); g.translate(0, bob); P('#6f7f8c', -14, -10, 'q', -14, -34, 3, -34, 'q', 20, -34, 21, -10); RR(-15, -12, 37, 5, 2.5, '#a9b6c0'); }
+    P('#a9b6c0', -2, -28, 8, -28, 12, -21, 8, -14, -2, -14, -6, -21); for (const [x, y] of [[-9, -20], [16, -20]]) dot(x, y, 1.8, 1.8, '#dfe7ee');
+  } else if (t === 'spider') {
+    const q = f % 2 ? 2 : -2; g.lineWidth = 5; for (const pass of [0, 1]) { g.strokeStyle = pass ? '#7a4a9a' : INK; g.lineWidth = pass ? 2.2 : 5.5; for (const [i, d] of [[-1, 1], [-.4, -1], [.4, 1], [1, -1]]) for (const k of [-1, 1]) { g.beginPath(); g.moveTo(2 + i * 5, -14); g.lineTo(2 + i * 12 + k * 8, -28 + d * q * k); g.lineTo(2 + i * 16 + k * 11, d * q * k * .4 - 1); g.stroke(); } } g.strokeStyle = INK; g.lineWidth = 2.4;
+    E(8, -19, 14, 12.5, '#6a3f8a'); P('#ff7a5a', 5, -26, 13, -26, 7, -14, 13, -14); E(-10, -15, 10, 9, '#8a5ab0');
+    for (const [x, y, r] of [[-14.5, -16, 3], [-7, -17, 3], [-12, -21, 1.7], [-8, -22, 1.5]]) { dot(x, y, r, r, '#fff'); dot(x - .7, y, r * .55, r * .65, INK); } P('#fff', -15, -9, -13.500, -3.5, -12, -8.5); P('#fff', -9, -8.5, -7.5, -3.500, -6, -9);
+  } else if (t === 'shaman') {
+    g.translate(0, bob); L(5, 0, -4, 0, 0); P('#3f6b4a', -11, -26, 10, -26, 15, 0, -15, 0); P('#e2c46a', -14, -5, 14.300, -5, 15, 0, -15, 0); E(-1, -31, 12, 11.5, '#cfe0a8');
+    P('#2f4f3a', -15, -35, 'q', -4, -40, 13, -35, 'q', 14, -52, 1, -58, 'q', -8, -52, -15, -35); for (const [x, y, a] of [[-6, -43, -.4], [1, -46, 0], [8, -43, .4]]) E(x, y, 2.4, 6, '#ff9a4a', a);
+    dot(-7.5, -30, 2, 2.8, INK); dot(0, -30, 2, 2.8, INK); P('#fff', -7, -25, -1, -25, -4, -21.5); dot(-11, -26, 2.2, 1.3, '#e08a7a'); dot(4, -26, 2.2, 1.3, '#e08a7a');
+    L(5.5, -18, 0, -18, -38); g.strokeStyle = '#a8703b'; L(2.4, -18, 0, -18, -38); g.strokeStyle = INK; E(-18, -42, 6.5, 6.5, '#7dff9a'); dot(-20, -44, 2, 2, '#fff'); E(-16, -17, 3.6, 3.6, '#cfe0a8');
+  } else if (t === 'jiang') {
+    const h = [0, -2, -4, -2][f]; g.translate(0, h); RR(-8, -8, 7, 8, 2.5, '#22243a'); RR(2, -8, 7, 8, 2.5, '#22243a'); RR(-11, -26, 23, 20, 5, '#3a4a86'); L(2, 0, -25, 0, -7); E(0.5, -17, 4.5, 4.5, '#e2b23f');
+    RR(-26, -24, 20, 7, 3, '#3a4a86'); E(-27, -20.500, 4, 3.6, '#9fc7a8'); L(1.6, -30, -21, -33, -21); E(-1, -35, 12, 11.5, '#a9d3b2');
+    P('#22243a', -15, -40, 13, -40, 9, -49, 'q', -1, -55, -11, -49); E(-1, -53, 3, 2.500, '#d9463a'); dot(-8, -35, 2.4, 2, '#fff'); dot(2, -35, 2.400, 2, '#fff'); dot(-8.4, -35, 1.2, 1.6, INK); dot(1.600, -35, 1.2, 1.6, INK); P('#ffe27a', -6, -43, 1, -43, 0.5, -27, -5.500, -27); g.strokeStyle = '#c9302a'; L(1.6, -2.5, -40, -2.500, -30); L(1.6, -4.500, -36, -.5, -36); g.strokeStyle = INK; P('#fff', 3, -29, 4.500, -25, 6, -29);
+  } else if (t === 'bomb') {
+    RR(-9 + sw, -8, 7, 8, 2.5, '#6b3a22'); RR(3 - sw, -8, 7, 8, 2.500, '#6b3a22'); g.translate(0, bob); E(0, -23, 17.5, 17, '#3a3d4a'); dot(-7, -31, 4.5, 3, '#8a90a6'); RR(-5, -44, 10, 7, 2, '#8a90a6'); L(4, 0, -44, 3, -50, 9, -52); g.strokeStyle = '#d9b27a'; L(1.8, 0, -44, 3, -50, 9, -52); g.strokeStyle = INK;
+    dot(10, -53, f % 2 ? 6 : 4.5, f % 2 ? 6 : 4.5, '#ff7a2e'); dot(10, -53, 2.6, 2.6, '#fff3b0'); RR(-17, -30, 33, 5.500, 2, '#c9402c'); dot(-9, -21, 3.4, 4, '#fff'); dot(1, -21, 3.4, 4, '#fff'); dot(-10, -20.5, 1.8, 2.4, INK); dot(0, -20.5, 1.8, 2.4, INK); P('#fff', -10, -14.500, 2, -14.5, -1, -10.5, -7, -10.5);
+  } else if (t === 'skel') {
+    for (const [x, s] of [[-5, sw], [5, -sw]]) { L(6, x, -11, x + s, -2); g.strokeStyle = '#efe6cf'; L(2.8, x, -11, x + s, -2); g.strokeStyle = INK; E(x - 2 + s, -2, 4.5, 2.6, '#efe6cf'); }
+    g.translate(0, bob); P('#5d3b78', -9, -13, 9, -13, 11, -5, 6, -8, 2, -4, -3, -8, -8, -4, -11, -6); RR(-7, -26, 14, 13, 4, '#efe6cf'); L(1.8, -5, -22, 5, -22); L(1.8, -5, -18, 5, -18);
+    E(-1, -36, 12.5, 11.5, '#f4ecd8'); RR(-7.5, -28, 11, 5, 2, '#f4ecd8'); L(1.5, -4, -27, -4, -24); L(1.5, 0, -27, 0, -24);
+    dot(-7, -35, 3.6, 4.2, INK); dot(2.4, -35, 3.6, 4.2, INK); dot(-7.4, -34.6, 1.5, 1.8, '#63e6d0'); dot(2, -34.6, 1.5, 1.8, '#63e6d0');
+    g.beginPath(); g.arc(-1, -37, 13.5, Math.PI * 1.02, Math.PI * 1.98); g.closePath(); fs('#6f6a62'); P('#a3231f', -1, -50, 'q', 8, -60, 13, -51, 'q', 6, -50, 3, -48); L(1.6, 5, -46, 2, -41, 6, -39);
+    P('#b9b3a4', -13, -15, -19, -38, -15, -41, -12, -35, -13.5, -31, -10, -26, -9, -15); E(-11, -15, 3.2, 3.2, '#efe6cf');
+  } else {
+    const q = [0, 2.5, 0, -2.5][f]; g.globalAlpha = .93;
+    P('#3fb7b0', -20 - q, -3, 'q', -24 - q, -34 + q, 0, -36 + q, 'q', 24 + q, -34 + q, 20 + q, -3, 'q', 0, 3, -20 - q, -3); g.globalAlpha = 1;
+    dot(3, -8, 14, 4.5, '#2c928d'); dot(8, -26 + q, 5, 3.4, '#b9f4ea'); dot(13, -20 + q, 2, 1.7, '#b9f4ea');
+    E(6, -13, 3.4, 3.4, '#f4ecd8'); L(2, 0, -8, 11, -16);
+    dot(-11, -19 + q, 3, 4, INK); dot(-1, -19 + q, 3, 4, INK); dot(-12, -20.5 + q, 1.1, 1.3, '#fff'); dot(-2, -20.5 + q, 1.1, 1.3, '#fff'); g.beginPath(); g.arc(-6, -13 + q, 3.6, .1, 3); fs('#c9402c');
+    P('#8fe0b0', -3, -35 + q, 'q', -8, -47 + q, 2, -48 + q, 'q', 1, -41 + q, 4, -36 + q);
+  }
+  g.restore();
+}
+
 function buildStage(C, mob = []) {   // 每一關自己的小兵、地面、裝飾。mob 是這關的新小兵
   const A = { foe: {} }, R = 3;
   for (const t in ENEMIES) {
-    if (ENEMIES[t].mob && !mob.includes(t)) continue;
+    if (ENEMIES[t].art || ENEMIES[t].mob && !mob.includes(t)) continue;
     A.foe[t] = { n: [], w: [] };
-    for (let f = 0; f < 4; f++) {
+    for (let f = 0; f < (ENEMIES[t].shell ? 5 : 4); f++) {
       const c = mk(84 * R, 84 * R), g = c.getContext('2d');
-      g.scale(R, R); g.translate(42, 76); ({ wolf: drawWolf, toad: drawToad, boar: drawBoar }[t] || drawSoldier)(g, t, f, C);
+      g.scale(R, R); g.translate(42, 76); ({ wolf: drawWolf, toad: drawToad, boar: drawBoar, bat: drawMob, skel: drawMob, slime: drawMob, bee: drawMob, shell: drawMob, spider: drawMob, shaman: drawMob, jiang: drawMob, bomb: drawMob }[t] || drawSoldier)(g, t, f, C);
       A.foe[t].n.push(c); A.foe[t].w.push(whiteOf(c));
     }
   }

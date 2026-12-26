@@ -15,7 +15,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="三國題材的割草生存小遊戲，手機直向單手玩。玩家從十三位主將挑一位，拖曳走位、自動攻擊，升級三選一，召喚三國名將當援軍，五十個關卡各有四位魔王。畫面是夕陽戰場與 Q 版三國角色。類型：survivor-like、roguelite、horde survival。">
+<meta name="claude:search" content="三國題材的割草生存小遊戲，手機直向單手玩。玩家從十三位主將挑一位，拖曳走位、自動攻擊，升級三選一，召喚三國名將當援軍，一百個關卡各有四位魔王。畫面是夕陽戰場與 Q 版三國角色。類型：survivor-like、roguelite、horde survival。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/app-192.png">
@@ -25,7 +25,7 @@
 <meta name="theme-color" content="#4d1220">
 <link rel="preload" as="image" href="assets/crew.webp">
 <link rel="preload" as="image" href="assets/logo.svg?v=1">
-<link rel="preload" as="image" href="assets/icons.webp?v=4">
+<link rel="preload" as="image" href="assets/icons.webp?v=5">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@900&display=swap">
 <style>
@@ -124,7 +124,7 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 .card{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:center;text-align:left;background:var(--paper);border-radius:16px;padding:12px 14px;box-shadow:inset 0 0 0 3px #fff,0 5px 0 #b9a77f}
 button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--red),0 1px 0 #b9a77f}
 .txt{display:grid;gap:1px}.txt b{font-size:20px;font-weight:900;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.txt small{font-size:14px;color:var(--red2);font-weight:700}.txt>span{font-size:15px}.txt i{font-style:normal;font-size:14px;font-weight:700;color:var(--jade)}
-.seal,.pic{display:grid;place-items:center;width:64px;height:64px;border-radius:14px;background:var(--red2);color:#fff3d6;font:900 34px/1 "Noto Serif TC",serif}.seal.jade{background:var(--jade)}.seal.gold{background:var(--gold);color:#5a1f12;box-shadow:inset 0 0 0 3px #fff3c4}.mv{display:block;flex:none;width:64px;height:64px;border-radius:14px;background:#7a3326 url(assets/icons.webp?v=4) 0 0/600% 600%}.mv.gold{box-shadow:0 0 0 3px var(--gold)}.card.evo{box-shadow:inset 0 0 0 4px var(--gold),0 5px 0 #a8741c}.txt i.mix{color:#94610f}#evoL{display:grid;gap:4px;font-size:14px;text-align:left}#evoL[hidden]{display:none}#evoL div{display:flex;justify-content:space-between;gap:8px;white-space:nowrap;background:#ece2c8;border-radius:8px;padding:3px 10px}#evoL .ok{background:var(--gold);color:#3b2208}.pic{background:#cfe0c8 50% 4%/118% auto no-repeat}
+.seal,.pic{display:grid;place-items:center;width:64px;height:64px;border-radius:14px;background:var(--red2);color:#fff3d6;font:900 34px/1 "Noto Serif TC",serif}.seal.jade{background:var(--jade)}.seal.gold{background:var(--gold);color:#5a1f12;box-shadow:inset 0 0 0 3px #fff3c4}.mv{display:block;flex:none;width:64px;height:64px;border-radius:14px;background:#7a3326 url(assets/icons.webp?v=5) 0 0/600% 700%}.mv.gold{box-shadow:0 0 0 3px var(--gold)}.card.evo{box-shadow:inset 0 0 0 4px var(--gold),0 5px 0 #a8741c}.txt i.mix{color:#94610f}#evoL{display:grid;gap:4px;font-size:14px;text-align:left}#evoL[hidden]{display:none}#evoL div{display:flex;justify-content:space-between;gap:8px;white-space:nowrap;background:#ece2c8;border-radius:8px;padding:3px 10px}#evoL .ok{background:var(--gold);color:#3b2208}.pic{background:#cfe0c8 50% 4%/118% auto no-repeat}
 #pause .box,#end .box{background:var(--paper);border-radius:20px;padding:22px;box-shadow:inset 0 0 0 4px #fff}#pause h2,#end h2{color:var(--red2);text-shadow:none;font-size:34px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}#pause p{margin:0;font-size:15px;color:var(--soft)}
 #endI{height:150px;margin:-84px auto 0;display:block;filter:grayscale(.8)}#end.win #endI{filter:none}#endS,#endB,#endG,#endE,#endU{margin:0;text-align:center}#endG{color:var(--soft);font-weight:700;font-size:15px;margin-bottom:-8px}#endE{display:flex;justify-content:center;align-items:center;gap:6px;font-weight:700;font-size:18px}#endE b{font-size:24px;font-weight:900;color:#8a5a0c}#endU{font-weight:900;color:var(--red2);font-size:18px}#endB{font-weight:700;color:var(--jade)}
@@ -206,6 +206,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <div class="cbox"><b>讀取別支手機的進度</b><textarea id="codeIn" rows="3" placeholder="把存檔碼貼在這裡" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="貼上存檔碼"></textarea><p id="codeMsg" role="status"></p><button id="codeLoad" class="sub" disabled>讀取這份存檔</button></div>
   <button id="codeX" class="sub">返回</button></div></section>
 <div id="load"><h1><img src="assets/logo.svg?v=1" width="887" height="306" alt="萌將生存"></h1><img src="assets/crew.webp" alt=""><div class="ld"><i><b id="bar"></b></i><span id="loadT">載入中</span><small>版權所有 © 咖哩AI個人工作室</small></div></div>
-<script src="meta.js?v=44"></script><script src="data.js?v=44"></script><script src="art.js?v=44"></script><script src="game.js?v=44"></script>
+<script src="meta.js?v=47"></script><script src="data.js?v=47"></script><script src="art.js?v=47"></script><script src="game.js?v=47"></script>
 </body>
 </html>

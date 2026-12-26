@@ -39,6 +39,16 @@ const ENEMIES = {
   wolf:   { hp: 18,  spd: 84, dmg: 7,  r: 13, xp: 1, h: 44, pack: 3, mob: true },   // 野狼：pack 一次出幾隻。mob＝新小兵，CHAPTERS 有寫的章節才會出現
   toad:   { hp: 25,  spd: 36, dmg: 6,  r: 14, xp: 3, h: 44, range: 160, spit: true, mob: true },   // 毒蛙：停在遠處吐毒泡
   boar:   { hp: 50,  spd: 46, dmg: 8,  r: 17, xp: 4, h: 50, dash: 170, mob: true },   // 山豬：dash 距離內停一下，再直線衝撞
+  bat:    { hp: 9,   spd: 96, dmg: 5,  r: 11, xp: 1, h: 42, pack: 4, mob: true },   // 蝙蝠：一次四隻
+  skel:   { hp: 24,  spd: 48, dmg: 8,  r: 12, xp: 3, h: 48, revive: .4, mob: true },   // 骷髏兵：第一次倒下 1.2 秒後，用四成血量站起來
+  slime:  { hp: 66,  spd: 36, dmg: 9,  r: 16, xp: 3, h: 46, split: 'slimelet', mob: true },   // 史萊姆：打倒分成兩隻小的
+  slimelet: { hp: 16.5, spd: 58, dmg: 9, r: 10, xp: 1, h: 30, art: 'slime' },
+  bee:    { hp: 8,   spd: 78, dmg: 5,  r: 10, xp: 1, h: 38, pack: 3, weave: true, mob: true },   // 毒蜂：左右飄著飛過來
+  shell:  { hp: 60,  spd: 34, dmg: 8,  r: 16, xp: 3, h: 44, shell: 2.2, mob: true },   // 鐵甲龜：第一次掉到六成血會縮進殼裡幾秒，傷害只剩四分之一
+  spider: { hp: 24,  spd: 50, dmg: 3,  r: 14, xp: 3, h: 42, range: 165, web: true, mob: true },   // 毒蜘蛛：吐絲，被黏到走路變慢
+  shaman: { hp: 30,  spd: 42, dmg: 5,  r: 12, xp: 4, h: 50, range: 190, heal: .25, mob: true },   // 巫師：躲在後面幫旁邊的敵人補血
+  jiang:  { hp: 40,  spd: 56, dmg: 9,  r: 13, xp: 3, h: 52, hop: true, mob: true },   // 殭屍：停一下跳一大步
+  bomb:   { hp: 20,  spd: 62, dmg: 13, r: 12, xp: 2, h: 48, fuse: .95, mob: true },   // 炸彈兵：靠近後點火，時間到爆炸，也會炸到自己人；先打倒就不會爆
 };
 // 魔王出場順序：每關四位，依序套用這四格的時間和強度；最後一位打倒就過關。關卡類型可以蓋掉其中幾項（見 TYPES）
 const SLOTS = [
@@ -94,11 +104,11 @@ const BOSSES = {
 const AWAKE = {
   lvbu:   { name: '鬼神呂布', h: 205, ult: 'arms', fx: ['v_slash', 'v_claw'], k: 1.12, dmg: 1.2 },
   caocao: { name: '魔龍曹操', h: 205, ult: 'swords', fx: ['v_beam', 'v_sword'], k: 1.2, dmg: 1.2 },
-  // 周瑜第 40 關、諸葛亮第 50 關；其他四位的關卡（第 60～100 關）還沒開，大招和圖先備好
+  // 第 90 關又是呂布：血量係數寫在關卡表，大招多一輪（fin.plus）
   zhouyu:     { name: '朱雀周瑜',   h: 205, ult: 'blaze',  fx: ['v_pillar', 'pillar'], k: .52, dmg: 1.2 },
   zhugeliang: { name: '星神諸葛亮', h: 205, ult: 'stars',  fx: ['v_star', 'thunder'], k: .75, dmg: 1.2 },
   simayi:     { name: '冥狼司馬懿', h: 215, ult: 'devour', fx: ['v_hole', 'v_venom'], k: 1.2, dmg: 1.2 },
-  sunquan:    { name: '海神孫權',   h: 205, ult: 'tides',  fx: ['v_tide', 'splash'], k: 1.2, dmg: 1.2 },
+  sunquan:    { name: '海神孫權',   h: 205, ult: 'tides',  fx: ['v_tide', 'splash'], k: .7, dmg: 1.2 },
   zhaoyun:    { name: '冰龍趙雲',   h: 205, ult: 'seven',  fx: ['v_lance', 'snow'], k: 1.2, dmg: 1.2 },
   dragon:     { name: '萬龍之王',   h: 215, ult: 'five',   fx: ['v_pillar', 'v_rainbow', 'pillar', 'ice', 'thunder', 'thorns', 'gslam'], k: 1.2, dmg: 1.2 },
 };
@@ -125,6 +135,8 @@ const UPS = {
   sickle: { name: '迴旋鐮', seal: '鐮', kind: '招式', max: 5, at: 20, txt: l => l ? '鐮刀更大、更痛' : '鐮刀飛出去再飛回來，一趟打兩次' },
   thorn:  { name: '荊棘甲', seal: '棘', kind: '招式', max: 5, at: 30, txt: l => l ? '反刺更痛，再少受 3% 傷' : '被打到時反刺周圍敵人，也少受 3% 傷' },
   orb:    { name: '雷光球', seal: '球', kind: '招式', max: 5, at: 40, txt: l => l ? '雷球更大、更痛' : '慢慢往前飄的雷球，沿路一直電敵人' },
+  beam:   { name: '破軍光束', seal: '光', kind: '招式', max: 5, at: 55, txt: l => l ? '光束更粗、更痛' : '直線貫穿，優先打魔王，對魔王更痛' },
+  star:   { name: '流星雨', seal: '星', kind: '招式', max: 5, at: 70, txt: l => l ? '流星更大、更痛，練高還會變多' : '小流星連續落在敵人頭上' },
   pow:   { name: '猛力',   seal: '攻', kind: '體質', max: 5, txt: () => '所有傷害 +14%' },
   haste: { name: '疾攻',   seal: '疾', kind: '體質', max: 5, txt: () => '普攻和招式加快 8%' },
   body:  { name: '強身',   seal: '血', kind: '體質', max: 5, txt: () => '最大血量 +22%，並補滿增加的量' },
@@ -151,22 +163,24 @@ const EVO = {
   sickle: { need: 'haste', name: '死神雙鐮', seal: '死', txt: '兩把大鐮刀交叉飛出去再飛回來' },
   thorn:  { need: 'body',  name: '萬刺護體', seal: '萬', txt: '不用被打，定時從地上爆出一圈尖刺' },
   orb:    { need: 'keen',  name: '雷獄', seal: '獄', txt: '大雷球飄出去停住，電住一大片敵人' },
+  beam:   { need: 'pow',   name: '天罰', seal: '罰', txt: '光束繞著身邊掃一整圈' },
+  star:   { need: 'spring', name: '星河墜落', seal: '河', txt: '流星下滿整個畫面' },
 };
 const MOVE_MAX = 5;   // 每場最多帶幾種招式，體質和援軍不算
 const POOL = 10, REROLL = 2;   // 每場從已解鎖的招式抽 10 種；選卡「換一批」每場 2 次
 const TRIO = ['aid', 'cut', 'roar'];
-// 章節（一章 10 關）。mob＝新小兵，一關換一組輪流；crew＝[羈絆名, 補, 斬, 震, 三位到齊的絕招 wind 龍捲／fall 落下／ring 連爆, 絕招特效, 絕招說明]
+// 章節（一章 10 關）。mob＝新小兵，一關換一組輪流；crew＝[羈絆名, 補, 斬, 震, 三位到齊的絕招 wind 龍捲（特效跟著龍捲走）／fall 落下／ring 連爆, 絕招特效, 絕招說明]
 const CHAPTERS = [
   { name: '亂世開端', crew: ['桃園三結義', 'liubei', 'guanyu', 'zhangfei', 'wind', 'tornado', '六道旋風往外衝'] },
   { name: '群雄並起', crew: ['亂世群英', 'xunyu', 'sunce', 'caocao', 'fall', 'hpillar', '聖劍光落在六個敵人頭上'] },
-  { name: '曹魏雄兵', crew: ['赤壁英雄', 'lusu', 'ganning', 'zhouyu', 'ring', 'pillar', '身邊連爆三圈火海'], mob: ['wolf'] },
-  { name: '江東風雲', crew: ['曹營支柱', 'xunyu', 'dianwei', 'xuchu', 'ring', 'gslam', '身邊連爆三圈大地震'], mob: ['toad', 'toad wolf'] },
-  { name: '蜀漢北伐', crew: ['魏武良將', 'guojia', 'zhangliao', 'xiahoudun', 'fall', 'ice', '冰槍落在六個敵人頭上'], mob: ['boar', 'boar toad'] },
-  { name: '中原逐鹿', crew: ['江東英傑', 'xiaoqiao', 'taishici', 'sunquan', 'wind', 'tornado', '六道水龍捲往外衝'] },
-  { name: '江東決戰', crew: ['五虎上將', 'huangzhong', 'zhaoyun', 'machao', 'fall', 'smite', '金色箭雨落在六個敵人頭上'] },
-  { name: '猛將試煉', crew: ['亂世霸王', 'diaochan', 'lvbu', 'dongzhuo', 'ring', 'dark', '身邊連爆三圈暗黑爆發'] },
-  { name: '群魔亂舞', crew: ['少年英豪', 'daqiao', 'jiangwei', 'luxun', 'wind', 'tornado', '六道火龍捲往外衝'] },
-  { name: '天下歸一', crew: ['桃園重聚', 'liubei', 'guanyu', 'zhangfei', 'wind', 'tornado', '六道金色龍捲往外衝'] },
+  { name: '曹魏雄兵', crew: ['赤壁英雄', 'lusu', 'ganning', 'zhouyu', 'ring', 'pillar', '身邊連爆三圈火海'], mob: ['wolf', 'wolf bee', 'wolf shell', 'bee spider', 'wolf bomb', 'shell bee', 'wolf jiang', 'spider wolf', 'bomb bee', 'wolf jiang bee'] },
+  { name: '江東風雲', crew: ['曹營支柱', 'xunyu', 'dianwei', 'xuchu', 'ring', 'gslam', '身邊連爆三圈大地震'], mob: ['toad bee', 'toad wolf spider', 'toad shell', 'wolf bomb toad', 'toad shaman', 'jiang bee toad', 'spider toad', 'wolf shaman shell', 'toad bomb', 'toad wolf jiang'] },
+  { name: '蜀漢北伐', crew: ['魏武良將', 'guojia', 'zhangliao', 'xiahoudun', 'fall', 'ice', '冰槍落在六個敵人頭上'], mob: ['boar bee', 'boar toad shaman', 'boar jiang', 'spider boar', 'boar shell bee', 'toad bomb boar', 'jiang shaman boar', 'boar spider', 'wolf bomb boar', 'boar toad jiang'] },
+  { name: '中原逐鹿', crew: ['江東英傑', 'xiaoqiao', 'taishici', 'sunquan', 'wind', 'geyser', '六道水龍捲往外衝'], mob: ['bat jiang', 'bat toad shell', 'bat bomb', 'bat wolf shaman', 'spider bat', 'bat boar bee', 'bat jiang shaman', 'bat toad bomb', 'bat shell spider', 'bat wolf jiang'] },
+  { name: '江東決戰', crew: ['五虎上將', 'huangzhong', 'zhaoyun', 'machao', 'fall', 'smite', '金色箭雨落在六個敵人頭上'], mob: ['skel bee', 'skel toad shaman', 'skel bomb', 'skel bat spider', 'skel shell', 'skel toad jiang', 'skel shaman bee', 'skel bat bomb', 'skel spider shell', 'skel toad shaman'] },
+  { name: '猛將試煉', crew: ['亂世霸王', 'diaochan', 'lvbu', 'dongzhuo', 'ring', 'dark', '身邊連爆三圈暗黑爆發'], mob: ['slime jiang', 'slime toad bomb', 'slime shaman', 'slime bat shell', 'slime spider', 'slime wolf bomb', 'slime bee jiang', 'slime boar shaman', 'slime shell bomb', 'slime skel spider'] },
+  { name: '群魔亂舞', crew: ['少年英豪', 'daqiao', 'jiangwei', 'luxun', 'wind', 'pillar', '六道火龍捲往外衝'], mob: ['wolf toad jiang', 'toad boar bomb', 'boar bat shell', 'bat slime shaman', 'skel wolf spider', 'slime toad bee', 'wolf bat bomb', 'toad skel jiang', 'boar slime spider', 'bat toad jiang shaman'] },
+  { name: '天下歸一', crew: ['桃園重聚', 'liubei', 'guanyu', 'zhangfei', 'wind', 'hpillar', '六道金色龍捲往外衝'], mob: ['wolf bat bomb', 'toad skel shaman', 'boar slime bee', 'bat toad spider', 'skel boar jiang', 'slime bat bomb', 'wolf slime shell', 'toad wolf shaman', 'boar toad jiang', 'bat skel bomb shaman'] },
 ];
 const chOf = i => i / 10 | 0;
 const HELPERS = { liubei: { name: '劉備', el: 'holy' }, guanyu: { name: '關羽', el: 'blade' }, zhangfei: { name: '張飛', el: 'earth' } }, who = id => HELPERS[id] || BOSSES[id];
@@ -218,28 +232,29 @@ const STAGES = [
     art: { base: '#86a05c', dark: '#7a9552', lite: '#94ac68', path: '#b39d6b', tuft: ['#6b8547', '#a3b976'], dot: ['#f6efd9', '#eebf4f', '#e2836f'], bush: ['#567239', '#668547', '#7d9c58'], flag: '#e0a526', word: '黃', hat: '#f2c230', cloth: '#c98a2b' } },
   { name: '汜水關',   hp: 1.35, dmg: 1.22, coin: 1.4, boss: ['machao', 'zhangliao', 'weiyan', 'huaxiong'], mix: { rider: 2.4 },
     art: { base: '#bd9f6e', dark: '#ad8f5f', lite: '#ccb181', path: '#9b8a58', tuft: ['#94804e', '#d8c594'], dot: ['#8f7a55', '#dccaa0', '#a3875a'], bush: ['#7d7a3e', '#96914f', '#b1a964'], flag: '#5d3b78', word: '董', hat: '#8a6bb0', cloth: '#6b4a8a' } },
-  { name: '虎牢關',   hp: 1.7,  dmg: 1.44, coin: 1.9, boss: ['wangyun', 'dongzhuo', 'diaochan', 'lvbu'], mix: { spear: 1.5, rider: 1.6 },
+  { name: '虎牢關', mob: ['bee'],   hp: 1.7,  dmg: 1.44, coin: 1.9, boss: ['wangyun', 'dongzhuo', 'diaochan', 'lvbu'], mix: { spear: 1.5, rider: 1.6 },
     art: { base: '#a8786a', dark: '#99695c', lite: '#b88a7b', path: '#c4a084', tuft: ['#80564a', '#cda393'], dot: ['#e9c9a5', '#8a5a4d', '#d98a5f'], bush: ['#6e4a33', '#875d3f', '#a47a50'], flag: '#a3231f', word: '呂', hat: '#d9402f', cloth: '#7a2b2b' } },
-  { name: '官渡之戰', hp: 2,    dmg: 1.64, coin: 2.5, boss: ['xiahoudun', 'xuchu', 'dianwei', 'caocao'], mix: { shield: 2.4 },
+  { name: '官渡之戰', mob: ['shell'], hp: 2,    dmg: 1.64, coin: 2.5, boss: ['xiahoudun', 'xuchu', 'dianwei', 'caocao'], mix: { shield: 2.4 },
     art: { base: '#b9ab52', dark: '#aa9b46', lite: '#cabd66', path: '#a98d55', tuft: ['#8f8238', '#e0d582'], dot: ['#fff3c0', '#d98f36', '#c96f3a'], bush: ['#a2622a', '#c17c33', '#dc9c48'], flag: '#2f4f8f', word: '曹', hat: '#4a7fc0', cloth: '#34558c' } },
-  { name: '赤壁之戰', hp: 2.04, dmg: 1.66, coin: 3.2, boss: ['ganning', 'taishici', 'luxun', 'zhouyu'], fin: { k: .52 }, mix: { archer: 1.8 },
+  { name: '赤壁之戰', mob: ['spider'], hp: 2.04, dmg: 1.66, coin: 3.2, boss: ['ganning', 'taishici', 'luxun', 'zhouyu'], fin: { k: .52 }, mix: { archer: 1.8 },
     art: { base: '#5c8a86', dark: '#517d7a', lite: '#6b9a95', path: '#8a9a78', tuft: ['#406a68', '#8db8b0'], dot: ['#cfe8e0', '#f0a050', '#7fb0a8'], bush: ['#2f5a4c', '#3f6f5c', '#5a8c74'], flag: '#b8332a', word: '吳', hat: '#e05a3a', cloth: '#b04a30' } },
-  { name: '五丈原',   hp: 2.14, dmg: 1.7,  coin: 4,   boss: ['caopi', 'guojia', 'xunyu', 'simayi'], fin: { k: .64 }, mix: { rider: 1.6, shield: 1.6, archer: 1.5 },
+  { name: '五丈原', mob: ['bee'],   hp: 2.14, dmg: 1.7,  coin: 4,   boss: ['caopi', 'guojia', 'xunyu', 'simayi'], fin: { k: .64 }, mix: { rider: 1.6, shield: 1.6, archer: 1.5 },
     art: { base: '#8a86a3', dark: '#7c7896', lite: '#9b97b3', path: '#a79c9c', tuft: ['#66627f', '#bab6cf'], dot: ['#e6e2f2', '#c9a0c0', '#a8b8d8'], bush: ['#4d4a68', '#625f80', '#7f7b9c'], flag: '#26263f', word: '魏', hat: '#5a68a8', cloth: '#3c3f63' } },
-  { name: '江東爭霸', hp: 2.35, dmg: 1.72, coin: 5,   boss: ['lusu', 'sunce', 'daqiao', 'sunquan'], mix: { archer: 2, spear: 1.5 },
+  { name: '江東爭霸', mob: ['bomb'], hp: 2.35, dmg: 1.72, coin: 5,   boss: ['lusu', 'sunce', 'daqiao', 'sunquan'], mix: { archer: 2, spear: 1.5 },
     art: { base: '#c79a92', dark: '#b88a83', lite: '#d6aba2', path: '#d9c3a0', tuft: ['#9c6e6a', '#ebccc2'], dot: ['#fff0f0', '#f3a6b8', '#e0788e'], bush: ['#c56b85', '#dc8aa0', '#f2b3c2'], flag: '#8f1f2a', word: '孫', hat: '#c9303e', cloth: '#8a2a38' } },
-  { name: '定軍山',   hp: 2.45, dmg: 1.8, coin: 6,   boss: ['guanping', 'huangzhong', 'jiangwei', 'zhaoyun'], mix: { spear: 2, shield: 1.6 },
+  { name: '定軍山', mob: ['jiang'],   hp: 2.45, dmg: 1.8, coin: 6,   boss: ['guanping', 'huangzhong', 'jiangwei', 'zhaoyun'], mix: { spear: 2, shield: 1.6 },
     art: { base: '#c3ccd6', dark: '#b2bdc9', lite: '#d4dce4', path: '#a9a79c', tuft: ['#8b9aa8', '#eef3f7'], dot: ['#ffffff', '#9fb4c8', '#dfe8ef'], bush: ['#5d7f73', '#7d9e92', '#dfe9ec'], flag: '#2f7a5a', word: '蜀', hat: '#3f9a70', cloth: '#2c6b50' } },
-  { name: '八陣圖',   hp: 2.55, dmg: 1.74, coin: 7.5, boss: ['pangtong', 'golemb', 'xiaoqiao', 'zhugeliang'], mix: { archer: 2, shield: 2 },
+  { name: '八陣圖', mob: ['shell', 'bee'],   hp: 2.55, dmg: 1.74, coin: 7.5, boss: ['pangtong', 'golemb', 'xiaoqiao', 'zhugeliang'], mix: { archer: 2, shield: 2 },
     art: { base: '#567089', dark: '#4b647c', lite: '#637e98', path: '#7a86a0', tuft: ['#3b5168', '#86a4bd'], dot: ['#bfe6ff', '#8fd0e8', '#e8f6ff'], bush: ['#2f5566', '#3f6f80', '#69a0ae'], flag: '#1f5d7a', word: '陣', hat: '#7ad0e8', cloth: '#2f6f8c' } },
-  { name: '魔龍降世', hp: 2.8,  dmg: 2.1, coin: 10,  boss: ['golemr', 'ape', 'serpent', 'dragon'], mix: { rider: 2, shield: 2, archer: 1.5 },
+  { name: '魔龍降世', mob: ['bomb', 'jiang'], hp: 2.8,  dmg: 2.1, coin: 10,  boss: ['golemr', 'ape', 'serpent', 'dragon'], mix: { rider: 2, shield: 2, archer: 1.5 },
     art: { base: '#54404a', dark: '#483640', lite: '#624c56', path: '#7a4436', tuft: ['#33252d', '#8a5a58'], dot: ['#ff9a4a', '#ff5a2e', '#ffcf6a'], bush: ['#2e2230', '#463248', '#6a3f52'], flag: '#1c1420', word: '魔', hat: '#e2482e', cloth: '#3d2a3f' } },
 ];
-// 第 11 關起：[名稱, 類型, 血, 傷, 錢, 四位魔王, 前三位叫誰助陣, 地圖（用第幾關的地圖＋d 白天／e 黃昏／n 夜晚）, 旗號, 最後魔王招式（空白＝用原本的）, 血量係數, 衝鋒多連幾次]
-const FLAGS = { 黃: 0, 董: 1, 曹: 3, 吳: 4, 蜀: 7 };   // 旗號用第幾關的旗子和軍服
+// 第 11 關起：[名稱, 類型, 血, 傷, 錢, 四位魔王, 前三位叫誰助陣, 地圖（用第幾關的地圖，0 是第 10 關＋d 白天／e 黃昏／n 夜晚）, 旗號, 最後魔王招式（空白＝用原本的）, 血量係數, 衝鋒多連幾次]
+const FLAGS = { 黃: 0, 董: 1, 曹: 3, 吳: 4, 蜀: 7, 魏: 5, 孫: 6, 魔: 9,   // 旗號用第幾關的旗子和軍服；沒有的直接寫顏色
+  武: { flag: '#7a4a1c', word: '武', hat: '#e08a2e', cloth: '#8a5220' }, 天: { flag: '#b8862a', word: '天', hat: '#fff0b8', cloth: '#a8782a' } };
 const mixHex = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 function mapArt(code, flag) {
-  const A = STAGES[code[0] - 1].art, F = STAGES[FLAGS[flag]].art, [c, k] = { d: ['#000000', 0], e: ['#b8502e', .3], n: ['#16204a', .5] }[code[1]], t = v => Array.isArray(v) ? v.map(t) : mixHex(v, c, k);
+  const A = STAGES[(+code[0] || 10) - 1].art, F = STAGES[FLAGS[flag]]?.art || FLAGS[flag], [c, k] = { d: ['#000000', 0], e: ['#b8502e', .3], n: ['#16204a', .5] }[code[1]], t = v => Array.isArray(v) ? v.map(t) : mixHex(v, c, k);
   return { base: t(A.base), dark: t(A.dark), lite: t(A.lite), path: t(A.path), tuft: t(A.tuft), dot: t(A.dot), bush: t(A.bush), flag: F.flag, word: F.word, hat: F.hat, cloth: F.cloth };
 }
 for (const [name, type, hp, dmg, coin, boss, ally, map, flag, moves, k, combo] of [
@@ -272,20 +287,70 @@ for (const [name, type, hp, dmg, coin, boss, ally, map, flag, moves, k, combo] o
   ['火燒連營', 'rush', 4.12, 3.03, 11.6, 'serpent zhouyu lusu luxun', 'ape xiaoqiao', '3n', '吳', 'burn volley burn ring', .58],
   ['濡須口', 'normal', 4.15, 3.05, 11.7, 'xiaoqiao taishici lusu sunquan', 'daqiao ganning', '5e', '吳', 'burn call volley spiral', .5],
   ['江霧蛟影', 'ring', 4.2, 3.09, 11.7, 'daqiao ganning sunce serpent', 'xiaoqiao taishici', '9n', '吳', 'spiral bolts volley ring', .6],
-  ['火燒赤壁', 'awake', 4.25, 3.12, 11.8, 'luxun xiaoqiao taishici zhouyu', 'lusu daqiao', '5n', '吳'],
+  ['火燒赤壁', 'awake', 4.25, 2.96, 11.8, 'luxun xiaoqiao taishici zhouyu', 'lusu daqiao', '5n', '吳'],
   ['水淹樊城', 'ring', 4.3, 3.15, 11.9, 'machao weiyan zhaoyun guanping', 'huangzhong jiangwei', '5d', '蜀', 'spin charge slam volley', .95],
   ['落鳳坡', 'normal', 4.35, 2.95, 11.9, 'jiangwei zhugeliang huangzhong pangtong', 'weiyan', '1e', '蜀', 'burn bolts ring burn', .75],
   ['長沙之戰', 'army:shield', 4.41, 2.98, 12, 'ape golemr zhaoyun weiyan', 'serpent golemb', '2e', '蜀', 'spin charge slam ring', .95],
   ['天蕩山', 'rush', 4.43, 3.24, 12, 'pangtong guanping jiangwei huangzhong', 'zhugeliang weiyan', '8d', '蜀', 'volley bolts volley ring', .55],
   ['葭萌關', 'duo', 4.46, 3.26, 12.1, 'golemr zhugeliang ape machao', 'golemb pangtong', '2d', '蜀', 'charge volley charge spin', .9, 1],
   ['天水關', 'ring', 4.49, 3.28, 12.2, 'huangzhong guanping pangtong jiangwei', 'machao weiyan', '6d', '蜀', 'charge volley spin trap', .85, 1],
-  ['長坂坡', 'normal', 4.52, 3.05, 12.2, 'zhugeliang ape pangtong zhaoyun', 'jiangwei serpent', '4d', '蜀', 'charge spin charge volley', .66, 1],
+  ['長坂坡', 'normal', 3.7, 2.4, 12.2, 'zhugeliang ape pangtong zhaoyun', 'jiangwei serpent', '4d', '蜀', 'charge spin charge volley', .58, 1],
   ['祁山石陣', 'army:spear', 4.55, 3.32, 12.3, 'weiyan jiangwei guanping golemr', '- zhugeliang', '9d', '蜀', 'burn slam ring spin', .85],
   ['瀘水巨獸', 'rush', 4.61, 3.35, 12.3, 'huangzhong pangtong machao ape', 'zhaoyun zhugeliang', '1n', '蜀', 'slam spin charge slam', 1],
   ['七星燈', 'awake', 4.66, 3, 12.4, 'jiangwei golemr zhaoyun zhugeliang', '- golemb machao', '6n', '蜀'],
+  ['徐州易主', 'normal', 4.72, 3.42, 12.5, 'diaochan dianwei golemb lvbu', 'wangyun xuchu', '4d', '魏'],
+  ['董府重門', 'rush', 4.77, 3.46, 12.5, 'xunyu guojia caocao dongzhuo', 'simayi', '3e', '魏', 'slam call ring burn', 0.95],
+  ['街亭之戰', 'ring', 4.83, 3.5, 12.6, 'simayi diaochan golemb zhangliao', 'xunyu wangyun', '2d', '魏', 'charge volley ring charge', 0.9],
+  ['洛陽新帝', 'normal', 4.86, 3.52, 12.6, 'lvbu guojia dongzhuo caopi', 'diaochan xunyu', '3d', '魏', 'volley charge ring call', 0.9],
+  ['兵臨許昌', 'army:archer', 4.89, 3.54, 12.7, 'dianwei zhugeliang zhangliao caocao', 'xuchu pangtong', '4e', '魏'],
+  ['遼隧風雪', 'duo', 4.92, 3.56, 12.8, 'xunyu caopi simayi golemb', 'guojia caocao', '8e', '魏', 'slam ring trap slam', 0.85],
+  ['鳳儀再舞', 'ring', 4.95, 3.58, 12.8, 'zhugeliang lvbu zhangliao diaochan', 'pangtong dongzhuo', '7n', '魏', 'volley spiral ring trap', 0.8],
+  ['洛水之盟', 'rush', 4.98, 3.59, 12.9, 'caocao dongzhuo simayi xunyu', 'caopi huaxiong', '5d', '魏', 'call bolts ring volley', 0.85],
+  ['鬼才遺策', 'army:archer', 5.01, 3.61, 12.9, 'diaochan lvbu golemb guojia', 'wangyun dongzhuo', '6e', '魏', 'bolts ring trap bolts', 0.8],
+  ['高平陵之變', 'awake', 5.05, 3.63, 13, 'caopi dianwei zhangliao simayi', 'caocao xiahoudun', '6n', '魏'],
+  ['石亭之戰', 'army:shield', 5.08, 3.65, 13.1, 'lusu sunquan serpent luxun', 'zhouyu sunce', '1d', '孫', 'burn volley burn ring', 0.58],
+  ['濡須夜戰', 'normal', 3.95, 2.75, 13.1, 'daqiao taishici zhouyu ganning', 'xiaoqiao - lusu', '5n', '孫', 'charge volley burn charge', 0.6],
+  ['廬江奪城', 'ring', 5.14, 3.69, 13.2, 'pangtong luxun serpent sunce', 'zhugeliang zhouyu', '2d', '孫', 'charge slam spin volley', 0.62],
+  ['桃花渡', 'rush', 5.18, 3.72, 13.2, 'ganning luxun lusu xiaoqiao', 'taishici zhouyu', '7d', '孫', 'spiral volley ring bolts', 0.64],
+  ['巴丘病榻', 'duo', 5.21, 3.74, 13.3, 'sunquan daqiao taishici zhouyu', 'sunce xiaoqiao', '6e', '孫', 'burn ring burn spiral', 0.6],
+  ['連環船', 'normal', 5.24, 3.76, 13.4, 'sunce serpent xiaoqiao pangtong', 'sunquan ape', '5e', '孫', 'burn bolts ring burn', 0.75],
+  ['北固山', 'army:rider', 5.27, 3.78, 13.4, 'luxun sunquan ganning taishici', 'lusu sunce', '1e', '孫', 'volley charge ring bolts', 0.72],
+  ['明珠樓台', 'rush', 5.31, 3.8, 13.5, 'lusu zhouyu ganning daqiao', 'luxun sunce', '7n', '孫', 'spiral ring volley bolts', 0.62],
+  ['江底龍宮', 'ring', 5.34, 3.75, 13.5, 'xiaoqiao sunce taishici serpent', 'daqiao sunquan', '9n', '孫', 'spiral bolts volley ring', 0.52],
+  ['建業決戰', 'awake', 5, 3.1, 13.6, 'pangtong lusu sunce sunquan', 'zhugeliang zhouyu', '5n', '孫'],
+  ['麥城突圍', 'ring', 5.41, 3.86, 13.7, 'xiahoudun xuchu ape guanping', 'zhangliao dianwei', '8n', '武', 'spin charge slam volley', 0.95],
+  ['箕谷設伏', 'rush', 5.44, 3.88, 13.7, 'machao zhaoyun dianwei jiangwei', 'huangzhong', '1d', '武', 'charge volley spin trap', 0.85, 1],
+  ['漢水空營', 'normal', 5.47, 3.9, 13.8, 'weiyan xuchu zhaoyun huangzhong', 'guanping zhangliao', '5d', '武', 'volley bolts volley ring', 0.55],
+  ['西涼復仇', 'army:shield', 5.51, 3.92, 13.8, 'xiahoudun guanping lusu machao', 'zhangliao jiangwei', '2d', '武', 'charge volley charge spin', 0.9, 1],
+  ['反骨之將', 'duo', 5.54, 3.94, 13.9, 'jiangwei huangzhong dianwei weiyan', 'guanping zhaoyun', '6d', '武', 'spin charge slam ring', 0.95],
+  ['巨木叢林', 'normal', 5.58, 3.96, 14, 'xuchu zhaoyun machao ape', 'dianwei huangzhong', '1n', '武', 'slam spin charge slam', 1],
+  ['益陽對峙', 'rush', 5.61, 3.99, 14, 'guanping huangzhong weiyan lusu', 'jiangwei machao', '4d', '武', 'call volley ring bolts', 0.75],
+  ['虎癡裸衣', 'ring', 5.64, 3.8, 14.1, 'jiangwei ape xiahoudun xuchu', 'guanping serpent', '3d', '武', 'slam slam spin ring', 0.88],
+  ['惡來斷後', 'army:spear', 5.68, 4.03, 14.1, 'machao guanping huangzhong dianwei', 'zhaoyun weiyan', '6n', '武', 'spin slam volley spin', 1],
+  ['常勝將軍', 'awake', 5.71, 4.05, 14.2, 'ape jiangwei huangzhong zhaoyun', 'serpent guanping', '4n', '武'],
+  ['鬼火黃巾', 'rush', 5.75, 4.07, 14.3, 'wangyun wenchou golemr zhangjiao', 'diaochan yanliang', '1n', '魔'],
+  ['妖道歸來', 'ring', 5.78, 4.09, 14.3, 'dongzhuo lvbu diaochan yuji', 'huaxiong', '6n', '魔', 'bolts call spiral bolts ring', 0.9],
+  ['冰窟石魔', 'army:shield', 5.82, 4.12, 14.4, 'simayi pangtong serpent golemb', 'guojia zhugeliang', '8n', '魔', 'slam ring trap slam', 0.85],
+  ['熔岩洞窟', 'normal', 5.85, 4.14, 14.4, 'wangyun weiyan xiahoudun golemr', 'diaochan guanping', '0e', '魔', 'burn slam ring spin', 0.85],
+  ['暴君復生', 'duo', 5.89, 4.16, 14.5, 'dianwei yuji wenchou dongzhuo', 'xuchu zhangjiao', '3n', '魔', 'slam call ring burn', 0.95],
+  ['幻夢美人', 'rush', 5.93, 4.18, 14.6, 'zhangjiao ape golemb diaochan', 'yuji serpent', '7n', '魔', 'volley spiral ring trap', 0.8],
+  ['獨目修羅', 'normal', 5.96, 4.2, 14.6, 'lvbu pangtong simayi xiahoudun', 'dongzhuo zhugeliang', '0d', '魔', 'charge spin burn charge', 0.95],
+  ['雙刀血影', 'army:spear', 6, 4.23, 14.7, 'golemr wangyun yuji wenchou', 'golemb diaochan', '2n', '魔', 'charge spin volley charge', 0.95],
+  ['巨猿山', 'ring', 6.03, 4.25, 14.7, 'serpent golemb diaochan ape', '- golemr', '1e', '魔', 'slam spin charge slam', 1],
+  ['鬼神降臨', 'awake', 6.07, 4.27, 14.8, 'zhangjiao dongzhuo weiyan lvbu', 'yuji huaxiong', '0n', '魔', 'charge ring slam spin', 1.12],
+  ['陷陣先鋒', 'army:archer', 6.11, 4.29, 14.9, 'caocao zhugeliang zhouyu huaxiong', 'caopi pangtong', '2d', '天'],
+  ['血戰白馬', 'normal', 6.14, 3.9, 14.9, 'sunce zhaoyun golemr yanliang', 'sunquan machao', '4d', '天', 'slam charge volley spin', 0.85],
+  ['司徒密詔', 'rush', 6.18, 4.34, 15, 'simayi huaxiong ape wangyun', 'xunyu lvbu', '3e', '天', 'call bolts ring call volley', 0.95],
+  ['魏武揮鞭', 'ring', 6.22, 4.36, 15, 'serpent lvbu zhugeliang caocao', 'ape dongzhuo', '6d', '天'],
+  ['冢虎出山', 'duo', 6.26, 4.38, 15.1, 'yanliang sunce golemr simayi', 'wenchou sunquan', '6n', '天'],
+  ['周郎夜火', 'army:shield', 6.29, 4.41, 15.2, 'huaxiong zhaoyun yanliang zhouyu', 'lvbu machao', '5n', '天', 'burn ring burn spiral', 0.6],
+  ['臥龍昇天', 'rush', 6.33, 4.43, 15.2, 'caocao wangyun ape zhugeliang', 'caopi diaochan', '9d', '天', 'trap bolts spiral trap burn', 0.62],
+  ['蛟龍翻江', 'normal', 6.37, 4.45, 15.3, 'huaxiong zhouyu lvbu serpent', 'dongzhuo lusu', '5e', '天', 'spiral bolts volley ring', 0.6],
+  ['龍脈守衛', 'ring', 6.38, 4.46, 15.3, 'yanliang sunce simayi golemr', 'wenchou daqiao', '0e', '天', 'burn slam ring spin', 0.85],
+  ['萬龍之王', 'awake', 6.39, 4.47, 15.4, 'caocao wangyun zhugeliang dragon', 'xiahoudun diaochan', '0n', '天'],
 ]) {
   const [ty, unit] = type.split(':');
-  STAGES.push({ name, type: ty, unit, hp, dmg, coin, boss: boss.split(' '), ally: ally.split(' ').map(x => x.length > 1 ? x : null), mix: unit ? { [unit]: ARMY[unit][1] } : {}, mob: (m => m ? m[STAGES.length % 10 % m.length].split(' ') : [])(CHAPTERS[chOf(STAGES.length)].mob), fin: { h: SLOTS[3].h, ...(ty === 'awake' && { k: AWAKE[boss.split(' ')[3]].k }), ...(moves && { moves: moves.split(' '), k, combo: combo || 0 }) }, art: mapArt(map, flag) });
+  STAGES.push({ name, type: ty, unit, hp, dmg, coin, boss: boss.split(' '), ally: ally.split(' ').map(x => x.length > 1 ? x : null), mix: unit ? { [unit]: ARMY[unit][1] } : {}, mob: (m => m ? m[STAGES.length % 10 % m.length].split(' ') : [])(CHAPTERS[chOf(STAGES.length)].mob), fin: { h: SLOTS[3].h, ...(ty === 'awake' && { k: AWAKE[boss.split(' ')[3]].k }), ...(ty === 'awake' && STAGES.length > 80 && { plus: 1 }), ...(moves && { moves: moves.split(' '), k, combo: combo || 0 }) }, art: mapArt(map, flag) });
 }
 const typeOf = i => { const s = STAGES[i], T = TYPES[s.type || 'normal']; return s.unit ? { ...T, name: ARMY[s.unit][0] + '特攻', tip: `${ARMY[s.unit][0]}特攻：${ARMY[s.unit][0]}特別多` } : T; };
 const slotsOf = i => SLOTS.map((q, n) => ({ ...q, ...typeOf(i).slots?.[n] }));
@@ -341,7 +406,7 @@ const GUIDE = {
     ['換一批', '每場會從解鎖的招式裡隨機抽 10 種出來，最新解鎖的一定在。升級時三張都不喜歡，可以按「換一批」，每場 2 次。'],
     ['閃躲', '地上出現紅圈或紅色長條，就是魔王要打的地方，快點離開。魔王頭上跳出「！」代表要出招了。'],
     ['撿東西', '雞腿補血，磁鐵把全場寶石吸過來。前三位魔王會掉寶箱，一次拿三樣強化。'],
-    ['關卡類型', '第 11 關起有不同玩法。\n包圍：敵軍會包圍八次。\n急行軍：魔王提早來，經驗比較多。\n特攻：某一種兵特別多。\n雙魔王：最後兩位都要打倒才過關。\n覺醒：第 20、30、40、50 關，最後魔王血剩六成會變身，放出專屬大招。'],
+    ['關卡類型', '第 11 關起有不同玩法。\n包圍：敵軍會包圍八次。\n急行軍：魔王提早來，經驗比較多。\n特攻：某一種兵特別多。\n雙魔王：最後兩位都要打倒才過關。\n覺醒：第 20 關起每 10 關一次，最後魔王血剩六成會變身，放出專屬大招。'],
     ['魔王羈絆', `第 11 關起，有些魔王頭上會有一圈倒數和一個頭像。倒數完之前打倒他，就不會有人來助陣，還會補 15% 血。沒打倒的話，好夥伴會來助陣，兩位之間連一條線，一起變強。打倒其中一位，線就斷了。\n${Object.values(EF).map(e => `${e[0]}：${e[2]}`).join('\n')}`],
     ['永久強化', '打完不管輸贏都有銅錢，到首頁左上角「強化」花掉，之後每一場、每位主角都會變強。等級上限會跟著通關進度慢慢提高。想重新分配可以按「退回重配」，銅錢全數退還。'],
     ['打不過的時候', '先回前面的關卡多賺銅錢買強化，再試著湊出招式合體。同一關連輸 3 場，敵軍會開始疲憊，血量和傷害變少，最多少 15%；打贏或換關就恢復。'],
@@ -360,7 +425,6 @@ const GUIDE = {
     ['什麼時候會不見', '清除瀏覽器資料、用無痕模式，或換瀏覽器、換手機，進度都不會跟過去。iPhone 的 Safari 超過 7 天沒開這個遊戲，也可能自動清掉。'],
     ['怎麼備份', '首頁按「存檔」，再按「複製存檔碼」，貼到 LINE 記事本之類的地方留著。進度有變就重新複製一份，舊的存檔碼只有當時的進度。'],
     ['換手機怎麼搬', '新手機打開遊戲，首頁按「存檔」，把存檔碼貼到下面那格再讀取。讀取後會蓋掉那支手機原本的進度。'],
-    ['雲端存檔', '還沒有，之後會做。目前請先用存檔碼備份。'],
   ],
 };
 
@@ -369,6 +433,7 @@ const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com',
 
 // ── 首頁「更新」：最新的放最上面 ──
 const NEWS = [
+  ['1.34', '12/26', ['一百關全部開放！新增第 51～100 關，分成五章：中原逐鹿、江東決戰、猛將試煉、群魔亂舞、天下歸一', '整數關魔王變身：司馬懿、孫權、趙雲、呂布再戰，第 100 關是萬龍之王', '新小兵九種：蝙蝠、骷髏兵、史萊姆、毒蜂、鐵甲龜、毒蜘蛛、巫師、殭屍、炸彈兵，從第 3 關起就會遇到', '新招式：通關第 55 關解鎖破軍光束、第 70 關解鎖流星雨，練滿都能合體', '每章援軍都換人，絕招也不一樣', '呂布出招有完整的攻擊動畫了', '永久強化上限跟著通關進度提高，最高 35 級']],
   ['1.33', '12/26', ['新增第 41～50 關「蜀漢北伐」，對上蜀漢群雄，援軍換成郭嘉、張遼、夏侯惇', '第 50 關諸葛亮會變身成星神諸葛亮，放出專屬大招', '新小兵山豬：停一下就直線衝撞，看到「！」往旁邊閃', '通關第 50 關解鎖新體質回春，每秒慢慢回血', '永久強化上限：通關第 45 關 24 級、第 50 關 26 級']],
   ['1.32', '12/26', ['第 30 關曹操、第 40 關周瑜的變身動畫做好了，會一步一步變成魔龍曹操、朱雀周瑜']],
   ['1.31', '12/26', ['首頁主角換位置：大寶、九億、鯊魚煙排在最前面']],
