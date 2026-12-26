@@ -86,10 +86,10 @@ const BOSSES = {
   serpent:   { name: '幻彩蛟龍', el: 'arcane', moves: ['spiral', 'bolts'], h: 128 },
   dragon:    { name: '赤煉魔龍', el: 'fire', moves: ['breath', 'ring', 'burn', 'breath', 'slam', 'call'], h: 146, r: 44 },
 };
-// 整數關的最後魔王血剩六成時會變身。ult 是專屬大招，k 是血量係數，dmg 是變身後傷害倍率，morph＝有沒有變身動畫圖（assets/<id>_morph.webp）
+// 整數關的最後魔王血剩六成時會變身。ult 是專屬大招，fx 是大招用的特效圖，k 是血量係數，dmg 是變身後傷害倍率，morph＝有沒有變身動畫圖（assets/<id>_morph.webp）
 const AWAKE = {
-  lvbu:   { name: '鬼神呂布', h: 205, ult: 'arms', morph: true, k: 1.12, dmg: 1.2 },
-  caocao: { name: '魔龍曹操', h: 205, ult: 'swords', k: 1.2, dmg: 1.2 },
+  lvbu:   { name: '鬼神呂布', h: 205, ult: 'arms', fx: ['v_slash', 'v_claw'], morph: true, k: 1.12, dmg: 1.2 },
+  caocao: { name: '魔龍曹操', h: 205, ult: 'swords', fx: ['v_beam', 'v_sword'], k: 1.2, dmg: 1.2 },
 };
 // 魔王羈絆：[名稱, 成員, 效果]。同時在場就連線；EF＝[標記, 線的顏色, 說明]
 const BONDS = [['黃天當立', 'zhangjiao yuji', 'haste'], ['河北雙雄', 'yanliang wenchou', 'rage'], ['董卓軍團', 'dongzhuo huaxiong lvbu', 'guard'], ['英雄美人', 'lvbu diaochan', 'heal'], ['連環計', 'wangyun diaochan', 'haste'], ['虎衛雙壁', 'xuchu dianwei', 'guard'],
@@ -297,7 +297,7 @@ const GUIDE = {
     ['版權所有 © 咖哩AI個人工作室', '「萌將生存」的遊戲內容、程式和角色圖，未經同意請勿複製、改作或拿去商業使用。歡迎分享遊戲網址給朋友玩。'],
     ['角色肖像', '部分主角取材自真實人物，請不要把角色圖拿去做其他用途。'],
     ['購買的自創角色', '購買自創角色後，該角色會放進遊戲，所有人都看得到。角色的圖片和構想由購買的人提供，請先確認自己有權使用；咖哩不負責該自創角色的版權問題。'],
-    ['特效素材', '部分特效是別人開放使用的作品，著作權屬於原作者：pixelfx（© 2026 Patch、Hugo Duprez，MIT 授權）、PVFX Foundry（nerijs，CC0）、Hit animation（Sinestesia，CC0）。'],
+    ['特效素材', '部分特效是別人開放使用的作品，著作權屬於原作者：pixelfx（© 2026 Patch、Hugo Duprez，MIT 授權）、PVFX Foundry（nerijs，CC0）、Hit animation（Sinestesia，CC0）、00GameDevs VFX Library（© 2026 00GameDevs，MIT 授權）。'],
   ],
   play: [
     ['目標', '每關有四位魔王，一般在 1:35、3:00、4:05、5:00 登場。打倒最後一位就過關，並解鎖下一關。'],
@@ -335,6 +335,7 @@ const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com',
 
 // ── 首頁「更新」：最新的放最上面 ──
 const NEWS = [
+  ['1.28', '12/26', ['鬼神呂布、魔龍曹操的大招換上全新特效']],
   ['1.27', '12/26', ['新增第 11～30 關，分成三章，每章的援軍都不一樣', '新玩法：包圍、急行軍、特攻、雙魔王、覺醒', '第 20 關呂布、第 30 關曹操會變身，放出專屬大招', '魔王羈絆：太慢打倒，夥伴會來助陣', '新招式水龍波、迴旋鐮、荊棘甲，新體質會心，通關後陸續解鎖', '選卡片時可以「換一批」，每場 2 次', '永久強化跟著通關進度開放，這一版最高 20 級；買過的等級都保留', '第 5、6 關變簡單，連輸 3 場敵軍會變弱']],
   ['1.26', '12/26', ['呂布、曹操、周瑜、諸葛亮換上更華麗的新造型']],
   ['1.25', '12/25', ['首頁選主角時有音效，每位的音高不一樣']],
