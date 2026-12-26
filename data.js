@@ -89,9 +89,9 @@ const BOSSES = {
   serpent:   { name: '幻彩蛟龍', el: 'arcane', moves: ['spiral', 'bolts'], h: 128 },
   dragon:    { name: '赤煉魔龍', el: 'fire', moves: ['breath', 'ring', 'burn', 'breath', 'slam', 'call'], h: 146, r: 44 },
 };
-// 整數關的最後魔王血剩六成時會變身。ult 是專屬大招，fx 是大招用的特效圖，k 是血量係數，dmg 是變身後傷害倍率，morph＝有沒有變身動畫圖（assets/<id>_morph.webp）
+// 整數關的最後魔王血剩六成時會變身。ult 是專屬大招，fx 是大招用的特效圖，k 是血量係數，dmg 是變身後傷害倍率；變身動畫圖是 assets/<id>_morph.webp
 const AWAKE = {
-  lvbu:   { name: '鬼神呂布', h: 205, ult: 'arms', fx: ['v_slash', 'v_claw'], morph: true, k: 1.12, dmg: 1.2 },
+  lvbu:   { name: '鬼神呂布', h: 205, ult: 'arms', fx: ['v_slash', 'v_claw'], k: 1.12, dmg: 1.2 },
   caocao: { name: '魔龍曹操', h: 205, ult: 'swords', fx: ['v_beam', 'v_sword'], k: 1.2, dmg: 1.2 },
   // 周瑜在第 40 關；其他五位的關卡（第 50～100 關）還沒開，大招和圖先備好
   zhouyu:     { name: '朱雀周瑜',   h: 205, ult: 'blaze',  fx: ['v_pillar', 'pillar'], k: .52, dmg: 1.2 },
@@ -357,6 +357,7 @@ const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com',
 
 // ── 首頁「更新」：最新的放最上面 ──
 const NEWS = [
+  ['1.32', '12/26', ['第 30 關曹操、第 40 關周瑜的變身動畫做好了，會一步一步變成魔龍曹操、朱雀周瑜']],
   ['1.31', '12/26', ['首頁主角換位置：大寶、九億、鯊魚煙排在最前面']],
   ['1.30', '12/26', ['新增第 31～40 關「江東風雲」，對上江東群雄，援軍換成荀彧、典韋、許褚', '第 40 關周瑜會變身成朱雀周瑜，放出專屬大招', '新小兵毒蛙：停在遠處吐毒泡', '通關第 40 關解鎖新招式雷光球，練滿再配會心可以合體成雷獄', '永久強化上限：通關第 35 關 21 級、第 40 關 23 級']],
   ['1.29', '12/26', ['範圍招式不再是一條橫線：冰霜新星、冰封千里、荊棘甲、震地、地刺、落雷換上整圈的新特效，看到哪就打到哪']],

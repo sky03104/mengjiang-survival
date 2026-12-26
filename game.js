@@ -164,7 +164,9 @@ function hit(e, dmg, kx = 0, ky = 0, o = {}) {
   sfx('hit'); if (e.d.last && W.ST.type === 'awake' && !e.woke && e.hp < e.max * .6) return morph(e); if (e.hp <= 0) kill(e);
 }
 // 變身：血剩六成時停下，這段時間魔王和主角都不受傷；時間到換覺醒的圖、名字和招式
-const MORPH = 2.6, MORPH_AT = [0, .6, 1.25, 1.7, 2.15];
+const MORPH = 2.6, MORPH_AT = { 5: [0, .6, 1.25, 1.7, 2.15], 3: [0, .9, 1.75] };   // 每一格從第幾秒開始
+const morphN = b => { const A = MORPH_AT[META.art[b.boss + '_morph'].n], t = MORPH - b.at; return [Math.max(0, A.findLastIndex(x => t >= x)), A]; };
+const morphFx = b => { const k = BOSSES[b.boss].el; return k === 'dark' ? 'sflame' : k === 'water' ? 'geyser' : EL[k].big; };
 function morph(b) { b.woke = true; b.hp = b.max * .6; b.act = 'morph'; b.at = MORPH; b.stun = b.slow = b.charm = 0; W.morph = b; W.bad.length = W.tele.length = W.burn.length = 0; sfx('boom'); shake(6); }
 function awaken(b) {
   const A = AWAKE[b.boss], D = b.d; Object.assign(D, { name: A.name, h: A.h, spd: 68, gap: 1.6, dmg: D.dmg * A.dmg, moves: [A.ult, ...D.moves] }); b.spd = 68; b.mv = 0; b.act = 'walk'; b.at = 1.2; b.pop = .4; W.morph = null;
@@ -385,7 +387,7 @@ function bossStep(b, dt, dx, dy, d, sp) {
   const D = b.d, rage = D.last && b.hp < b.max * .5; b.at -= dt; b.ph += dt * 7;
   const tele = o => { const T = Object.assign({ t: 0, T: o.T }, o); W.tele.push(T); b.tele = T; b.at = o.T; fxR('excl', b.x, b.y - D.h, 26, o.T + .1); };
   if (b.pop > 0) b.pop -= dt;
-  if (b.act === 'morph') { const t = MORPH - b.at, n = MORPH_AT.findLastIndex(x => t >= x); if (n !== b.mi) { b.mi = n; b.flash = .16; shake(4 + n * 2); sfx(n > 1 ? 'boom' : 'tick'); fxR('sflame', b.x, b.y + 20, 64 + n * 8, .6, true); } if (b.at <= 0) awaken(b); return; }
+  if (b.act === 'morph') { const [n] = morphN(b); if (n !== b.mi) { b.mi = n; b.flash = .16; shake(4 + n * 2); sfx(n > 1 ? 'boom' : 'tick'); fxR(morphFx(b), b.x, b.y + 20, 64 + n * 8, .6, true); } if (b.at <= 0) awaken(b); return; }
   if (b.act === 'walk') {
     b.face = dx > 0 ? 1 : -1; if (d > 40) { b.x += dx / d * sp * dt * (d > 420 ? 2.6 : 1); b.y += dy / d * sp * dt * (d > 420 ? 2.6 : 1); }
     if (b.at <= 0 && d < 420) {
@@ -618,8 +620,8 @@ function drawHero(ctx, id, act, i, x, y, h, face, white) {   // 圖都面向左
   const M = META.art[id], a = M[act] ? act : 'attack', m = M[a], k = m.b ? h / m.b : h / M.walk.g * (HEROES[id].scale?.[a] || 1), n = IMG[`${id}_${a}`]; i = Math.min(m.n - 1, i | 0); if (!n) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(-face * k, k); ctx.drawImage(white ? (WHITE[`${id}_${a}`] ||= whiteOf(n)) : n, i % m.c * m.w, (i / m.c | 0) * m.h, m.w, m.h, -m.w / 2 - (m.ax || 0), -m.g, m.w, m.h); ctx.restore();
 }
-function drawMorph(e) {   // 變身動畫：五格，腳底對齊；沒有圖就回傳 false，用原圖發抖閃白代替
-  const id = e.boss + '_morph', m = META.art[id], im = IMG[id]; if (!im) return false; const t = MORPH - e.at, n = Math.max(0, MORPH_AT.findLastIndex(x => t >= x)), u = t - MORPH_AT[n], k = e.d.h / m.b * (1 + n * .05), p = .1 * Math.exp(-u * 9);
+function drawMorph(e) {   // 變身動畫：腳底對齊，體型一格一格接近覺醒圖；沒載到就回傳 false，用原圖發抖閃白代替
+  const id = e.boss + '_morph', m = META.art[id], im = IMG[id]; if (!im) return false; const [n, A] = morphN(e), u = MORPH - e.at - A[n], k0 = e.d.h / m.b, k = k0 + (AWAKE[e.boss].h * .96 / m.e - k0) * n / (m.n - 1), p = .1 * Math.exp(-u * 9);
   g.scale(-e.face * k * (1 - p), k * (1 + p)); g.translate(rand(-1, 1) * (2 + n), 0); const put = i => g.drawImage(i, n * m.w, 0, m.w, m.h, -m.w / 2, -m.g, m.w, m.h); put(im); if (e.flash > 0) { g.globalAlpha = e.flash / .16 * .9; put(WHITE[id] ||= whiteOf(im)); g.globalAlpha = 1; } return true;
 }
 // 羈絆：兩位之間的線、頭上的標記，還有叫人助陣的倒數圈
@@ -774,7 +776,7 @@ const getting = {}, loadImg = f => IMG[f] ? Promise.resolve() : getting[f] ||= n
 const loadFx = L => { for (const n of new Set(L.flatMap(n => [n, FLAT[n]]))) if (META.fx[n]) loadImg('fx_' + n).catch(() => {}); };
 // 一關會用到的圖：四位魔王和當章援軍一定要載好才能出陣；助陣魔王和覺醒圖在背景載，沒載到會等或用原圖代替
 const needs = i => [...STAGES[i].boss, ...CHAPTERS[chOf(i)].crew.slice(1, 4)];
-const extras = i => { const s = STAGES[i], b = s.boss[3]; return [...(s.ally || []).filter(Boolean), ...(s.type === 'awake' ? [b + '_awake', ...(AWAKE[b].morph ? [b + '_morph'] : [])] : [])]; };
+const extras = i => { const s = STAGES[i], b = s.boss[3]; return [...(s.ally || []).filter(Boolean), ...(s.type === 'awake' ? [b + '_awake', b + '_morph'] : [])]; };
 const heroFxs = id => [HFX[id].hit, HFX[id].ult, HFX[id].loop?.[0]], stageFxs = i => { const s = STAGES[i], c = CHAPTERS[chOf(i)].crew; return [...[...s.boss, ...(s.ally || []).filter(Boolean)].flatMap(b => { const E = EL[BOSSES[b].el]; return [E.b, E.hit, E.big, E.burn, ...BOSSES[b].moves]; }), ...(s.fin?.moves || []), ...c.slice(1, 4).flatMap(a => [EL[who(a).el].hit, EL[who(a).el].big]), c[5], ...(s.type === 'awake' ? ['sflame', 'dark', 'hands', 'gslam', ...AWAKE[s.boss[3]].fx] : []), ...(cleared(10) ? ['wave'] : []), ...(cleared(30) ? ['thorns'] : []), ...(cleared(40) ? ['plasma'] : [])]; };
 const COMMON = 'ice freeze quake excl stunned poof portal beam chest collect bigboom rune hole meteor puddle espike sunburst acid gslam scythe hpillar leaf thunder pillar snow lance confetti firework charmed'.split(' ');
 const sheets = id => Object.keys(META.art[id]).map(a => `${id}_${a}`), loaded = id => sheets(id).every(f => IMG[f]), waits = {};
