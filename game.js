@@ -737,8 +737,9 @@ const SCREENS = ['title', 'pick', 'chest', 'pause', 'end']; function show(id) { 
 
 /* ── 畫面 ── */
 const cv = $('cv'), g = cv.getContext('2d', { alpha: false }); let VW = 400, VH = 760, S = 1, Q = Math.min(window.devicePixelRatio || 1, 2);
-function size() { const w = innerWidth || 390, h = innerHeight || 760; cv.width = Math.round(w * Q); cv.height = Math.round(h * Q); const k = Math.sqrt(w * h / (410 * 760)); VW = w / k; VH = h / k; S = k * Q; }
-addEventListener('resize', size); size();
+let cw = 0, ch = 0;
+function size() { const w = cw = cv.clientWidth || innerWidth || 390, h = ch = cv.clientHeight || innerHeight || 760; cv.width = Math.round(w * Q); cv.height = Math.round(h * Q); const k = Math.sqrt(w * h / (410 * 760)); VW = w / k; VH = h / k; S = k * Q; }
+size();   // 轉向、改大小由主迴圈每一格核對。不能只靠 resize 通知，iPhone 會太早通知，量到舊尺寸，畫面就被拉長
 const ell = (x, y, r) => { g.beginPath(); g.ellipse(x, y, r, r / KY, 0, 0, TAU); };
 const shadow = (x, y, r) => g.drawImage(ART.shadow, x - r, y - r * .42, r * 2, r * .84);
 function drawFx(f) {
@@ -932,6 +933,7 @@ let last = 0, slow = 0, errs = 0;
 function loop(now) {
   requestAnimationFrame(loop); const raw = last ? (now - last) / 1000 : 1 / 60; last = now; const dt = Math.min(raw, .05);
   try {
+    if (cv.clientWidth !== cw || cv.clientHeight !== ch) { size(); if (W && mode === 'end') draw(); }   // 結算時平常不重畫，換尺寸會清空畫布，要補畫一次
     if (mode === 'title') return drawTitle(dt); if (!W) return;
     if (mode === 'play') { let left = dt; const [x, y] = input(); while (left > 1e-4 && mode === 'play') { const d = Math.min(left, 1 / 50); step(d, x, y); left -= d; }
       slow = raw > .024 && raw < .3 ? slow + raw : Math.max(0, slow - raw * .5); if (slow > 2.5 && Q > 1) { Q = Math.max(1, Q - .35); slow = 0; size(); } hud(); }
