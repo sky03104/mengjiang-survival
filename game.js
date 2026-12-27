@@ -59,12 +59,13 @@ function music() {
 
 /* ── 存檔：銅錢、永久升級、解鎖關卡（存在玩家自己的瀏覽器） ── */
 // clear[關卡] = { t: 最快秒數, h: 主角 }；peak 每項強化曾經買到幾級；fail 連輸 { s: 關卡, n: 場數 }
-// endless 無限模式最高分 { s: 分數, w: 打倒幾位魔王, t: 秒數, h: 主角 }，沒玩過是 null
+// endless 無限模式最高分 { s: 分數, w: 打倒幾位魔王, t: 秒數, h: 主角 }，沒玩過是 null；runs 每位主角各自的最高分 { 主角: 同樣的四格 }
 // open 和 clear 可能比這版的關卡還多（手機開到快取的舊版時），原樣留著不裁掉，用的時候以 opened() 為準
-let canSave = true; const SAVE = { coin: 0, up: {}, peak: {}, open: 1, stage: 0, clear: [], fail: { s: 0, n: 0 }, endless: null };
+let canSave = true; const SAVE = { coin: 0, up: {}, peak: {}, open: 1, stage: 0, clear: [], fail: { s: 0, n: 0 }, endless: null, runs: {} };
 const opened = (o = SAVE.open) => Math.min(o, STAGES.length), cleared = n => !n || SAVE.open > n || !!SAVE.clear[n - 1];
 // 之前最後一關已經通關、這版又加了新關卡，就補開下一關
 const okEndless = e => e && e.s > 0 && Object.hasOwn(HEROES, e.h) ? { s: clamp(Math.floor(e.s), 1, 1e9), w: clamp(Math.floor(e.w) || 0, 0, 999), t: clamp(Math.floor(e.t) || 1, 1, 36000), h: e.h } : null;
+const topRuns = (r = SAVE.runs) => Object.values(r).sort((a, b) => b.s - a.s), okRuns = L => { const r = {}; for (const e of L.map(okEndless)) if (e && !(r[e.h]?.s >= e.s)) r[e.h] = e; return r; };
 const catchUp = () => { while (SAVE.open < STAGES.length && SAVE.clear[SAVE.open - 1]) SAVE.open++; };
 try {
   const raw = k => { const v = localStorage.getItem(k); try { return JSON.parse(v); } catch { localStorage.setItem(k + '-bad', v); return null; } };   // 壞掉的存檔另外留一份，再試舊的
@@ -72,7 +73,7 @@ try {
   SAVE.coin = n(d.coin, 0, 1e9); SAVE.open = n(d.open, 1, 999); SAVE.stage = n(d.stage, 0, opened() - 1);
   for (const k in PERMS) { SAVE.up[k] = n(d.up?.[k], 0, PERMS[k].top); SAVE.peak[k] = Math.max(SAVE.up[k], n(d.peak?.[k], 0, PERMS[k].top)); }
   for (let i = 0; i < Math.min(999, d.clear?.length || 0); i++) { const c = d.clear[i]; if (c && c.t > 0 && Object.hasOwn(HEROES, c.h)) SAVE.clear[i] = { t: n(c.t, 1, 9999), h: c.h }; }
-  SAVE.fail = { s: n(d.fail?.s, 0, 999), n: n(d.fail?.n, 0, 99) }; SAVE.endless = okEndless(d.endless); if (d.hint) SAVE.hint = 1;
+  SAVE.fail = { s: n(d.fail?.s, 0, 999), n: n(d.fail?.n, 0, 99) }; SAVE.runs = okRuns([d.endless, ...Object.values(d.runs || {})]); SAVE.endless = topRuns()[0] || null; if (d.hint) SAVE.hint = 1;
 } catch { for (const k in PERMS) { SAVE.up[k] ||= 0; SAVE.peak[k] ||= 0; } }
 catchUp();
 function save() { try { localStorage.setItem('musou-save2', JSON.stringify(SAVE)); canSave = true; } catch { canSave = false; } }
@@ -84,14 +85,15 @@ const ease = i => SAVE.fail.s === i && SAVE.fail.n > 2 ? Math.min(.15, (SAVE.fai
    各關紀錄尾端的空格省略，但至少留一個 0。依 PERMS、HEROES、STAGES 的順序存，之後新增項目只能加在最後面，不然舊碼會對錯位。檢查碼只防打錯字，不防作弊。 */
 const readBest = () => { try { return JSON.parse(localStorage.getItem('musou-best') || '{}') || {}; } catch { return {}; } };
 const chk = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36).padStart(7, '0').slice(-5); };
-function saveCode() { const b = readBest(), ids = Object.keys(HEROES), E = SAVE.endless, s = ['mj3', SAVE.coin.toString(36), SAVE.open.toString(36), Object.keys(PERMS).map(k => SAVE.up[k].toString(36)).join(''), Object.keys(HEROES).map(k => (Math.floor(b[k]) || 0).toString(36)).join('.'), Array.from({ length: Math.max(1, SAVE.clear.length) }, (_, i) => SAVE.clear[i] ? SAVE.clear[i].t.toString(36) + ids.indexOf(SAVE.clear[i].h).toString(36) : '0').join('.'), E ? [E.s, E.w, E.t, ids.indexOf(E.h)].map(v => v.toString(36)).join('.') : '0'].join('-'); return s + '-' + chk(s); }
+function saveCode() { const b = readBest(), ids = Object.keys(HEROES), s = ['mj3', SAVE.coin.toString(36), SAVE.open.toString(36), Object.keys(PERMS).map(k => SAVE.up[k].toString(36)).join(''), Object.keys(HEROES).map(k => (Math.floor(b[k]) || 0).toString(36)).join('.'), Array.from({ length: Math.max(1, SAVE.clear.length) }, (_, i) => SAVE.clear[i] ? SAVE.clear[i].t.toString(36) + ids.indexOf(SAVE.clear[i].h).toString(36) : '0').join('.'), topRuns().flatMap(E => [E.s, E.w, E.t, ids.indexOf(E.h)]).map(v => v.toString(36)).join('.') || '0'].join('-'); return s + '-' + chk(s); }
 function readCode(text) {   // 看不懂就回傳 null，不動目前進度
   const q = /mj(?:1((?:-[0-9a-z.]+){4})|2((?:-[0-9a-z.]+){5})|3((?:-[0-9a-z.]+){6}))-([0-9a-z]{5})/.exec(text.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[‐-―−]/g, '-')); if (!q) return null;
-  const m = (q[1] || q[2] || q[3]).split('-');   // 1 銅錢 2 關卡 3 強化 4 主角紀錄 5 通關 6 無限
+  const m = (q[1] || q[2] || q[3]).split('-');   // 1 銅錢 2 關卡 3 強化 4 主角紀錄 5 通關 6 無限（每位主角四格，高分在前）
   const s = q[0].slice(0, -6), n = (v, a, b) => clamp(parseInt(v, 36) || 0, a, b); if (chk(s) !== q[4]) return null; const clear = [], ids = Object.keys(HEROES); (m[5] || '').split('.').slice(0, 999).forEach((c, i) => { const h = ids[parseInt(c.slice(-1), 36)], t = n(c.slice(0, -1), 0, 9999); if (c.length > 1 && t && h) clear[i] = { t, h }; });
   const up = {}, best = {}; Object.keys(PERMS).forEach((k, i) => { up[k] = n(m[3][i], 0, PERMS[k].top); }); const r = m[4].split('.'); Object.keys(HEROES).forEach((k, i) => { const v = n(r[i], 0, 1e7); if (v) best[k] = v; });
   const e = (m[6] || '0').split('.').map(v => parseInt(v, 36));
-  return { coin: n(m[1], 0, 1e9), open: n(m[2], 1, 999), up, best, clear, endless: okEndless({ s: e[0], w: e[1], t: e[2], h: ids[e[3]] }) };
+  const runs = okRuns(ids.map((_, i) => ({ s: e[i * 4], w: e[i * 4 + 1], t: e[i * 4 + 2], h: ids[e[i * 4 + 3]] })));
+  return { coin: n(m[1], 0, 1e9), open: n(m[2], 1, 999), up, best, clear, runs, endless: topRuns(runs)[0] || null };
 }
 const perm = k => permVal(k, SAVE.up[k]);
 
@@ -128,7 +130,7 @@ function endlessKill() {
 }
 // 結束或中途回首頁都會算分，只算一次；回傳有沒有破紀錄
 function endlessDone() {
-  const E = W.endless; if (E.done) return E.done; const s = scoreOf(W), old = SAVE.endless, rec = s > (old?.s || 0); if (rec) { SAVE.endless = { s, w: E.w, t: Math.max(1, Math.floor(W.t)), h: W.id }; save(); } return E.done = { s, old, rec };
+  const E = W.endless; if (E.done) return E.done; const s = scoreOf(W), old = SAVE.endless, rec = s > (old?.s || 0), mine = s > (SAVE.runs[W.id]?.s || 0); if (mine) { SAVE.runs[W.id] = { s, w: E.w, t: Math.max(1, Math.floor(W.t)), h: W.id }; SAVE.endless = topRuns()[0]; save(); } return E.done = { s, old, rec, mine };
 }
 // 這場會出現的招式：已解鎖的洗牌抽 POOL 種，最新解鎖的一定在
 const unlocked = k => cleared(UPS[k].at || 0), isMove = k => UPS[k].kind === '招式';
@@ -577,9 +579,9 @@ function finish() {
 const endNums = L => $('endN').replaceChildren(...L.map(([a, v]) => { const d = document.createElement('div'), s = document.createElement('small'), q = document.createElement('b'); q.textContent = v; s.textContent = a; d.append(q, s); return d; }));
 const num = v => v.toLocaleString('en-US');
 function endEndless() {
-  const { s, old, rec } = endlessDone(), got = payout(), me = W; setTimeout(cloudSync); sfx(rec ? 'win' : 'lose'); $('endC').textContent = `+${got}`; $('endU').hidden = true; againT = '再來一場'; startUI(); shopUI(); $('endT').textContent = `${num(s)} 分`; $('endG').textContent = '無限模式';
+  const { s, old, rec, mine } = endlessDone(), got = payout(), me = W; setTimeout(cloudSync); sfx(rec ? 'win' : 'lose'); $('endC').textContent = `+${got}`; $('endU').hidden = true; againT = '再來一場'; startUI(); shopUI(); $('endT').textContent = `${num(s)} 分`; $('endG').textContent = '無限模式';
   $('endS').textContent = W.endless.w ? `${W.H.name}打倒了 ${W.endless.w} 位魔王` : `${W.H.name}撐了 ${mmss(W.t)}`; endNums([['擊敗', W.kills], ['時間', mmss(W.t)], ['等級', W.lv]]);
-  $('endB').textContent = rec ? old ? `新紀錄！比之前多 ${num(s - old.s)} 分` : '第一筆紀錄！' : `最高紀錄 ${num(old.s)} 分`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', rec); show('end');
+  $('endB').textContent = rec ? old ? `新紀錄！比之前多 ${num(s - old.s)} 分` : '第一筆紀錄！' : `${mine ? `${W.H.name}的新紀錄！` : ''}最高紀錄 ${num(old.s)} 分`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', rec); show('end');
   if (rec) sendRank().then(m => { if (m && W === me && mode === 'end') { $('endU').textContent = `排行榜無限第 ${m.rank.endless} 名`; $('endU').hidden = false; } });
 }
 /* ── 永久升級畫面、選關 ── */
@@ -609,13 +611,20 @@ function chapters(box, c, draw) {
   box.replaceChildren(...Array.from({ length: n }, (_, i) => { const b = el('button', '', `第 ${i + 1} 章`); b.setAttribute('role', 'tab'); b.onclick = () => go(i); return b; })); go(c);
 }
 const chHead = c => el('h3', '', CHAPTERS[c].name, el('small', '', `　援軍：${CHAPTERS[c].crew[0]}`)), rowsOf = c => STAGES.map((s, i) => [s, i]).slice(c * 10, c * 10 + 10);
+let recTab = 'stage';
 function recUI() {
+  const st = recTab === 'stage'; for (const b of $('recT').children) b.setAttribute('aria-selected', b.dataset.t === recTab); $('recC').hidden = !st;
+  if (!st) {   // 無限模式：每位主角的最高分，高分在前，沒玩過的排後面
+    const L = topRuns(), face = h => { const f = new Image(); f.src = `assets/${h}_face.webp`; f.alt = ''; return f; }; $('recN').textContent = L.length ? `最高 ${num(L[0].s)} 分・玩過 ${L.length}／${Object.keys(HEROES).length} 位主角` : '還沒玩過無限模式';
+    $('recL').replaceChildren(...L.map((e, i) => el('li', 'rec', '', el('span', `seal s${i + 1}`, i + 1), el('span', 'rt', '', el('b', '', HEROES[e.h].name), el('small', '', `打倒 ${e.w} 位魔王・${mmss(e.t)}`)), el('span', 'rw', '', el('b', '', num(e.s))), face(e.h))), ...Object.keys(HEROES).filter(h => !SAVE.runs[h]).map(h => el('li', 'rec no', '', el('span', 'seal off', '－'), el('span', 'rt', '', el('b', '', HEROES[h].name)), el('span', 'rw', '還沒玩過'), face(h)))); $('recL').scrollTop = 0; return;
+  }
   const mk = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x }), done = STAGES.filter((_, i) => SAVE.clear[i]).length;
   $('recN').textContent = `已留下 ${done}／${STAGES.length} 關的紀錄`; chapters($('recC'), chOf(SAVE.stage), ch => { $('recL').replaceChildren(...rowsOf(ch).map(([s, i]) => {
     const c = SAVE.clear[i], r = mk('li', c ? 'rec' : 'rec no'), t = mk('span', 'rt'); t.append(mk('b', '', s.name), mk('small', '', `魔王 ${lastBoss(i)}`)); r.append(mk('span', 'seal' + (c ? '' : ' off'), i + 1), t);
     if (c) { const w = mk('span', 'rw'), f = new Image(); f.src = `assets/${c.h}_face.webp`; f.alt = ''; w.append(mk('b', '', mmss(c.t)), mk('small', '', HEROES[c.h].name)); r.append(w, f); } else r.append(mk('span', 'rw', i < SAVE.open - 1 ? '已通關' : i < SAVE.open ? '挑戰中' : '未解鎖')); return r;
   })); $('recL').scrollTop = 0; });
 }
+for (const b of $('recT').children) b.onclick = () => { recTab = b.dataset.t; recUI(); };
 $('recB').onclick = () => { recUI(); $('rec').hidden = false; }; $('recX').onclick = () => { $('rec').hidden = true; };
 /* ── 排行榜：伺服器在 functions/api/rank.js ──
    RK = { token 只存在這支手機的鑰匙, name, id, me 伺服器上的我, at 名單什麼時候抓的, data 名單 }。沒加入（沒有 token）就只讀名單、不上傳 */
@@ -781,7 +790,7 @@ $('clCopy').onclick = async () => { $('clCopy').textContent = await copy(clShow(
 $('clDel').onclick = async () => { if (!clSure) { clSure = 1; return cloudUI(); } clSure = 0; const d = await api('POST', { op: 'del', code: CL.code }, 'api/save'); if (d.err) clMsg = clErr(d.err); else { CL = {}; saveCl(); clMsg = ''; tip('雲端存檔已刪除，手機裡的進度還在'); } cloudUI(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'title') cloudSync(); });
 // 把找到的存檔換成目前進度
-function useSave(found) { const back = CL; CL = {}; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; SAVE.endless = found.endless; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} if (found.rk) { RK = { ...found.rk, data: RK.data, at: RK.at }; saveRk(); } title(); CL = back; }   // 換到一半先不同步
+function useSave(found) { const back = CL; CL = {}; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; SAVE.runs = found.runs; SAVE.endless = found.endless; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} if (found.rk) { RK = { ...found.rk, data: RK.data, at: RK.at }; saveRk(); } title(); CL = back; }   // 換到一半先不同步
 $('codeLoad').onclick = () => { if (!found) return; const c = found.cloud; useSave(found); if (c) { CL = { ...c, last: pack() }; saveCl(); clAsk = Date.now(); } else cloudSync(); sfx('chest'); openCode(); showGot('已讀取存檔', '進度已經換成這份存檔'); };
 const SCREENS = ['title', 'pick', 'chest', 'pause', 'end']; function show(id) { SCREENS.forEach(s => { $(s).hidden = s !== id; }); $('hud').hidden = id === 'title'; }
 
