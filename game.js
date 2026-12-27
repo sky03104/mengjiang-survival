@@ -625,6 +625,13 @@ let tipT = 0; const tip = s => { $('upd')?.remove(); clearTimeout(tipT); const t
 // 分享：手機直接叫出 LINE 選朋友；電腦版用 LINE 的分享網頁。換到 LINE 後網頁會暫停，所以要先用同步的方式複製完
 $('shareB').href = IOS || /Android/.test(UA) ? `https://line.me/R/share?text=${encodeURIComponent(`${LINKS.say}\n${LINKS.site}`)}` : `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(LINKS.site)}&text=${encodeURIComponent(LINKS.say)}`;
 $('shareB').onclick = () => { if (copyNow(LINKS.site)) tip('已複製連結，正在打開 LINE'); else copy(LINKS.site).then(ok => tip(ok ? '已複製連結，正在打開 LINE' : '正在打開 LINE')); };
+// 讀取存檔或搬家成功的彈出畫面
+const showGot = (t, p) => {
+  $('gotT').textContent = t; $('gotP').textContent = p; $('gotS').textContent = SAVE.open > STAGES.length || cleared(STAGES.length) ? `${STAGES.length} 關全破` : `打到第 ${opened()} 關`;
+  $('gotC').textContent = SAVE.coin.toLocaleString(); $('gotU').textContent = `共 ${Object.values(SAVE.up).reduce((a, b) => a + b, 0)} 級`; $('got').hidden = false; $('gotX').focus({ preventScroll: true });
+};
+$('gotX').onclick = () => { $('got').hidden = true; $('code').hidden = true; };
+if (window.__moved) showGot('進度搬過來了', '遊戲換了新網址，之後都用這個網址玩');
 $('codeB').onclick = openCode; $('codeX').onclick = () => { $('code').hidden = true; };
 $('codeCopy').onclick = async () => {
   const t = $('codeOut'); let ok = false; try { await navigator.clipboard.writeText(t.value); ok = true; } catch {}
@@ -632,7 +639,7 @@ $('codeCopy').onclick = async () => {
   $('codeCopy').textContent = ok ? '已複製，貼到備忘錄或 LINE' : '請長按上面的字複製';
 };
 $('codeIn').oninput = () => { const v = $('codeIn').value.trim(); found = v ? readCode(v) : null; $('codeLoad').disabled = !found; $('codeMsg').textContent = !v ? '' : found ? `找到存檔：${sumUp(found)}。讀取後會蓋掉目前進度` : '這串存檔碼不完整，請整串重新複製'; $('codeMsg').classList.toggle('bad', !!v && !found); };
-$('codeLoad').onclick = () => { if (!found) return; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} sfx('chest'); title(); openCode(); $('codeMsg').textContent = '讀取完成，進度已經換成這份存檔'; };
+$('codeLoad').onclick = () => { if (!found) return; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} sfx('chest'); title(); openCode(); showGot('已讀取存檔', '進度已經換成這份存檔'); };
 const SCREENS = ['title', 'pick', 'chest', 'pause', 'end']; function show(id) { SCREENS.forEach(s => { $(s).hidden = s !== id; }); $('hud').hidden = id === 'title'; }
 
 /* ── 畫面 ── */

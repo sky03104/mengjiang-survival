@@ -2,6 +2,30 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<script>
+/* 搬家：從舊網址打開，就把進度放在網址 # 後面（不會傳到伺服器）帶去新網址。
+   從主畫面打開的不搬，因為它的進度跟瀏覽器是分開的，留在舊網址照樣能玩。 */
+(() => {
+  const NEW = 'https://mengjiang-survival.pages.dev/', J = s => { try { return JSON.parse(s) || {}; } catch { return {}; } };
+  const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  try {
+    if (location.hostname === 'sky03104.github.io' && !app) {
+      let h = ''; try { const g = k => localStorage.getItem(k), s = g('musou-save2') || g('musou-save'); if (s) h = '#mv=' + encodeURIComponent(JSON.stringify({ s: J(s), b: J(g('musou-best')), m: g('musou-mute') })); } catch {}
+      location.replace(NEW + h); return;
+    }
+    if (!location.hash.startsWith('#mv=')) return;
+    const raw = location.hash.slice(4); history.replaceState(null, '', location.pathname);
+    const d = J(decodeURIComponent(raw)), a = d.s || {}, o = J(localStorage.getItem('musou-save2')), n = v => Math.floor(Number(v)) || 0;
+    const blank = !n(o.coin) && n(o.open) < 2 && !Object.values(o.up || {}).some(n), has = n(a.coin) || n(a.open) > 1 || Object.values(a.up || {}).some(n);
+    if (has && (blank || n(a.open) > n(o.open))) {   // 新網址已經玩得比較後面，就不蓋掉
+      if (!blank) localStorage.setItem('musou-save2-old', JSON.stringify(o));
+      localStorage.setItem('musou-save2', JSON.stringify(a)); window.__moved = true;
+    }
+    const b = J(localStorage.getItem('musou-best')); for (const k in d.b || {}) if (/^\w{1,20}$/.test(k)) b[k] = Math.min(1e7, Math.max(n(b[k]), n(d.b[k])));
+    localStorage.setItem('musou-best', JSON.stringify(b)); if (d.m === '1' && localStorage.getItem('musou-mute') === null) localStorage.setItem('musou-mute', '1');
+  } catch {}
+})();
+</script>
 <meta name="color-scheme" content="light only">
 <meta name="darkreader-lock">
 <title>萌將生存</title>
@@ -10,8 +34,9 @@
 <meta property="og:locale" content="zh_TW">
 <meta property="og:title" content="萌將生存">
 <meta property="og:description" content="一隻柴犬打一百個！三國割草生存小遊戲，免費、不用下載，點開就能玩。">
-<meta property="og:url" content="https://sky03104.github.io/mengjiang-survival/">
-<meta property="og:image" content="https://sky03104.github.io/mengjiang-survival/assets/og.jpg?v=1">
+<link rel="canonical" href="https://mengjiang-survival.pages.dev/">
+<meta property="og:url" content="https://mengjiang-survival.pages.dev/">
+<meta property="og:image" content="https://mengjiang-survival.pages.dev/assets/og.jpg?v=1">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -111,6 +136,7 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 #rec{background:#2a1710f7}#recN{margin:0;text-align:center;color:#ffe9ad;font-weight:700}#recL{list-style:none;margin:0;padding:0;display:grid;gap:7px}
 .rec{display:flex;align-items:center;gap:11px;background:var(--paper);border-radius:13px;padding:7px 10px;min-height:56px}.rec.no{background:#cfc3a8}.rec .seal{flex:none;width:38px;height:38px;font-size:20px;border-radius:9px}.rec .off{background:#8d806b}.rec img{width:42px;height:42px;border-radius:9px;flex:none;box-shadow:0 0 0 2px #d8caa4}
 .rt,.rw{display:grid;line-height:1.3}.rt{flex:1}.rec b{font-weight:900;font-size:17px;white-space:nowrap}.rec small{font-size:14px;color:var(--soft);white-space:nowrap}.rw{text-align:right;font-weight:700;font-size:15px}.rw b{font-size:20px;color:var(--red2);font-variant-numeric:tabular-nums}
+#got{background:#2a1710d9;z-index:8}#got .box{text-align:center}#got p{margin:0;color:var(--soft)}.gotI{display:grid;place-items:center;width:64px;height:64px;margin:0 auto;border-radius:50%;background:var(--jade);color:#fff;font:900 36px/1 system-ui;border:3px solid #f0c060}#got:not([hidden]) .gotI{animation:gotpop .35s cubic-bezier(.3,1.6,.5,1)}@keyframes gotpop{from{transform:scale(.3)}}@media(prefers-reduced-motion:reduce){#got .gotI{animation:none!important}}#got dl{margin:0;display:grid;gap:8px}#got dl div{display:flex;justify-content:space-between;gap:12px;background:var(--paper2);border-radius:12px;padding:10px 14px}#got dt{color:var(--soft)}#got dd{margin:0;font-weight:900}
 #code{background:#2a1710f7}.cbox{display:grid;gap:8px;background:var(--paper);border-radius:16px;padding:14px}.cbox>b{font-weight:900;font-size:18px}.cbox p{margin:0;font-size:15px;color:var(--soft)}.cbox p.bad{color:var(--red2);font-weight:700}
 .cbox textarea{width:100%;resize:none;border:2px solid #d8caa4;border-radius:10px;background:#fff;color:var(--ink);padding:8px 10px;font:500 16px/1.35 ui-monospace,Menlo,monospace;word-break:break-all;user-select:text;-webkit-user-select:text;touch-action:manipulation}
 .cbox .big{min-height:50px;font-size:18px}.cbox .sub{background:var(--jade);color:#fff}.cbox .sub:disabled{background:#d6cbb2;color:#8d806b;cursor:default}
@@ -125,7 +151,7 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--red),0 1px 0 #b9a77f}
 .txt{display:grid;gap:1px}.txt b{font-size:20px;font-weight:900;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.txt small{font-size:14px;color:var(--red2);font-weight:700}.txt>span{font-size:15px}.txt i{font-style:normal;font-size:14px;font-weight:700;color:var(--jade)}
 .seal,.pic{display:grid;place-items:center;width:64px;height:64px;border-radius:14px;background:var(--red2);color:#fff3d6;font:900 34px/1 "Noto Serif TC",serif}.seal.jade{background:var(--jade)}.seal.gold{background:var(--gold);color:#5a1f12;box-shadow:inset 0 0 0 3px #fff3c4}.mv{display:block;flex:none;width:64px;height:64px;border-radius:14px;background:#7a3326 url(assets/icons.webp?v=5) 0 0/600% 700%}.mv.gold{box-shadow:0 0 0 3px var(--gold)}.card.evo{box-shadow:inset 0 0 0 4px var(--gold),0 5px 0 #a8741c}.txt i.mix{color:#94610f}#evoL{display:grid;gap:4px;font-size:14px;text-align:left}#evoL[hidden]{display:none}#evoL div{display:flex;justify-content:space-between;gap:8px;white-space:nowrap;background:#ece2c8;border-radius:8px;padding:3px 10px}#evoL .ok{background:var(--gold);color:#3b2208}.pic{background:#cfe0c8 50% 4%/118% auto no-repeat}
-#pause .box,#end .box{background:var(--paper);border-radius:20px;padding:22px;box-shadow:inset 0 0 0 4px #fff}#pause h2,#end h2{color:var(--red2);text-shadow:none;font-size:34px}
+#pause .box,#end .box,#got .box{background:var(--paper);border-radius:20px;padding:22px;box-shadow:inset 0 0 0 4px #fff}#pause h2,#end h2,#got h2{color:var(--red2);text-shadow:none;font-size:34px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}#pause p{margin:0;font-size:15px;color:var(--soft)}
 #endI{height:150px;margin:-84px auto 0;display:block;filter:grayscale(.8)}#end.win #endI{filter:none}#endS,#endB,#endG,#endE,#endU{margin:0;text-align:center}#endG{color:var(--soft);font-weight:700;font-size:15px;margin-bottom:-8px}#endE{display:flex;justify-content:center;align-items:center;gap:6px;font-weight:700;font-size:18px}#endE b{font-size:24px;font-weight:900;color:#8a5a0c}#endU{font-weight:900;color:var(--red2);font-size:18px}#endB{font-weight:700;color:var(--jade)}
 #endN{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:var(--paper2);border-radius:14px;padding:10px}#endN div{display:grid}#endN b{font-size:27px;font-weight:900;line-height:1.2}#endN small{font-size:14px}
@@ -205,7 +231,10 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <div class="cbox"><b>備份這支手機的進度</b><p id="codeNow"></p><textarea id="codeOut" rows="3" readonly aria-label="我的存檔碼"></textarea><button id="codeCopy" class="big">複製存檔碼</button></div>
   <div class="cbox"><b>讀取別支手機的進度</b><textarea id="codeIn" rows="3" placeholder="把存檔碼貼在這裡" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="貼上存檔碼"></textarea><p id="codeMsg" role="status"></p><button id="codeLoad" class="sub" disabled>讀取這份存檔</button></div>
   <button id="codeX" class="sub">返回</button></div></section>
+<section id="got" class="over" role="dialog" aria-modal="true" aria-labelledby="gotT" hidden><div class="box"><i class="gotI" aria-hidden="true">✓</i><h2 id="gotT"></h2><p id="gotP"></p>
+  <dl><div><dt>關卡</dt><dd id="gotS"></dd></div><div><dt>銅錢</dt><dd id="gotC"></dd></div><div><dt>永久強化</dt><dd id="gotU"></dd></div></dl>
+  <button id="gotX" class="big">開始玩</button></div></section>
 <div id="load"><h1><img src="assets/logo.svg?v=1" width="887" height="306" alt="萌將生存"></h1><img src="assets/crew.webp" alt=""><div class="ld"><i><b id="bar"></b></i><span id="loadT">載入中</span><small>版權所有 © 咖哩AI個人工作室</small></div></div>
-<script src="meta.js?v=57"></script><script src="data.js?v=57"></script><script src="art.js?v=57"></script><script src="game.js?v=57"></script>
+<script src="meta.js?v=58"></script><script src="data.js?v=58"></script><script src="art.js?v=58"></script><script src="game.js?v=58"></script>
 </body>
 </html>

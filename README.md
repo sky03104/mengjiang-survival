@@ -1,6 +1,6 @@
 # 萌將生存（試玩版）
 
-直接玩：https://sky03104.github.io/mengjiang-survival/
+直接玩：https://mengjiang-survival.pages.dev/
 
 2D 網頁割草生存遊戲，手機直向單手玩。不用 Unity，也不用打包，開 `index.html`（要經過網頁伺服器）就能跑。
 
