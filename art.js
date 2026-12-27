@@ -2,9 +2,9 @@
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const INK = '#2f1d14';
 
-function whiteOf(src, w = src.width, h = src.height) {   // 受擊閃白用的剪影
+function whiteOf(src, w = src.width, h = src.height, x = 0, y = 0) {   // 受擊閃白用的剪影
   const c = mk(w, h), g = c.getContext('2d');
-  g.drawImage(src, 0, 0, w, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  g.drawImage(src, x, y, w, h, 0, 0, w, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
   return c;
 }
 
