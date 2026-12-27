@@ -184,6 +184,23 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 @media(min-width:800px) and (min-aspect-ratio:1/1){.side{right:calc(40% + 10px)}#title{grid-template:1fr/minmax(0,1.5fr) minmax(360px,1fr)}#title h1{right:40%}#title h1 img{width:min(36vw,560px)}.bar1{right:calc(40% + 10px)}#roster{margin:0}#panel{gap:20px;padding:32px}}
 @media(max-width:374px){.top{position:relative;gap:7px}#time{font-size:22px;line-height:28px}.right>span{position:absolute;right:62px;top:36px;font-size:13px;line-height:18px}}
 @media(max-height:620px){.tb{height:46px;padding-bottom:1px}.tb .ui{width:26px;height:26px}.tb b{line-height:15px}.side{top:61px;gap:5px}.lside{top:120px;gap:5px}#title h1{top:58px}#title h1 img{width:min(50vw,400px)}#stage-pick .ar::before{width:22px;height:22px}.cbox{padding:9px 12px;gap:5px}.cbox textarea{padding:5px 8px;line-height:1.25}.cbox .big{min-height:44px}.over{padding:10px 16px}.box{gap:7px}#perms{gap:8px}.perm{padding:5px 9px;gap:0}.pc{padding:1px 6px}#shop h2{font-size:22px}#end .box{padding:12px 18px}#endI{height:88px;margin-top:0}#end h2{font-size:27px}#endN{padding:5px}#roster{margin-top:-34px}#panel{gap:8px;padding-bottom:12px}}
+/* 結算：直放時兩塊攤平成一直排（順序用 order），橫放時左右各一塊 */
+#end .box>div{display:contents}#endN,#endE{order:1}#endU,#endB{order:2}#again,#end .row{order:3}
+/* 橫放手機：高度只有 320～430。魔王血條搬到最上面中間（血量和時間之間），視窗改成左右兩欄 */
+@media(max-height:480px) and (orientation:landscape){
+#boss:not([hidden]){position:absolute;top:5px;left:272px;right:232px;width:auto;margin:0;gap:8px}#boss>div{min-width:0}#boss b,#boss:has(>div+div:not([hidden])) b{display:block;font-size:17px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#boss .bar{height:14px}
+#ult{width:104px;height:104px;bottom:20px}#banner{top:34%}
+.over{padding:8px 12px}.box{max-width:720px}#pause .box,#got .box{max-width:460px;padding:12px 18px}#pause h2,#got h2{font-size:26px}
+#end .box{max-width:680px;grid-template-columns:1fr 1.15fr;gap:20px;align-items:center;padding:14px 20px}#end .box>div{display:grid;gap:7px}#endI{height:112px}#endG{margin-bottom:-4px}#end .big{min-height:50px}
+#cards,#loot{grid-template-columns:repeat(3,1fr)}:is(#cards,#loot) .card{grid-template-columns:1fr;justify-items:center;align-content:start;text-align:center;gap:5px;padding:10px 9px}:is(#cards,#loot) .txt b{justify-content:center;font-size:18px;gap:2px 6px}:is(#cards,#loot) :is(.mv,.pic,.seal){width:52px;height:52px}
+#perms{grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
+#helpUs .box,#code .box,#add .box:has(#addS:not([hidden])){grid-template-columns:1fr 1fr}:is(#helpUs,#code,#add) .box>:is(h2,.sub){grid-column:1/-1}:is(#helpUs,#code) h2{font-size:22px}
+#title{--pw:clamp(318px,50vw,410px);grid-template:minmax(0,1fr)/minmax(0,1fr) var(--pw)}.bar1,.side{right:calc(var(--pw) + 8px)}.bar1,.lside{left:8px}#title h1{top:60px;right:var(--pw)}#title h1 img{width:min(calc((100vw - var(--pw)) * .62),280px)}.lside{top:61px}
+#panel{gap:8px;padding:8px 14px 12px 12px;align-content:center}#roster{margin:0;gap:8px 6px}#roster button{min-height:0}#info{min-height:92px}#info h2{font-size:23px}#info p{font-size:14px;line-height:1.4;margin-top:2px}
+.cbox{align-content:start}#helpUs .cbox p{font-size:14px;line-height:1.4}#shop .row,#helpUsX{position:sticky;bottom:0;z-index:1}#shop .row:has(#refund[hidden]){grid-template-columns:1fr}
+.box .gotI{width:40px;height:40px;font-size:24px}#got dl{grid-template-columns:repeat(3,1fr)}#got dl div{display:grid;gap:0;padding:7px 8px}
+}
+@media(max-height:480px) and (orientation:landscape) and (max-width:700px){#title h1 img{width:min(calc(100vw - var(--pw) - 124px),280px)}.hp{max-width:200px}#boss:not([hidden]){left:216px;right:222px}#own{max-width:210px}}
 @media(prefers-reduced-motion:reduce){#ult.full,#lvB.up,#start::after{animation:none!important}@keyframes ban{0%,100%{opacity:0}14%,80%{opacity:1}}}
 </style>
 </head>
@@ -213,7 +230,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 <section id="pick" class="over" hidden><div class="box"><h2 id="pickT"></h2><div id="cards"></div><button id="reB" class="sub"></button></div></section>
 <section id="chest" class="over" hidden><div class="box"><h2>打開寶箱，一次拿三樣</h2><div id="loot"></div><button id="chestB" class="big">收下</button></div></section>
 <section id="pause" class="over" hidden><div class="box"><h2>暫停</h2><p>拖曳移動，攻擊自動。右下角集滿就能放大招。電腦可用 WASD 或方向鍵移動、空白鍵放大招。</p><div id="evoL" hidden></div><button id="go" class="big">繼續</button><div class="row"><button class="sub mute"></button><button class="sub home">回首頁</button></div></div></section>
-<section id="end" class="over" hidden><div class="box"><img id="endI" alt=""><h2 id="endT"></h2><p id="endG"></p><p id="endS"></p><div id="endN"></div><p id="endE"><i class="cash"></i>銅錢 <b id="endC"></b></p><p id="endU"></p><p id="endB"></p><button id="again" class="big">再來一場</button><div class="row"><button class="sub toShop">永久強化</button><button class="sub home">回首頁</button></div></div></section>
+<section id="end" class="over" hidden><div class="box"><div><img id="endI" alt=""><h2 id="endT"></h2><p id="endG"></p><p id="endS"></p><p id="endU"></p><p id="endB"></p></div><div><div id="endN"></div><p id="endE"><i class="cash"></i>銅錢 <b id="endC"></b></p><button id="again" class="big">再來一場</button><div class="row"><button class="sub toShop">永久強化</button><button class="sub home">回首頁</button></div></div></div></section>
 <section id="shop" class="over" hidden><div class="box"><h2>永久強化</h2><div class="bal"><i class="cash"></i><span class="coin">0</span></div><p id="nosave" hidden>這個瀏覽器不能存檔，關掉頁面後進度會不見</p><div id="perms"></div><div class="row"><button id="refund" class="sub"></button><button id="shopX" class="sub">完成</button></div></div></section>
 <section id="rec" class="over" hidden><div class="box"><h2>通關紀錄</h2><p id="recN"></p><div id="recC" class="tabs chs" role="tablist"></div><ol id="recL" class="scr"></ol><button id="recX" class="sub">返回</button></div></section>
 <section id="help" class="over" hidden><div class="box"><h2>遊戲說明</h2><div class="tabs" role="tablist"><button role="tab" data-t="play">玩法</button><button role="tab" data-t="move">招式</button><button role="tab" data-t="foe">敵人</button><button role="tab" data-t="save">存檔</button><button role="tab" data-t="app">安裝</button><button role="tab" data-t="legal">版權</button></div><div id="helpL" class="scr"></div><button id="helpX" class="sub">返回</button></div></section>
@@ -235,6 +252,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <dl><div><dt>關卡</dt><dd id="gotS"></dd></div><div><dt>銅錢</dt><dd id="gotC"></dd></div><div><dt>永久強化</dt><dd id="gotU"></dd></div></dl>
   <button id="gotX" class="big">開始玩</button></div></section>
 <div id="load"><h1><img src="assets/logo.svg?v=1" width="887" height="306" alt="萌將生存"></h1><img src="assets/crew.webp" alt=""><div class="ld"><i><b id="bar"></b></i><span id="loadT">載入中</span><small>版權所有 © 咖哩AI個人工作室</small></div></div>
-<script src="meta.js?v=67"></script><script src="data.js?v=67"></script><script src="art.js?v=67"></script><script src="game.js?v=67"></script>
+<script src="meta.js?v=68"></script><script src="data.js?v=68"></script><script src="art.js?v=68"></script><script src="game.js?v=68"></script>
 </body>
 </html>
