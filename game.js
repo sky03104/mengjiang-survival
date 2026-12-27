@@ -131,7 +131,7 @@ function edge(k = 1.08) {   // 畫面外圍隨機一點
 function addBoss(n, help) {   // help＝助陣的魔王 id：血量是同順位的六成，不給寶箱和經驗
   const id = help || W.ST.boss[n], d = { ...W.slots[n], ...BOSSES[id], ...(n === 3 && W.ST.fin) }, [x, y] = [W.x + (Math.random() < .5 ? -1 : 1) * (VW / 2 + 60), W.y - 40];
   if (help) Object.assign(d, { xp: 0, coin: 10, big: false }); const hp = d.hp * (d.k || 1) * W.ST.hp * (help ? .6 : 1);
-  const b = { boss: id, d, n, help: !!help, x, y, r: d.r, hp, max: hp, spd: d.spd, charm: 0, vx: 0, vy: 0, stun: 0, slow: 0, flash: 0, cd: 0, ph: 0, face: -1, act: 'walk', at: 1.6, mv: 0, mate: null, ef: null, wait: 0 };
+  const b = { boss: id, d, n, help: !!help, x, y, r: d.r, hp, max: hp, spd: d.spd, charm: 0, vx: 0, vy: 0, stun: 0, slow: 0, flash: 0, cd: 0, ph: 0, face: -1, act: 'walk', at: 1.6, mv: 0, mate: null, ef: null, wait: 0, intro: !help && META.art[id + '_act'] ? 5 : 0 };   // intro＝等著演登場小劇場，走不進畫面最多等 5 秒
   if (W.ST.ally && n < 3 && !help && !d.duo) {   // 羈絆：場上剛好有夥伴就直接連線，沒有就開始倒數叫人
     const o = W.foes.find(f => f.boss && !f.gone && !f.mate && !f.d.last && !f.d.duo && bondOf(f.boss, id));
     if (o) bond(o, b); else if (W.ST.ally[n]) { b.ally = W.ST.ally[n]; b.wait = W.T.wait; if (!SAVE.hint) { SAVE.hint = 1; save(); note('頭上那圈跑完前打倒魔王，就沒人來助陣'); } }
@@ -419,13 +419,17 @@ const SPELLS = {
   call(b, D, rage) { const n = D.last ? rage ? 12 : 9 : 6; fxR('portal', b.x, b.y + 6, 110, .9); for (let i = 0; i < n && W.foes.length < 170; i++) { const a = i / n * TAU; addFoe(i % 3 ? 'grunt' : 'spear', b.x + Math.cos(a) * 80, b.y + Math.sin(a) * 60); } },
 };
 const CALM = 2;      // 覺醒魔王放完大招停下來幾秒：不追、不出招、碰到不會受傷，是玩家反擊的空檔
+const introT = b => { const m = META.art[b.boss + '_act']; return m.i ? m.i.length / 1.9 : 1.5; };   // 登場小劇場演幾秒
 const SWING = .48;   // 打出去之後，攻擊圖第 4～6 格播多久
 function bossStep(b, dt, dx, dy, d, sp) {
   const D = b.d, rage = D.last && b.hp < b.max * .5; b.at -= dt; b.ph += dt * 7;
   const tele = o => { const T = Object.assign({ t: 0, T: o.T }, o); W.tele.push(T); b.tele = T; b.at = o.T; fxR('excl', b.x, b.y - D.h, 26, o.T + .1); };
   if (b.pop > 0) b.pop -= dt; if (b.swing > 0) b.swing -= dt; if (b.show > 0) b.show -= dt;
-  if (b.act === 'morph') { const [n] = morphN(b); if (n !== b.mi) { b.mi = n; b.flash = .16; shake(4 + n * 2); sfx(n > 1 ? 'boom' : 'tick'); fxR(morphFx(b), b.x, b.y + 20, 64 + n * 8, .6, true); } if (b.at <= 0) awaken(b); return; }
+  if (b.act === 'morph') { b.calm = b.intro = 0; const [n] = morphN(b); if (n !== b.mi) { b.mi = n; b.flash = .16; shake(4 + n * 2); sfx(n > 1 ? 'boom' : 'tick'); fxR(morphFx(b), b.x, b.y + 20, 64 + n * 8, .6, true); } if (b.at <= 0) awaken(b); return; }
   if (b.calm > 0 && b.act === 'walk') { b.calm -= dt; b.at += dt; b.still = true; if (Math.abs(dx) > 20) b.face = dx > 0 ? 1 : -1; return; }
+  if (b.intro > 0) {   // 登場：加快走進畫面，站定把待機小劇場從頭演一次再開打
+    b.intro -= dt; b.at = Math.max(b.at, .5); sp = Math.max(sp * 1.8, 260); if (Math.abs(dx) < VW / 2 - 62 && Math.abs(dy) < 230) { b.intro = 0; b.calm = b.it = introT(b); }
+  }
   if (b.act === 'walk') {
     b.face = dx > 0 ? 1 : -1; b.still = d <= 40; if (d > 40 && !(b.show > 0)) { b.x += dx / d * sp * dt * (d > 420 ? 2.6 : 1); b.y += dy / d * sp * dt * (d > 420 ? 2.6 : 1); }
     if (b.at <= 0 && d < 420) {
@@ -689,7 +693,7 @@ function drawBonds() {
 const walkF = t => 4 + (t * 6 & 3), idleF = (m, t) => m.i ? m.i[(t * 1.9 | 0) % m.i.length] : 8 + (t * 4 | 0) % 6;
 function actFrame(e, m) {
   if (e.act === 'morph') return 0; if (e.show > 0) return e.show > .45 ? 14 : 15; if (m.a && !(e.cast && e.act !== 'dash')) { const f = atk6(e); if (f >= 0) return m.a[f]; } if (e.act === 'dash') return 2;
-  if (e.act === 'walk') { if (e.swing > 0) { const p = 1 - e.swing / SWING; return e.cast ? 15 : p < .65 ? 2 : 3; } return e.still ? idleF(m, W.t) : walkF(e.ph / 7); }
+  if (e.act === 'walk') { if (e.swing > 0) { const p = 1 - e.swing / SWING; return e.cast ? 15 : p < .65 ? 2 : 3; } return e.still ? idleF(m, e.calm > 0 && e.it ? e.it - e.calm : W.t) : walkF(e.ph / 7); }
   if (e.cast) return e.act === 'hold' || e.act === 'spin2' ? 15 : 14; const p = e.tele ? 1 - e.at / e.tele.T : 1; return p < .25 ? 0 : 1;
 }
 const allyFrame = (A, m) => A.show > 0 ? A.show > .45 ? 14 : 15 : A.act > 0 && m.a ? m.a[2 + Math.min(3, (1 - A.act / .35) * 4 | 0)] : A.act > 0 ? A.act > .27 ? 1 : A.act > .08 ? 2 : 3 : A.go ? walkF(A.ph / 11) : idleF(m, A.rest);
