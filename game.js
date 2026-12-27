@@ -409,16 +409,18 @@ const SPELLS = {
     mark(W.x, W.y, 104, 2.75, D.dmg * 1.4, q => { vfx('v_rainbow', q.x, q.y, 1.05, 'bigboom', q.r); shake(18); sfx('boom'); }); late(6, 1.05); return 2.4; },
   call(b, D, rage) { const n = D.last ? rage ? 12 : 9 : 6; fxR('portal', b.x, b.y + 6, 110, .9); for (let i = 0; i < n && W.foes.length < 170; i++) { const a = i / n * TAU; addFoe(i % 3 ? 'grunt' : 'spear', b.x + Math.cos(a) * 80, b.y + Math.sin(a) * 60); } },
 };
+const CALM = 2;      // 覺醒魔王放完大招停下來幾秒：不追、不出招、碰到不會受傷，是玩家反擊的空檔
 const SWING = .48;   // 打出去之後，攻擊圖第 4～6 格播多久
 function bossStep(b, dt, dx, dy, d, sp) {
   const D = b.d, rage = D.last && b.hp < b.max * .5; b.at -= dt; b.ph += dt * 7;
   const tele = o => { const T = Object.assign({ t: 0, T: o.T }, o); W.tele.push(T); b.tele = T; b.at = o.T; fxR('excl', b.x, b.y - D.h, 26, o.T + .1); };
   if (b.pop > 0) b.pop -= dt; if (b.swing > 0) b.swing -= dt; if (b.show > 0) b.show -= dt;
   if (b.act === 'morph') { const [n] = morphN(b); if (n !== b.mi) { b.mi = n; b.flash = .16; shake(4 + n * 2); sfx(n > 1 ? 'boom' : 'tick'); fxR(morphFx(b), b.x, b.y + 20, 64 + n * 8, .6, true); } if (b.at <= 0) awaken(b); return; }
+  if (b.calm > 0 && b.act === 'walk') { b.calm -= dt; b.at += dt; b.still = true; if (Math.abs(dx) > 20) b.face = dx > 0 ? 1 : -1; return; }
   if (b.act === 'walk') {
     b.face = dx > 0 ? 1 : -1; b.still = d <= 40; if (d > 40 && !(b.show > 0)) { b.x += dx / d * sp * dt * (d > 420 ? 2.6 : 1); b.y += dy / d * sp * dt * (d > 420 ? 2.6 : 1); }
     if (b.at <= 0 && d < 420) {
-      b.act = D.moves[b.mv++ % D.moves.length]; b.show = 0; b.cast = b.act !== 'charge' && b.act !== 'slam' && b.act !== 'spin'; const T = rage ? .62 : .85, a = Math.atan2(dy, dx);
+      b.act = D.moves[b.mv++ % D.moves.length]; b.show = 0; b.big = b.woke && b.act === D.moves[0]; b.cast = b.act !== 'charge' && b.act !== 'slam' && b.act !== 'spin'; const T = rage ? .62 : .85, a = Math.atan2(dy, dx);
       if (b.act === 'breath') tele({ k: 'line', x: b.x, y: b.y - 6, a, len: 420, w: 84, T: T * 1.15 }); else if (SPELLS[b.act]) tele({ k: 'ring', x: b.x, y: b.y, r: 46, T: T * .7 }); if (b.act === 'charge') tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T }); if (b.act === 'slam') tele({ k: 'ring', x: W.x, y: W.y, r: 105, T: T + .1 }); if (b.act === 'spin') tele({ k: 'ring', x: b.x, y: b.y, r: 145, T }); if (b.act === 'ring') tele({ k: 'ring', x: b.x, y: b.y, r: 60, T: T * .8 });
     }
   } else if (b.act === 'dash') {
@@ -442,7 +444,7 @@ function bossStep(b, dt, dx, dy, d, sp) {
       shake(9); sfx('boom'); rest();
     }
   }
-  function rest() { if (b.act === 'morph') return; b.swing = SWING; b.act = 'walk'; b.at = D.gap * (rage ? .6 : 1); b.again = null; }
+  function rest() { if (b.act === 'morph') return; b.swing = SWING; b.act = 'walk'; b.at = D.gap * (rage ? .6 : 1); b.again = null; if (b.big) { b.big = false; b.calm = CALM; say(b.x, b.y - D.h - 6, '破綻！', '#ffd34d', true); } }
   if (b.act === 'walk' && b.cd <= 0 && Math.abs(dx) < b.r + 14 && Math.abs(dy) < b.r) { b.cd = .9; b.swing = SWING; b.cast = false; hurt(D.dmg * .8); }
 }
 
@@ -688,7 +690,7 @@ function drawFoe(e, gh) {
   const fl = e.flash > 0; g.save(); g.translate(e.x + (gh ? gh.dx * gh.t : 0), e.y); if (gh) { const k = gh.t / .45; g.globalAlpha = 1 - k; g.translate(0, -Math.sin(k * 3.14) * 16); g.rotate(gh.dir * k * 1.5); }
   if (e.boss) {
     if (e.act === 'morph' && drawMorph(e)) { g.restore(); return; }
-    const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); if (IMG[id + '_act']) { drawAct(id, gh ? 0 : actFrame(e, META.art[id + '_act']), h, fl); g.restore(); return; } const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(id, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
+    const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); if (IMG[id + '_act']) { drawAct(id, gh ? 0 : actFrame(e, META.art[id + '_act']), h, fl); g.restore(); return; } const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(id, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (e.calm > 0) { const z = 1 + Math.sin(W.t * 4) * .018; g.scale(2 - z, z); } else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
     if (e.act === 'morph') g.translate(rand(-3, 3), 0); const im = IMG[id]; g.drawImage(im, -w / 2, -h, w, h); if (fl) { g.globalAlpha = .5; g.drawImage(WHITE[id] ||= whiteOf(im), -w / 2, -h, w, h); g.globalAlpha = 1; }
   } else { const k = e.d.h / 46; if (e.aim > 0 && !gh) { g.font = '900 24px system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#2f1d14'; g.strokeText('！', 0, -e.d.h - 4); g.fillStyle = '#ffd23f'; g.fillText('！', 0, -e.d.h - 4); g.translate(Math.sin(e.aim * 90) * 1.6, 0); } g.scale(-e.face * k, k); if (e.hy) g.translate(0, -e.hy); if (e.lit > 0) { const z = 1 + Math.sin(e.lit * 40) * .07; g.scale(z, z); } const A = ART.foe[e.d.art || e.type]; const fr = e.tuck > 0 ? 4 : (e.ph | 0) & 3; g.drawImage(A.n[fr], -42, -76, 84, 84); if (fl) { const a = g.globalAlpha; g.globalAlpha = a * .6; g.drawImage(A.w[fr], -42, -76, 84, 84); g.globalAlpha = a; } if (e.slow > 0 && !gh) { g.globalAlpha = .4; g.fillStyle = '#7fd4ff'; g.beginPath(); g.ellipse(0, -2, 15, 5, 0, 0, 7); g.fill(); } if (e.charm > 0 && !gh) { g.globalAlpha = 1; loopFx('charmed', W.t + e.x, 0, -50, 26, 0, 1); } else if (e.stun > .3 && !gh) { g.globalAlpha = 1; loopFx('stunned', W.t + e.x, 0, -52, 34, 0, 1); } }
   g.restore();
