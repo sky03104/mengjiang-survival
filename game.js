@@ -123,7 +123,7 @@ function endlessStep(dt) {
   const E = W.endless, lv = Math.max(E.w, (W.t - ENDLESS.first) / ENDLESS.gap); if (lv > E.lv) { E.lv = lv; W.ST.hp = ENDLESS.hp(lv); W.ST.dmg = ENDLESS.dmg(lv); }   // 看打倒幾位或撐了多久，取比較強的
   if (W.t < E.next || W.foes.filter(f => f.boss && !f.gone).length >= ENDLESS.most) return;
   let q = E.q[0]; if (!IMG[q.id] || (q.wake && !IMG[q.id + '_awake'])) { if ((E.late += dt) < 8) return; const ok = Object.keys(BOSSES).filter(k => IMG[k]); q = { id: ok[Math.random() * ok.length | 0], wake: false }; }   // 網路太慢就先派已經載好的上場
-  E.late = 0; E.q.shift(); W.slots = [ENDLESS.boss(E.n, q.wake)]; W.ST.boss = [q.id]; E.n++; E.next = W.t + ENDLESS.gap; addBoss(0); queueBoss();
+  E.late = 0; E.q.shift(); W.slots = [ENDLESS.boss(E.n, q.wake)]; W.ST.boss = [q.id]; E.n++; E.next = W.t + ENDLESS.gap; addBoss(0); queueBoss(); tidy([...E.q, ...W.foes.filter(f => f.boss).map(f => ({ id: f.boss, wake: true }))].flatMap(b => bossFiles(b.id, b.wake)));
 }
 function endlessKill() {
   const E = W.endless; E.w++; E.next = Math.min(E.next, W.t + ENDLESS.rest); W.ST.mob = ENDLESS.mobs.slice(0, E.w); say(W.x, W.y - 110, `+${(1000 * E.w).toLocaleString('en-US')} 分`, '#ffe066', true);
@@ -837,7 +837,7 @@ function actFrame(e, m) {
   if (e.cast) return e.act === 'hold' || e.act === 'spin2' ? 15 : 14; const p = e.tele ? 1 - e.at / e.tele.T : 1; return p < .25 ? 0 : 1;
 }
 const allyFrame = (A, m) => A.show > 0 ? A.show > .45 ? 14 : 15 : A.act > 0 && m.a ? m.a[2 + Math.min(3, (1 - A.act / .35) * 4 | 0)] : A.act > 0 ? A.act > .27 ? 1 : A.act > .08 ? 2 : 3 : A.go ? walkF(A.ph / 11) : idleF(m, A.rest);
-function drawAct(id, i, h, fl, k_ = '_act') { const m = META.art[id += k_], k = h / m.b, im = IMG[id], [x, y, w, H, ox, oy] = m.f[i], put = q => g.drawImage(q, x, y, w, H, -ox * k, -oy * k, w * k, H * k); put(im); if (fl) { g.globalAlpha = .5; put(WHITE[id] ||= whiteOf(im)); g.globalAlpha = 1; } }
+function drawAct(id, i, h, fl, k_ = '_act') { const m = META.art[id += k_], k = h / m.b, im = IMG[id], [x, y, w, H, ox, oy] = m.f[i], put = q => g.drawImage(q, x, y, w, H, -ox * k, -oy * k, w * k, H * k); put(im); if (fl) { g.globalAlpha = .5; g.drawImage(WHITE[id + i] ||= whiteOf(im, w, H, x, y), -ox * k, -oy * k, w * k, H * k); g.globalAlpha = 1; } }
 // 攻擊動畫（<id>_atk，六格）：蓄力 1～3 格、打出去 4～6 格。回傳第幾格，沒在出招或沒有圖回傳 -1
 const atkFrame = e => !IMG[(e.img || e.boss) + '_atk'] || e.act === 'morph' ? -1 : atk6(e);
 function atk6(e) {
@@ -955,7 +955,14 @@ function drawUlt(id) {
   drawHero(c, id, act, m[act].n * .55, 120, 218, 172, -1); c.restore();
 }
 let noteT = 0; const note = t => { clearTimeout(noteT); $('tip').textContent = t; $('tip').hidden = false; noteT = setTimeout(() => { $('tip').hidden = true; }, 4500); };   // 戰鬥中的一行提示
-const start = (id, endless) => { audioOn(); newGame(id, endless); $('killT').textContent = endless ? '' : '擊敗 '; loadFx(stageFxs(W.si)); Object.assign(ART, endless ? buildStage(W.ST.art, ENDLESS.mobs) : W.si ? buildStage(W.ST.art, W.ST.mob) : HOME); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); note(W.ez ? `敵軍疲憊：血量和傷害 −${Math.round(W.ez * 100)}%` : W.T.tip || '按住畫面拖曳移動，攻擊會自動打'); };
+// 出陣時把別關魔王的動作圖和閃白圖丟掉，不然越玩越吃記憶體；回到那關會再從手機暫存拿。無限模式每派一位就丟掉已經退場的
+function tidy(files) {
+  const i = SAVE.stage, keep = new Set(files || [...needs(i), ...extras(i)]);
+  for (const k in WHITE) if (!HEROES[k.split('_')[0]] && !(files && keep.has(k.replace(/\d+$/, '')))) delete WHITE[k];
+  for (const k in IMG) if (/_(act|atk|awake|morph|calm)/.test(k) && !HEROES[k.split('_')[0]] && !keep.has(k)) { IMG[k].close?.(); delete IMG[k]; delete getting[k]; }
+  for (const k in stWait) if (files || +k !== i) delete stWait[k];
+}
+const start = (id, endless) => { audioOn(); tidy(); newGame(id, endless); $('killT').textContent = endless ? '' : '擊敗 '; loadFx(stageFxs(W.si)); Object.assign(ART, endless ? buildStage(W.ST.art, ENDLESS.mobs) : W.si ? buildStage(W.ST.art, W.ST.mob) : HOME); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); note(W.ez ? `敵軍疲憊：血量和傷害 −${Math.round(W.ez * 100)}%` : W.T.tip || '按住畫面拖曳移動，攻擊會自動打'); };
 const title = () => { Object.assign(ART, HOME); if (W?.endless) { if (endlessDone().rec) sendRank(); } payout(); W = null; shopUI(); goLv(false); mode = 'title'; show('title'); choose(mystery ? null : hero); cloudSync(); };
 for (const [k, e] of [['fight', false], ['startE', true]]) $(k).onclick = () => { start(hero, e); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id, !!W.endless); for (const b of document.querySelectorAll('.home')) b.onclick = title;
 const muteUI = () => { for (const b of document.querySelectorAll('.mute')) { if (b.classList.contains('ico')) { b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? '開啟聲音' : '關閉聲音'); } else b.textContent = muted ? '聲音：關' : '聲音：開'; } if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
@@ -999,7 +1006,8 @@ function loop(now) {
     if (mode !== 'end') draw();
   } catch (e) { if (errs++ < 5) console.error(e); }
 }
-const getting = {}, loadImg = f => IMG[f] ? Promise.resolve() : getting[f] ||= new Promise((res, rej) => { const i = new Image(); let tries = 0; i.onload = () => { IMG[f] = i; res(); }; i.onerror = () => { if (++tries < 4) setTimeout(() => { i.src = `assets/${f}.webp?${tries}`; }, 600 * tries); else { delete getting[f]; rej(new Error(f)); } }; i.src = `assets/${f}.webp`; });
+// 動作大圖先在背景整張解開，不然第一次畫到會頓一下
+const getting = {}, loadImg = f => IMG[f] ? Promise.resolve() : getting[f] ||= new Promise((res, rej) => { const i = new Image(); let tries = 0; i.onload = () => { const ok = q => { IMG[f] = q || i; res(); }; /_act$/.test(f) && window.createImageBitmap ? createImageBitmap(i).then(ok, () => ok()) : ok(); }; i.onerror = () => { if (++tries < 4) setTimeout(() => { i.src = `assets/${f}.webp?${tries}`; }, 600 * tries); else { delete getting[f]; rej(new Error(f)); } }; i.src = `assets/${f}.webp`; });
 // 特效圖：開場只等基本的，其他選到主角、關卡才在背景載；沒載到就不畫，不會卡住遊戲
 const loadFx = L => { for (const n of new Set(L.flatMap(n => [n, FLAT[n]]))) if (META.fx[n]) loadImg('fx_' + n).catch(() => {}); };
 // 一關會用到的圖：四位魔王和當章援軍一定要載好才能出陣；助陣魔王和覺醒圖在背景載，沒載到會等或用原圖代替
