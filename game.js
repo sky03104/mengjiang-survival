@@ -102,7 +102,7 @@ function newGame(id, endless) {
   const H = HEROES[id], si = SAVE.stage, S0 = STAGES[si], ez = endless ? 0 : ease(si); if (!endless && SAVE.fail.s !== si) { SAVE.fail = { s: si, n: 0 }; save(); }
   const max = Math.round(H.hp * (1 + perm('hp')));
   W = { id, H, si, ez, ST: { ...S0, hp: S0.hp * (1 - ez), dmg: S0.dmg * (1 - ez) }, T: typeOf(si), slots: slotsOf(si), crew: CHAPTERS[chOf(si)].crew, pool: drawPool(), re: REROLL, loot: 0, paid: false, t: 0, kills: 0, x: 0, y: 0, hp: max, max, face: 1, moving: false, walk: 0, atk: 1, atkT: 9, atkD: .5, inv: 1, flash: 0, regen: 0,
-    lv: 1, xp: 0, ult: 0, ultOn: null, up: {}, cd: {}, foes: [], shots: [], bad: [], gems: [], items: [], fx: [], lily: [], nums: [], dead: [], tele: [], burn: [], zones: [], puffs: [], allies: [],
+    lv: 1, xp: 0, ult: 0, ultOn: null, up: {}, more: {}, cd: {}, foes: [], shots: [], bad: [], gems: [], items: [], fx: [], lily: [], nums: [], dead: [], tele: [], burn: [], zones: [], puffs: [], allies: [],
     spawn: 0, ring: 0, bossI: 0, boss: null, shake: 0, stop: 0, evo: {}, holes: [], pois: [], traps: [], balls: [], rays: [], born: [], heals: [], web: 0, wheelA: 0, drops: [], hearts: 0, allyT: 0, oath: 0, banner: null, over: null, dealt: 0 };
   if (endless) {
     W.endless = { w: 0, n: 0, next: ENDLESS.first, late: 0, q: [], lv: 0 }; Object.assign(W, { T: { name: '無限', wait: 30, tip: ENDLESS.tip, rings: ENDLESS.rings }, slots: [], ST: { ...S0, type: 'endless', hp: 1, dmg: 1, coin: STAGES[opened() - 1].coin * ENDLESS.coin, mix: {}, mob: [], ally: [], fin: null } });
@@ -140,7 +140,7 @@ function drawPool() {
 }
 const allyId = k => W.crew[1 + TRIO.indexOf(k)], nameOf = k => UPS[k].ally ? who(allyId(k)).name : UPS[k].name;
 const evo = k => W.evo[k], evoReady = k => !evo(k) && lvl(k) >= UPS[k].max && lvl(EVO[k].need) > 0;
-const lvl = k => W.up[k] || 0, power = () => (1 + lvl('pow') * .14) * (1 + perm('atk')), haste = () => (1 - lvl('haste') * .08) * (1 - perm('haste'));
+const lvl = k => W.up[k] || 0, more = k => W.more[k] || 0, power = () => (1 + lvl('pow') * .14) * (1 + perm('atk')) * (1 + more('might') * .2), haste = () => (1 - lvl('haste') * .08) * (1 - perm('haste')) * (1 - more('swift') * .03);
 const inR = (e, x, y, r) => { const dx = e.x - x, dy = (e.y - y) * KY; return dx * dx + dy * dy < (r + e.r) ** 2; };
 const near = (x, y, max, skip) => { let b = null, d = max * max; for (const e of W.foes) { if (e.gone || e.act === 'morph' || (skip && skip.has(e))) continue; const q = (e.x - x) ** 2 + ((e.y - y) * KY) ** 2; if (q < d) { d = q; b = e; } } return b; };
 const fx = (n, x, y, s, o = {}) => { if (o.must || W.fx.length < 70) W.fx.push({ n, x, y, s, sy: o.sy || s, rot: o.rot || 0, sp: o.sp || 1, foot: !!o.foot, t: 0, i: 0 }); };
@@ -223,7 +223,7 @@ function kill(e) {
 const ghost = e => ({ e, t: 0, dx: clamp(e.vx, -160, 160), dir: e.vx >= 0 ? 1 : -1 });
 function gem(x, y, v) { if (W.gems.length > 170) { const g = W.gems[Math.random() * W.gems.length | 0]; g.v += v; return; } W.gems.push({ x, y, v, f: 0 }); }
 function hurt(d) {
-  if (W.inv > 0 || W.over || W.morph) return; d *= (1 - lvl('thorn') * .03) * (W.H.armor || 1) * (1 - perm('armor')) * W.ST.dmg; W.hp -= d; W.inv = .35; W.flash = .15; shake(5); sfx('hurt'); say(W.x, W.y - 80, '-' + Math.round(d), '#ff8a70', true);
+  if (W.inv > 0 || W.over || W.morph) return; d *= (1 - more('guard') * .04) * (1 - lvl('thorn') * .03) * (W.H.armor || 1) * (1 - perm('armor')) * W.ST.dmg; W.hp -= d; W.inv = .35; W.flash = .15; shake(5); sfx('hurt'); say(W.x, W.y - 80, '-' + Math.round(d), '#ff8a70', true);
   if (W.hp <= 0) { W.hp = 0; W.over = 'lose'; W.overT = 1.1; return; }
   // 荊棘甲：一定在判斷主角倒下之後才反刺，勝負才不會被蓋掉
   const l = lvl('thorn'); if (l && !(W.t < W.thornT)) { const E = evo('thorn'), r = E ? 165 : 90 + l * 12; W.thornT = W.t + .8; fxR('thorns', W.x, W.y, r, .9); blast(W.x, W.y, r, E ? 195 : 60 + l * 35, 150); }
@@ -534,7 +534,7 @@ function gain(v) { W.xp += v; sfx('gem'); while (W.xp >= xpNeed(W.lv)) { W.xp -=
 /* ── 升級、寶箱、結算 ── */
 function apply(k) {
   if (k[0] === '+') { const q = k.slice(1); W.evo[q] = 1; W.cd[q] = 0; banner(`合體！${EVO[q].name}`); sfx('ult'); shake(8); fxR('sunburst', W.x, W.y + 30, 120, .9); return; }
-  if (k === 'feast') { heal(W.max * .5); return; } W.up[k] = lvl(k) + 1; if (k === 'body') { const n = W.H.hp * .22; W.max += n; W.hp += n; }
+  if (MORE[k]) { W.more[k] = more(k) + 1; if (k === 'feast') heal(W.max * .5); if (k === 'bone') { const n = W.max * .15; W.max += n; W.hp += n; } return; } W.up[k] = lvl(k) + 1; if (k === 'body') { const n = W.H.hp * .22; W.max += n; W.hp += n; }
   if (UPS[k].ally && lvl(k) === 1) W.allies.push({ k, id: allyId(k), x: W.x, y: W.y, face: 1, ph: 0, act: 0, go: false });
 }
 function choices(n) {
@@ -542,14 +542,15 @@ function choices(n) {
   const pool = Object.keys(UPS).filter(k => lvl(k) < UPS[k].max && (isMove(k) ? W.pool.includes(k) && (lvl(k) || mv < MOVE_MAX) : unlocked(k))).map(k => { const u = UPS[k]; let w = u.kind === '招式' ? (lvl(k) ? 1.5 : mv < 2 ? 1.1 : .45) : u.ally ? (lvl(k) ? 1 : got ? 1.9 : 1.1) : !lvl(k) && Object.keys(EVO).some(q => EVO[q].need === k && lvl(q) && !evo(q)) ? 1.8 : .85; return [k, w]; }), out = Object.keys(EVO).filter(evoReady).sort(() => Math.random() - .5).slice(0, n).map(k => '+' + k);   // 能合體的一定先出現
  
   while (out.length < n && pool.length) { let s = pool.reduce((a, b) => a + b[1], 0) * Math.random(), i = 0; while (i < pool.length - 1 && (s -= pool[i][1]) > 0) i++; out.push(pool.splice(i, 1)[0][0]); }
+  if (W.endless && out.length < n) { const L = shuffle(Object.keys(MORE).filter(k => k !== 'might' && more(k) < (MORE[k].cap || 1e9))); if (n > 1 || Math.random() < .4) L.unshift('might'); out.push(...L.slice(0, n - out.length)); }   // 都練滿了：補精進卡，選卡時一定有武威
   while (out.length < Math.min(n, 1)) out.push('feast'); return out;
 }
 // 圖示：icons.webp 一列 6 格、共 6 列，順序就是下面這串，只能往後加；援軍用自己的立繪
 const ICONS = 'spin bolt fire ice arrow hole meteor poison wheel trap +spin +bolt +fire +ice +arrow +hole +meteor +poison +wheel +trap pow haste body boots surge sickle thorn +surge +sickle +thorn keen orb +orb spring beam +beam star +star'.split(' '), IROWS = 7;
-const pic = k => { const s = document.createElement('span'), i = ICONS.indexOf(k); if (k === 'feast') { s.className = 'seal jade'; s.textContent = '宴'; } else if (i < 0) { s.className = 'pic'; s.style.backgroundImage = `url(assets/${UPS[k]?.ally ? allyId(k) : k}.webp)`; } else { s.className = k[0] === '+' ? 'mv gold' : 'mv'; s.style.backgroundPosition = `${i % 6 * 20}% ${(i / 6 | 0) / (IROWS - 1) * 100}%`; } return s; };
-const icon = k => pic(k !== 'feast' && k[0] !== '+' && evo(k) ? '+' + k : k);
+const pic = k => { const s = document.createElement('span'), i = ICONS.indexOf(k); if (MORE[k]) { s.className = 'seal jade'; s.textContent = MORE[k].seal; } else if (i < 0) { s.className = 'pic'; s.style.backgroundImage = `url(assets/${UPS[k]?.ally ? allyId(k) : k}.webp)`; } else { s.className = k[0] === '+' ? 'mv gold' : 'mv'; s.style.backgroundPosition = `${i % 6 * 20}% ${(i / 6 | 0) / (IROWS - 1) * 100}%`; } return s; };
+const icon = k => pic(!MORE[k] && k[0] !== '+' && evo(k) ? '+' + k : k);
 function card(k, tag = 'button') {
-  const E = k[0] === '+' && EVO[k.slice(1)], u = E ? { name: E.name, kind: '合體', max: 0, txt: () => E.txt } : UPS[k] || { name: '犒賞大餐', kind: '補給', max: 0, txt: () => '補回一半血量' }, l = lvl(k), b = document.createElement(tag); b.className = E ? 'card evo' : 'card'; const T = document.createElement('span'); T.className = 'txt';
+  const E = k[0] === '+' && EVO[k.slice(1)], u = E ? { name: E.name, kind: '合體', max: 0, txt: () => E.txt } : UPS[k] || { name: MORE[k].name, kind: k === 'feast' ? '補給' : more(k) ? `精進・已有 ${more(k)} 次` : '精進', max: 0, txt: () => MORE[k].txt }, l = lvl(k), b = document.createElement(tag); b.className = E ? 'card evo' : 'card'; const T = document.createElement('span'); T.className = 'txt';
   const h = document.createElement('b'); h.textContent = u.ally ? nameOf(k) : u.name; const s = document.createElement('small'); s.textContent = u.kind + (u.max ? l ? `・第 ${l + 1} 級` : '・新' : ''); const p = document.createElement('span'); p.textContent = u.txt(l);
   h.append(s); T.append(h, p); if (u.ally) { const q = document.createElement('i'); q.textContent = W.crew[0] + ' ' + TRIO.filter(x => lvl(x) || x === k).length + '／3'; T.append(q); } if (u.kind === '招式' && !l) { const q = document.createElement('i'), n = moves() + 1; q.textContent = n === MOVE_MAX ? `招式 ${n}／${MOVE_MAX}，拿了就滿` : `招式 ${n}／${MOVE_MAX}`; T.append(q); }
   const tip = E ? `${UPS[k.slice(1)].name}＋${UPS[E.need].name}` : EVO[k] ? `練滿＋${UPS[EVO[k].need].name}＝${EVO[k].name}` : u.kind === '體質' ? Object.keys(EVO).filter(q => EVO[q].need === k && lvl(q) && !evo(q)).map(q => UPS[q].name).join('、') : '';
