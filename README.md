@@ -34,3 +34,9 @@
 目前不做，等以後做排行榜時再一起評估。備份和換手機用存檔碼。
 
 版本更新紀錄寫在 `data.js` 的 `NEWS`，遊戲首頁也看得到。
+
+## 排行榜
+
+- `functions/api/rank.js` 是 Cloudflare Pages Function，網址 `/api/rank`。資料庫用 Cloudflare D1，在 Pages 專案的 Settings → Bindings 加一個 D1 database，Variable name 填 `DB`，再重新部署。資料表會自動建立。
+- 沒有綁資料庫時遊戲照常玩，排行榜顯示「還沒開放」。
+- 本機測試：`npx wrangler pages dev . --d1 DB=test`。

@@ -59,10 +59,12 @@ function music() {
 
 /* ── 存檔：銅錢、永久升級、解鎖關卡（存在玩家自己的瀏覽器） ── */
 // clear[關卡] = { t: 最快秒數, h: 主角 }；peak 每項強化曾經買到幾級；fail 連輸 { s: 關卡, n: 場數 }
+// endless 無限模式最高分 { s: 分數, w: 打倒幾位魔王, t: 秒數, h: 主角 }，沒玩過是 null
 // open 和 clear 可能比這版的關卡還多（手機開到快取的舊版時），原樣留著不裁掉，用的時候以 opened() 為準
-let canSave = true; const SAVE = { coin: 0, up: {}, peak: {}, open: 1, stage: 0, clear: [], fail: { s: 0, n: 0 } };
+let canSave = true; const SAVE = { coin: 0, up: {}, peak: {}, open: 1, stage: 0, clear: [], fail: { s: 0, n: 0 }, endless: null };
 const opened = (o = SAVE.open) => Math.min(o, STAGES.length), cleared = n => !n || SAVE.open > n || !!SAVE.clear[n - 1];
 // 之前最後一關已經通關、這版又加了新關卡，就補開下一關
+const okEndless = e => e && e.s > 0 && Object.hasOwn(HEROES, e.h) ? { s: clamp(Math.floor(e.s), 1, 1e9), w: clamp(Math.floor(e.w) || 0, 0, 999), t: clamp(Math.floor(e.t) || 1, 1, 36000), h: e.h } : null;
 const catchUp = () => { while (SAVE.open < STAGES.length && SAVE.clear[SAVE.open - 1]) SAVE.open++; };
 try {
   const raw = k => { const v = localStorage.getItem(k); try { return JSON.parse(v); } catch { localStorage.setItem(k + '-bad', v); return null; } };   // 壞掉的存檔另外留一份，再試舊的
@@ -70,7 +72,7 @@ try {
   SAVE.coin = n(d.coin, 0, 1e9); SAVE.open = n(d.open, 1, 999); SAVE.stage = n(d.stage, 0, opened() - 1);
   for (const k in PERMS) { SAVE.up[k] = n(d.up?.[k], 0, PERMS[k].top); SAVE.peak[k] = Math.max(SAVE.up[k], n(d.peak?.[k], 0, PERMS[k].top)); }
   for (let i = 0; i < Math.min(999, d.clear?.length || 0); i++) { const c = d.clear[i]; if (c && c.t > 0 && Object.hasOwn(HEROES, c.h)) SAVE.clear[i] = { t: n(c.t, 1, 9999), h: c.h }; }
-  SAVE.fail = { s: n(d.fail?.s, 0, 999), n: n(d.fail?.n, 0, 99) }; if (d.hint) SAVE.hint = 1;
+  SAVE.fail = { s: n(d.fail?.s, 0, 999), n: n(d.fail?.n, 0, 99) }; SAVE.endless = okEndless(d.endless); if (d.hint) SAVE.hint = 1;
 } catch { for (const k in PERMS) { SAVE.up[k] ||= 0; SAVE.peak[k] ||= 0; } }
 catchUp();
 function save() { try { localStorage.setItem('musou-save2', JSON.stringify(SAVE)); canSave = true; } catch { canSave = false; } }
@@ -78,28 +80,55 @@ save();
 // 強化上限：看通關進度，但買過的等級一定可以買回來
 const permCap = k => Math.min(PERMS[k].top, Math.max(SAVE.peak[k], GATES.reduce((a, [n, v]) => cleared(n) ? Math.max(a, v) : a, 0)));
 const ease = i => SAVE.fail.s === i && SAVE.fail.n > 2 ? Math.min(.15, (SAVE.fail.n - 2) * .05) : 0;   // 連輸 3 場後，敵人每輸一場少 5%，最多 15%
-/* 存檔碼：mj2-銅錢-關卡-八項等級-各主角紀錄-各關最快通關-檢查碼（舊的 mj1 沒有通關那段，一樣讀得到），全是小寫英數。
+/* 存檔碼：mj3-銅錢-關卡-八項等級-各主角紀錄-各關最快通關-無限模式-檢查碼（舊的 mj1 沒有通關和無限、mj2 沒有無限，一樣讀得到），全是小寫英數。
    各關紀錄尾端的空格省略，但至少留一個 0。依 PERMS、HEROES、STAGES 的順序存，之後新增項目只能加在最後面，不然舊碼會對錯位。檢查碼只防打錯字，不防作弊。 */
 const readBest = () => { try { return JSON.parse(localStorage.getItem('musou-best') || '{}') || {}; } catch { return {}; } };
 const chk = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36).padStart(7, '0').slice(-5); };
-function saveCode() { const b = readBest(), ids = Object.keys(HEROES), s = ['mj2', SAVE.coin.toString(36), SAVE.open.toString(36), Object.keys(PERMS).map(k => SAVE.up[k].toString(36)).join(''), Object.keys(HEROES).map(k => (Math.floor(b[k]) || 0).toString(36)).join('.'), Array.from({ length: Math.max(1, SAVE.clear.length) }, (_, i) => SAVE.clear[i] ? SAVE.clear[i].t.toString(36) + ids.indexOf(SAVE.clear[i].h).toString(36) : '0').join('.')].join('-'); return s + '-' + chk(s); }
+function saveCode() { const b = readBest(), ids = Object.keys(HEROES), E = SAVE.endless, s = ['mj3', SAVE.coin.toString(36), SAVE.open.toString(36), Object.keys(PERMS).map(k => SAVE.up[k].toString(36)).join(''), Object.keys(HEROES).map(k => (Math.floor(b[k]) || 0).toString(36)).join('.'), Array.from({ length: Math.max(1, SAVE.clear.length) }, (_, i) => SAVE.clear[i] ? SAVE.clear[i].t.toString(36) + ids.indexOf(SAVE.clear[i].h).toString(36) : '0').join('.'), E ? [E.s, E.w, E.t, ids.indexOf(E.h)].map(v => v.toString(36)).join('.') : '0'].join('-'); return s + '-' + chk(s); }
 function readCode(text) {   // 看不懂就回傳 null，不動目前進度
-  const m = /mj(?:1-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z.]+)|2-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z]+)-([0-9a-z.]+)-([0-9a-z.]+))-([0-9a-z]{5})/.exec(text.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[‐-―−]/g, '-')); if (!m) return null;
-  if (m[5]) for (let i = 1; i < 5; i++) m[i] = m[i + 4];
-  const s = m[0].slice(0, -6), n = (v, a, b) => clamp(parseInt(v, 36) || 0, a, b); if (chk(s) !== m[10]) return null; const clear = [], ids = Object.keys(HEROES); (m[9] || '').split('.').slice(0, 999).forEach((c, i) => { const h = ids[parseInt(c.slice(-1), 36)], t = n(c.slice(0, -1), 0, 9999); if (c.length > 1 && t && h) clear[i] = { t, h }; });
+  const q = /mj(?:1((?:-[0-9a-z.]+){4})|2((?:-[0-9a-z.]+){5})|3((?:-[0-9a-z.]+){6}))-([0-9a-z]{5})/.exec(text.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[‐-―−]/g, '-')); if (!q) return null;
+  const m = (q[1] || q[2] || q[3]).split('-');   // 1 銅錢 2 關卡 3 強化 4 主角紀錄 5 通關 6 無限
+  const s = q[0].slice(0, -6), n = (v, a, b) => clamp(parseInt(v, 36) || 0, a, b); if (chk(s) !== q[4]) return null; const clear = [], ids = Object.keys(HEROES); (m[5] || '').split('.').slice(0, 999).forEach((c, i) => { const h = ids[parseInt(c.slice(-1), 36)], t = n(c.slice(0, -1), 0, 9999); if (c.length > 1 && t && h) clear[i] = { t, h }; });
   const up = {}, best = {}; Object.keys(PERMS).forEach((k, i) => { up[k] = n(m[3][i], 0, PERMS[k].top); }); const r = m[4].split('.'); Object.keys(HEROES).forEach((k, i) => { const v = n(r[i], 0, 1e7); if (v) best[k] = v; });
-  return { coin: n(m[1], 0, 1e9), open: n(m[2], 1, 999), up, best, clear };
+  const e = (m[6] || '0').split('.').map(v => parseInt(v, 36));
+  return { coin: n(m[1], 0, 1e9), open: n(m[2], 1, 999), up, best, clear, endless: okEndless({ s: e[0], w: e[1], t: e[2], h: ids[e[3]] }) };
 }
 const perm = k => permVal(k, SAVE.up[k]);
 
 /* ── 開局 ── */
-function newGame(id) {
-  const H = HEROES[id], si = SAVE.stage, S0 = STAGES[si], ez = ease(si); if (SAVE.fail.s !== si) { SAVE.fail = { s: si, n: 0 }; save(); }
+function newGame(id, endless) {
+  const H = HEROES[id], si = SAVE.stage, S0 = STAGES[si], ez = endless ? 0 : ease(si); if (!endless && SAVE.fail.s !== si) { SAVE.fail = { s: si, n: 0 }; save(); }
   const max = Math.round(H.hp * (1 + perm('hp')));
   W = { id, H, si, ez, ST: { ...S0, hp: S0.hp * (1 - ez), dmg: S0.dmg * (1 - ez) }, T: typeOf(si), slots: slotsOf(si), crew: CHAPTERS[chOf(si)].crew, pool: drawPool(), re: REROLL, loot: 0, paid: false, t: 0, kills: 0, x: 0, y: 0, hp: max, max, face: 1, moving: false, walk: 0, atk: 1, atkT: 9, atkD: .5, inv: 1, flash: 0, regen: 0,
     lv: 1, xp: 0, ult: 0, ultOn: null, up: {}, cd: {}, foes: [], shots: [], bad: [], gems: [], items: [], fx: [], lily: [], nums: [], dead: [], tele: [], burn: [], zones: [], puffs: [], allies: [],
     spawn: 0, ring: 0, bossI: 0, boss: null, shake: 0, stop: 0, evo: {}, holes: [], pois: [], traps: [], balls: [], rays: [], born: [], heals: [], web: 0, wheelA: 0, drops: [], hearts: 0, allyT: 0, oath: 0, banner: null, over: null, dealt: 0 };
+  if (endless) {
+    W.endless = { w: 0, n: 0, next: ENDLESS.first, late: 0, q: [], lv: 0 }; Object.assign(W, { T: { name: '無限', wait: 30, tip: ENDLESS.tip, rings: ENDLESS.rings }, slots: [], ST: { ...S0, type: 'endless', hp: 1, dmg: 1, coin: STAGES[opened() - 1].coin * ENDLESS.coin, mix: {}, mob: [], ally: [], fin: null } });
+    queueBoss(); queueBoss();
+  }
   pend = 0; if (H.start) apply(H.start);
+}
+/* 無限模式：排隊的魔王先在背景載圖。一輪內不重複，第 every 位從覺醒魔王裡挑；這關的四位已經載好，排最前面 */
+const shuffle = L => { for (let i = L.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; };
+const bossFiles = (id, wake) => [id, ...['_act', '_atk'].map(k => id + k).filter(k => META.art[k]).slice(0, 1), ...(wake ? ['_awake', '_morph', '_awake_atk', '_awake_calm'].map(k => id + k).filter(k => META.art[k] || k.endsWith('_awake')) : [])];
+function queueBoss() {
+  const E = W.endless, wake = (E.n + E.q.length + 1) % ENDLESS.every === 0;
+  if (wake && !E.wakes?.length) E.wakes = shuffle(Object.keys(AWAKE)); if (!wake && !E.pool?.length) { const first = E.pool ? [] : shuffle([...STAGES[W.si].boss]); E.pool = [...first, ...shuffle(Object.keys(BOSSES).filter(k => !first.includes(k)))]; }
+  const id = (wake ? E.wakes : E.pool).shift(); E.q.push({ id, wake }); for (const f of bossFiles(id, wake)) loadImg(f).catch(() => {});
+  const L = EL[BOSSES[id].el]; loadFx([L.b, L.hit, L.big, L.burn, ...BOSSES[id].moves, ...(wake ? ['sflame', 'dark', 'hands', 'gslam', ...AWAKE[id].fx] : [])]);
+}
+function endlessStep(dt) {
+  const E = W.endless, lv = Math.max(E.w, (W.t - ENDLESS.first) / ENDLESS.gap); if (lv > E.lv) { E.lv = lv; W.ST.hp = ENDLESS.hp(lv); W.ST.dmg = ENDLESS.dmg(lv); }   // 看打倒幾位或撐了多久，取比較強的
+  if (W.t < E.next || W.foes.filter(f => f.boss && !f.gone).length >= ENDLESS.most) return;
+  let q = E.q[0]; if (!IMG[q.id] || (q.wake && !IMG[q.id + '_awake'])) { if ((E.late += dt) < 8) return; const ok = Object.keys(BOSSES).filter(k => IMG[k]); q = { id: ok[Math.random() * ok.length | 0], wake: false }; }   // 網路太慢就先派已經載好的上場
+  E.late = 0; E.q.shift(); W.slots = [ENDLESS.boss(E.n, q.wake)]; W.ST.boss = [q.id]; E.n++; E.next = W.t + ENDLESS.gap; addBoss(0); queueBoss();
+}
+function endlessKill() {
+  const E = W.endless; E.w++; E.next = Math.min(E.next, W.t + ENDLESS.rest); W.ST.mob = ENDLESS.mobs.slice(0, E.w); say(W.x, W.y - 110, `+${(1000 * E.w).toLocaleString('en-US')} 分`, '#ffe066', true);
+}
+// 結束或中途回首頁都會算分，只算一次；回傳有沒有破紀錄
+function endlessDone() {
+  const E = W.endless; if (E.done) return E.done; const s = scoreOf(W), old = SAVE.endless, rec = s > (old?.s || 0); if (rec) { SAVE.endless = { s, w: E.w, t: Math.max(1, Math.floor(W.t)), h: W.id }; save(); } return E.done = { s, old, rec };
 }
 // 這場會出現的招式：已解鎖的洗牌抽 POOL 種，最新解鎖的一定在
 const unlocked = k => cleared(UPS[k].at || 0), isMove = k => UPS[k].kind === '招式';
@@ -161,7 +190,7 @@ function hit(e, dmg, kx = 0, ky = 0, o = {}) {
   if (e.charm > 0) d *= e.boss ? 1.4 : 2; if (e.ef === 'guard') d *= .7; if (e.tuck > 0) d *= .25; e.hp -= d; if (e.d.shell && !e.shd && e.hp > 0 && e.hp < e.max * .6) { e.shd = 1; e.tuck = e.d.shell; } W.dealt += d; e.flash = .09; const m = e.boss ? .06 : e.type === 'shield' ? .5 : 1; e.vx += kx * m; e.vy += ky * m;
   if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun); if (o.slow) e.slow = Math.max(e.slow, e.boss ? o.slow * .3 : o.slow);
   if (!o.quiet || crit) say(e.x, e.y - (e.boss ? e.d.h * .8 : 44), Math.round(d), crit ? '#ffd34d' : '#fff', crit);
-  sfx('hit'); if (e.d.last && W.ST.type === 'awake' && !e.woke && e.hp < e.max * .6) return morph(e); if (e.hp <= 0) kill(e);
+  sfx('hit'); if ((e.d.wake || e.d.last && W.ST.type === 'awake') && !e.woke && e.hp < e.max * .6) return morph(e); if (e.hp <= 0) kill(e);
 }
 // 變身：血剩六成時停下，這段時間魔王和主角都不受傷；時間到換覺醒的圖、名字和招式
 const MORPH = 2.6, MORPH_AT = { 5: [0, .6, 1.25, 1.7, 2.15], 3: [0, .9, 1.75] };   // 每一格從第幾秒開始
@@ -176,9 +205,9 @@ function awaken(b) {
 function bornStep(dt) { for (const q of W.born) if ((q.t -= dt) <= 0 && !W.over && W.foes.length < 170) { const e = addFoe(q.type, q.x, q.y); if (q.k) { e.hp *= q.k; e.max = e.hp; e.up = 1; } } W.born = W.born.filter(q => q.t > 0); }
 function kill(e) {
   e.gone = true; if (e.lily > W.t && !W.blooming && !W.over && W.lily.length < 24) W.lily.push({ x: e.x, y: e.y, t: 0, r: 64, d: W.H.dmg * (1 + W.lv * .035) * .75 }); if (e.tl) e.tl.t = 99; if (e.d.revive && !e.up && !W.over) { W.born.push({ type: e.type, x: e.x, y: e.y, t: 1.2, k: e.d.revive, face: e.face }); return; }   // 第一次倒下不算擊殺、沒有經驗
-  if (e.d.split) for (const s of [-1, 1]) W.born.push({ type: e.d.split, x: e.x + s * 14, y: e.y + s * 3, t: .12 }); W.kills++; if (!W.ultOn) W.ult = Math.min(1, W.ult + (e.boss ? .35 : .0125) * (1 + perm('ult')));
+  if (e.d.split) for (const s of [-1, 1]) W.born.push({ type: e.d.split, x: e.x + s * 14, y: e.y + s * 3, t: .12 }); W.kills++; if (!W.ultOn) W.ult = Math.min(1, W.ult + (e.boss ? .35 : .0125) * (1 + perm('ult')) / (W.endless ? 1 + W.t / ENDLESS.slowUlt : 1));
   if (e.boss) {
-    W.loot += e.d.coin; fxR('bigboom', e.x, e.y + 8, 150, 1.5); fx('crit', e.x, e.y - 40, 1.6); shake(14); W.stop = .12; sfx('boom');
+    W.loot += e.d.coin; if (W.endless && !e.help) endlessKill(); fxR('bigboom', e.x, e.y + 8, 150, 1.5); fx('crit', e.x, e.y - 40, 1.6); shake(14); W.stop = .12; sfx('boom');
     if (e.d.last || e.d.duo ? W.bossI > 3 && !W.foes.some(f => !f.gone && (f.d.last || f.d.duo)) : false) { W.over = 'win'; W.overT = 2; W.fx.length = Math.min(W.fx.length, 30); fxR('confetti', W.x, W.y + 60, 170, 1.9); for (const [x, y] of [[-95, -130], [90, -175], [0, -240]]) fxR('firework', W.x + x, W.y + y, 105, 1.4 + Math.random() * .4); W.foes.forEach(f => { if (!f.gone) { f.gone = true; W.dead.push(ghost(f)); } }); W.bad.length = W.tele.length = W.burn.length = W.born.length = 0; }
     else if (e.help) W.items.push({ k: 'candy', x: e.x, y: e.y });
     else { if (e.wait > 0) { heal(W.max * .15); say(e.x, e.y - e.d.h, '速殺！', '#ffe066', true); } W.items.push({ k: 'chest', x: e.x, y: e.y }); if (e.d.xp) for (let i = 0; i < 10; i++) gem(e.x + rand(-50, 50), e.y + rand(-35, 35), e.d.xp / 10); }
@@ -471,10 +500,10 @@ function step(dt, mx, my) {
   if (W.later && (W.later.t -= dt) <= 0) { const f = W.later.f; W.later = null; f(); }
   attack(dt); skills(dt); ultStep(dt); godStep(dt);
   // 出兵
-  const t = W.t; while (W.bossI < 4 && t >= W.slots[W.bossI].at) addBoss(W.bossI++); bondStep(dt);
+  const t = W.t; if (W.endless) endlessStep(dt); else while (W.bossI < 4 && t >= W.slots[W.bossI].at) addBoss(W.bossI++); bondStep(dt);
   const RG = W.T.rings || RINGS; if (W.ring < RG.length && t >= RG[W.ring][0]) { const [, n, k] = RG[W.ring++]; const r = Math.hypot(VW, VH) * .5; for (let i = 0; i < n; i++) addFoe(k, W.x + Math.cos(i / n * TAU) * r, W.y + Math.sin(i / n * TAU) * r); banner('敵軍包圍'); }
   const fin = W.bossI > 3, lim = crowd(t) * (fin ? .55 : 1); W.spawn += spawnRate(t) * dt * (fin ? .55 : W.foes.length < lim * .4 ? 1.8 : 1);
-  while (W.spawn >= 1) { W.spawn--; if (W.foes.length >= lim) continue; let mix = MIX[0][1]; for (const q of MIX) if (t >= q[0]) mix = q[1]; const wt = k => mix[k] * (W.ST.mix[k] || 1); let s = Object.keys(mix).reduce((a, k) => a + wt(k), 0) * Math.random(), k; for (k in mix) if ((s -= wt(k)) <= 0) break; if (W.ST.mob?.length && t > 40 && Math.random() < (W.si < 10 ? .3 : .4)) k = W.ST.mob[Math.random() * W.ST.mob.length | 0]; const [ex, ey] = edge(); for (let i = 0; i < (ENEMIES[k].pack || 1); i++) addFoe(k, ex + i * 18, ey + i * 9); }
+  while (W.spawn >= 1) { W.spawn--; if (W.foes.length >= lim) continue; let mix = MIX[0][1]; for (const q of MIX) if (t >= q[0]) mix = q[1]; const wt = k => mix[k] * (W.ST.mix[k] || 1); let s = Object.keys(mix).reduce((a, k) => a + wt(k), 0) * Math.random(), k; for (k in mix) if ((s -= wt(k)) <= 0) break; if (W.ST.mob?.length && t > 40 && Math.random() < (W.endless ? .35 : W.si < 10 ? .3 : .4)) k = W.ST.mob[Math.random() * W.ST.mob.length | 0]; const [ex, ey] = edge(); for (let i = 0; i < (ENEMIES[k].pack || 1); i++) addFoe(k, ex + i * 18, ey + i * 9); }
   const F = W.foes; for (const e of F) if (!e.gone) foeStep(e, dt);
   for (let i = 0; i < F.length; i++) { const a = F[i]; if (a.gone) continue; for (let j = i + 1; j < F.length; j++) { const b = F[j], dx = b.x - a.x, dy = (b.y - a.y) * 1.3, r = (a.r + b.r) * .92; if (dx > r || dx < -r || dy > r || dy < -r || b.gone) continue; const q = dx * dx + dy * dy; if (q < r * r && q > .01) { const l = Math.sqrt(q), p = (r - l) / l * .25; if (!a.boss) { a.x -= dx * p; a.y -= dy * p; } if (!b.boss) { b.x += dx * p; b.y += dy * p; } } } }
   // 飛行物
@@ -534,16 +563,24 @@ function resume() { mode = 'play'; W.inv = Math.max(W.inv, .7); show(null); last
 const mmss = t => (t / 60 | 0) + ':' + String(t % 60 | 0).padStart(2, '0');
 function payout() { if (!W || W.paid) return 0; W.paid = true; const c = Math.round(runCoin(W) * W.ST.coin * (1 + perm('coin'))); SAVE.coin += c; save(); return c; }
 function finish() {
-  if (mode === 'end') return; mode = 'end'; const win = W.over === 'win', was = W.si, fresh = win && was === SAVE.open - 1 && SAVE.open < STAGES.length, first = win && !cleared(was + 1), caps = first ? GATES.find(([n]) => n === was + 1) : 0, got = payout();
+  if (mode === 'end') return; mode = 'end'; if (W.endless) return endEndless(); const win = W.over === 'win', was = W.si, fresh = win && was === SAVE.open - 1 && SAVE.open < STAGES.length, first = win && !cleared(was + 1), caps = first ? GATES.find(([n]) => n === was + 1) : 0, got = payout();
   SAVE.fail = { s: was, n: win ? 0 : (SAVE.fail.s === was ? SAVE.fail.n : 0) + 1 }; save();
   const sec = Math.max(1, Math.floor(W.t)), old = SAVE.clear[was], fast = win && (!old || sec < old.t); if (fast) { SAVE.clear[was] = { t: sec, h: W.id }; save(); }
-  if (fresh) { SAVE.open++; SAVE.stage = was + 1; save(); }
+  if (fresh) { SAVE.open++; SAVE.stage = was + 1; save(); } sendRank();
   const nw = first ? Object.keys(UPS).filter(k => UPS[k].at === was + 1) : [], ez = ease(was), news = [fresh && `解鎖第 ${was + 2} 關「${STAGES[was + 1].name}」`, ...nw.map(k => `新${UPS[k].kind}：${UPS[k].name}`), caps && `強化上限提高到 ${caps[1]} 級`, !win && ez && `敵軍疲憊：下一場血量和傷害 −${Math.round(ez * 100)}%`].filter(Boolean);
   $('endC').textContent = `+${got}`; $('endU').textContent = news.join('\n'); $('endU').hidden = !news.length; againT = fresh ? `挑戰第 ${SAVE.stage + 1} 關` : '再來一場'; startUI(); shopUI(); sfx(win ? 'win' : 'lose'); let best = {}; try { best = JSON.parse(localStorage.getItem('musou-best') || '{}'); } catch {}
   const b = best[W.id] || 0, rec = W.kills > b; if (rec) { best[W.id] = W.kills; try { localStorage.setItem('musou-best', JSON.stringify(best)); } catch {} }
   $('endT').textContent = win ? `大破${lastBoss(was)}` : '敗下陣來'; $('endG').textContent = `第 ${was + 1} 關 ${W.ST.name}`; $('endS').textContent = win ? was === 99 ? '一百關全破，天下歸一！' : `${W.H.name}守住了這片戰場` : W.bossI > 3 ? `差一點就能打倒${lastBoss(was)}` : `撐了 ${mmss(W.t)}，${lastBoss(was)}在 ${mmss(W.slots[3].at)} 登場`;
-  $('endN').replaceChildren(...[['擊敗', W.kills], ['時間', mmss(W.t)], ['等級', W.lv]].map(([a, v]) => { const d = document.createElement('div'), s = document.createElement('small'), q = document.createElement('b'); q.textContent = v; s.textContent = a; d.append(q, s); return d; }));
+  endNums([['擊敗', W.kills], ['時間', mmss(W.t)], ['等級', W.lv]]);
   $('endB').textContent = win ? fast ? old ? `最快通關！比之前快 ${old.t - sec} 秒` : `第一次通關，用了 ${mmss(sec)}` : `最快紀錄 ${mmss(old.t)}（${HEROES[old.h].name}）` : rec ? '新紀錄！' : `${W.H.name}最佳紀錄：擊敗 ${b}`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', win); show('end');
+}
+const endNums = L => $('endN').replaceChildren(...L.map(([a, v]) => { const d = document.createElement('div'), s = document.createElement('small'), q = document.createElement('b'); q.textContent = v; s.textContent = a; d.append(q, s); return d; }));
+const num = v => v.toLocaleString('en-US');
+function endEndless() {
+  const { s, old, rec } = endlessDone(), got = payout(), me = W; sfx(rec ? 'win' : 'lose'); $('endC').textContent = `+${got}`; $('endU').hidden = true; againT = '再來一場'; startUI(); shopUI(); $('endT').textContent = `${num(s)} 分`; $('endG').textContent = '無限模式';
+  $('endS').textContent = W.endless.w ? `${W.H.name}打倒了 ${W.endless.w} 位魔王` : `${W.H.name}撐了 ${mmss(W.t)}`; endNums([['擊敗', W.kills], ['時間', mmss(W.t)], ['等級', W.lv]]);
+  $('endB').textContent = rec ? old ? `新紀錄！比之前多 ${num(s - old.s)} 分` : '第一筆紀錄！' : `最高紀錄 ${num(old.s)} 分`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', rec); show('end');
+  if (rec) sendRank().then(m => { if (m && W === me && mode === 'end') { $('endU').textContent = `排行榜無限第 ${m.rank.endless} 名`; $('endU').hidden = false; } });
 }
 /* ── 永久升級畫面、選關 ── */
 let sure = 0;
@@ -553,7 +590,7 @@ function shopUI() {
   $('perms').replaceChildren(...Object.keys(PERMS).map(k => {
     const p = PERMS[k], l = SAVE.up[k], cap = permCap(k), max = l >= p.top, full = l >= cap, gate = GATES.find(([, v]) => v > l)?.[0], c = permCost(k, l), pc = n => p.txt(+(permVal(k, n) * 100).toFixed(1)), b = document.createElement('button'), mk = (t, c, x) => Object.assign(document.createElement(t), { className: c, textContent: x });
     b.className = 'perm'; b.dataset.k = k; b.disabled = full || c > SAVE.coin; const h = mk('span', 'ph', ''); h.append(mk('span', 'seal jade', p.seal), mk('b', '', p.name), mk('small', '', `${l}／${cap} 級`));
-    const num = v => v.toLocaleString('en-US'), price = mk('span', 'pc', max ? '已滿級' : full ? gate > STAGES.length ? '之後開放' : `通關第 ${gate} 關開放` : c > SAVE.coin ? `${num(c)}・還差 ${num(c - SAVE.coin)}` : ''); if (!b.disabled) price.append('升級', mk('i', 'cash', ''), num(c));
+    const price = mk('span', 'pc', max ? '已滿級' : full ? gate > STAGES.length ? '之後開放' : `通關第 ${gate} 關開放` : c > SAVE.coin ? `${num(c)}・還差 ${num(c - SAVE.coin)}` : ''); if (!b.disabled) price.append('升級', mk('i', 'cash', ''), num(c));
     b.append(h, mk('span', 'pt', max ? pc(l) : l ? pc(l) + ' → ' + pc(l + 1).replace(/^\D+(?=[+\-]?\d)/, '') : pc(1)), price);
     b.onclick = () => { if (SAVE.up[k] >= permCap(k) || SAVE.coin < c) return; SAVE.coin -= c; SAVE.up[k]++; SAVE.peak[k] = Math.max(SAVE.peak[k], SAVE.up[k]); save(); audioOn(); sfx('lv'); sure = 0; shopUI(); document.querySelector(`[data-k=${k}].perm`)?.focus({ preventScroll: true }); }; return b;
   }));
@@ -578,6 +615,49 @@ function recUI() {
   })); $('recL').scrollTop = 0; });
 }
 $('recB').onclick = () => { recUI(); $('rec').hidden = false; }; $('recX').onclick = () => { $('rec').hidden = true; };
+/* ── 排行榜：伺服器在 functions/api/rank.js ──
+   RK = { token 只存在這支手機的鑰匙, name, id, me 伺服器上的我, at 名單什麼時候抓的, data 名單 }。沒加入（沒有 token）就只讀名單、不上傳 */
+const RKEY = 'musou-rank', FRESH = 6e5; let RK = {}, rkTab = 'stage', rkMsg = '', rkBusy = false, rkSure = 0, rkEdit = false;
+try { RK = JSON.parse(localStorage.getItem(RKEY) || '{}') || {}; } catch {}
+const saveRk = () => { try { localStorage.setItem(RKEY, JSON.stringify(RK)); return true; } catch { return false; } };
+const RKERR = { name: '暱稱要 1～8 個字', word: '這個暱稱不能用，換一個', score: '這筆成績沒有通過檢查，請聯絡咖哩', slow: '太快了，等幾秒再試', busy: '現在加入的人太多，等一分鐘再試', off: '排行榜還沒開放' };
+async function api(method, o) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
+  try { const r = await fetch('api/rank' + (method === 'GET' && RK.id ? `?me=${RK.id}` : ''), { method, signal: c.signal, ...(o && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }) }), d = await r.json().catch(() => ({ err: 'off' })); return r.ok ? d : { err: d.err || 'server' }; } catch { return { err: 'net' }; } finally { clearTimeout(t); }
+}
+// 目前最好的成績。舊玩家可能有打通但沒留下時間，時間算 9999，畫面上不顯示
+function myBest() { let n = opened() - 1; SAVE.clear.forEach((c, i) => { if (c && i < STAGES.length) n = Math.max(n, i + 1); }); const c = SAVE.clear[n - 1], e = SAVE.endless; return { stage: n, sec: n ? c ? Math.max(190, c.t) : 9999 : 0, sh: c?.h || '', score: e?.s || 0, wave: e?.w || 0, et: e?.t || 0, eh: e?.h || '' }; }
+const better = () => { const b = myBest(), m = RK.me; return !m || b.stage > m.stage || (b.stage === m.stage && b.sec < m.sec) || b.score > m.score; };
+// 破紀錄才上傳；沒加入、沒進步就不連線。失敗的話下次破紀錄或打開排行榜會再送
+let sending = null;
+function sendRank(name) { if (!RK.token || (!name && !better())) return Promise.resolve(null); return sending ||= api('POST', { token: RK.token, name: name || RK.name, ...myBest() }).then(d => { if (d.err) { rkMsg = name ? RKERR[d.err] || '連不上排行榜，等一下再試' : ''; return null; } RK.me = d.me; RK.id = d.me.id; RK.name = d.me.name; putMe(); saveRk(); return d.me; }).finally(() => { sending = null; if (!$('rank').hidden) rankUI(); }); }
+// 自己的新成績馬上放進手上的名單，不用等下一次更新
+function putMe() { const m = RK.me, D = RK.data; if (!D) return; for (const [k, v, f] of [['stage', m.stage, (a, b) => b.stage - a.stage || a.sec - b.sec], ['endless', m.score, (a, b) => b.score - a.score]]) { D[k] = D[k].filter(x => x.id !== m.id); if (v) D[k] = [...D[k], m].sort(f).slice(0, 100); } }
+async function openRank() {
+  rkMsg = ''; rkSure = 0; rkEdit = false; $('rank').hidden = false; rankUI(); if (RK.token) await sendRank(); if (RK.data && Date.now() - RK.at < FRESH && RK.at <= Date.now()) return;
+  rkBusy = true; rankUI(); const d = await api('GET'); rkBusy = false; if (d.err) rkMsg = RKERR[d.err] || '連不上排行榜，檢查網路後再打開一次'; else { RK.data = { stage: d.stage, endless: d.endless, n: d.n }; RK.at = Date.now(); if (d.me) { RK.me = d.me; putMe(); } saveRk(); } rankUI();
+}
+function rankUI() {
+  const st = rkTab === 'stage', L = RK.data?.[rkTab] || [], on = !!RK.token && !!RK.me, m = RK.me; for (const b of $('rkT').children) b.setAttribute('aria-selected', b.dataset.t === rkTab);
+  $('rkN').textContent = rkBusy ? '讀取中' : RK.data ? `${st ? '比最高關卡，同一關比誰快' : '比最高分'}・名單每 10 分鐘更新` : rkMsg || '';
+  $('rkL').replaceChildren(...(L.length ? L.map((p, i) => {
+    const h = st ? p.sh : p.eh, ok = Object.hasOwn(HEROES, h), r = el('li', on && p.id === m.id ? 'rec me' : 'rec', '', el('span', `seal s${i + 1}`, i + 1), el('span', 'rt', '', el('b', '', p.name), el('small', '', ok ? HEROES[h].name : '')), el('span', 'rw', '', el('b', '', st ? `第 ${p.stage} 關` : num(p.score)), el('small', '', st ? p.sec < 9999 ? mmss(p.sec) : '' : `打倒 ${p.wave} 位魔王`)));
+    if (ok) { const f = new Image(); f.src = `assets/${h}_face.webp`; f.alt = ''; r.append(f); } return r;
+  }) : [el('li', 'none', rkBusy ? '讀取名單中' : RK.data ? '還沒有人上榜，來當第一名' : rkMsg)]));
+  const at = on ? L.findIndex(p => p.id === m.id) + 1 || m.rank?.[rkTab] : 0, has = (b => b.stage || b.score)(myBest());
+  $('rkMe').hidden = !on || rkEdit; $('rkJoin').hidden = on && !rkEdit; $('rkMeN').textContent = on ? m.name : ''; $('rkMeR').textContent = !on ? '' : at ? `第 ${at} 名・${st ? `第 ${m.stage} 關` : `${num(m.score)} 分`}` : st ? '還沒通過第 1 關' : '還沒玩過無限模式';
+  $('rkOut').textContent = rkSure ? '確定退出' : '退出'; $('rkGo').textContent = on ? '改名' : '加入排行榜'; $('rkGo').disabled = !!sending || !has; $('rkName').disabled = !has;
+  $('rkP').textContent = rkMsg && RK.data ? rkMsg : on ? '最多 8 個字' : has ? '會公開暱稱、最高關卡和時間、無限模式分數、用的主角。不用註冊，隨時可以退出。' : '先通過第 1 關，或玩一場無限模式，就能加入。'; $('rkP').classList.toggle('bad', !!rkMsg && !!RK.data);
+}
+for (const b of $('rkT').children) b.onclick = () => { rkTab = b.dataset.t; rankUI(); $('rkL').scrollTop = 0; };
+$('rankB').onclick = openRank; $('rankX').onclick = () => { $('rank').hidden = true; };
+$('rkJoin').onsubmit = async e => {
+  e.preventDefault(); const v = $('rkName').value.replace(/\s+/g, ' ').trim(); if (!v || [...v].length > 8) { rkMsg = RKERR.name; return rankUI(); } const fresh = !RK.token;
+  if (fresh) { RK.token = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); if (!saveRk()) { delete RK.token; rkMsg = '這個瀏覽器不能存檔，沒辦法加入'; return rankUI(); } }   // 先存鑰匙再上傳，斷線重試才不會變成兩個人
+  rkMsg = ''; await sending; const p = sendRank(v); rankUI(); if (await p) { rkEdit = false; $('rkName').blur(); sfx('chest'); tip(fresh ? '已加入排行榜' : '已改名'); } rankUI();
+};
+$('rkRe').onclick = () => { rkEdit = true; rkMsg = ''; $('rkName').value = RK.name; rankUI(); $('rkName').focus(); };
+$('rkOut').onclick = async () => { if (!rkSure) { rkSure = 1; return rankUI(); } rkSure = 0; const d = await api('DELETE', { token: RK.token }); if (d.err) tip('連不上，等一下再試'); else { const id = RK.id, D = RK.data; if (D) for (const k of ['stage', 'endless']) D[k] = D[k].filter(p => p.id !== id); RK = { data: D, at: RK.at }; saveRk(); $('rkName').value = ''; tip('已退出，紀錄已刪除'); } rankUI(); };
 let found = null; const lvSum = u => Object.values(u).reduce((a, b) => a + b, 0), sumUp = d => `銅錢 ${d.coin.toLocaleString('en-US')}、解鎖到第 ${opened(d.open)} 關、強化共 ${lvSum(d.up)} 級`;
 function openCode() { found = null; $('codeOut').value = saveCode(); $('codeNow').textContent = sumUp(SAVE); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeLoad').disabled = true; $('codeCopy').textContent = '複製存檔碼'; $('code').hidden = false; }
 const el = (t, c, x, ...kids) => { const e = Object.assign(document.createElement(t), { className: c || '', textContent: x || '' }); e.append(...kids); return e; };
@@ -597,7 +677,7 @@ $('stX').onclick = () => { $('stages').hidden = true; };
 // 說明與更新紀錄：文字都在 data.js 的 GUIDE、NEWS
 const para = ([h, t]) => el('div', 'gd', '', el('b', '', h), el('p', '', t));
 function helpUI(t) {
-  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.t === t);
+  for (const b of document.querySelectorAll('#help .tabs button')) b.setAttribute('aria-selected', b.dataset.t === t);
   const lock = k => { const n = UPS[k].at; return n && !unlocked(k) ? n > STAGES.length ? '（之後開放）' : `（通關第 ${n} 關解鎖）` : ''; };
   const row = k => { const u = UPS[k], E = EVO[k], no = lock(k), d = el('div', '', '', el('b', '', u.name), el('small', 'lk', no), el('p', '', u.txt(0))), c = no ? 'gd gs off' : 'gd gs'; if (!E) return el('div', c, '', pic(k), d); return el('div', c, '', pic(k), d, pic('+' + k), el('div', '', '', el('b', 'evn', E.name), el('small', 'mixr', '', '練滿 5 級＋', pic(E.need), UPS[E.need].name), el('p', '', E.txt))); };
   const part = (h, s, kind) => [el('h3', '', h, el('small', '', s)), ...Object.keys(UPS).filter(k => UPS[k].kind === kind).map(row)];
@@ -608,7 +688,7 @@ function helpUI(t) {
     return el('div', 'gd gs', '', c, el('div', '', '', el('b', '', n), el('small', 'lk', at ? `第 ${at} 關起` : '每關都有'), el('p', '', a), el('p', 'how', '對付：' + b))); }); };
   $('helpL').replaceChildren(...t === 'foe' ? foes() : t === 'move' ? [...part('招式', `　每場最多帶 ${MOVE_MAX} 種，最高 5 級`, '招式'), ...part('體質', '　學 1 級就能拿來合體', '體質'), ...crews()] : GUIDE[t].map(para)); $('helpL').scrollTop = 0;
 }
-for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => helpUI(b.dataset.t);
+for (const b of document.querySelectorAll('#help .tabs button')) b.onclick = () => helpUI(b.dataset.t);
 $('helpB').onclick = () => { $('help').hidden = false; helpUI('play'); }; $('helpX').onclick = () => { $('help').hidden = true; };
 $('newsB').onclick = () => { $('newsL').replaceChildren(...NEWS.map(([v, d, L]) => el('div', 'gd', '', el('small', '', d), el('b', '', `版本 ${v}`), el('ul', '', '', ...L.map(x => el('li', '', x)))))); $('news').hidden = false; $('newsL').scrollTop = 0; }; $('newsX').onclick = () => { $('news').hidden = true; };
 $('payA').href = LINKS.pay; $('askT').textContent = LINKS.mail;
@@ -652,7 +732,7 @@ $('codeCopy').onclick = async () => {
   $('codeCopy').textContent = ok ? '已複製，貼到備忘錄或 LINE' : '請長按上面的字複製';
 };
 $('codeIn').oninput = () => { const v = $('codeIn').value.trim(); found = v ? readCode(v) : null; $('codeLoad').disabled = !found; $('codeMsg').textContent = !v ? '' : found ? `找到存檔：${sumUp(found)}。讀取後會蓋掉目前進度` : '這串存檔碼不完整，請整串重新複製'; $('codeMsg').classList.toggle('bad', !!v && !found); };
-$('codeLoad').onclick = () => { if (!found) return; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} sfx('chest'); title(); openCode(); showGot('已讀取存檔', '進度已經換成這份存檔'); };
+$('codeLoad').onclick = () => { if (!found) return; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; SAVE.endless = found.endless; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} sfx('chest'); title(); openCode(); showGot('已讀取存檔', '進度已經換成這份存檔'); };
 const SCREENS = ['title', 'pick', 'chest', 'pause', 'end']; function show(id) { SCREENS.forEach(s => { $(s).hidden = s !== id; }); $('hud').hidden = id === 'title'; }
 
 /* ── 畫面 ── */
@@ -788,7 +868,7 @@ function bossHud() {
 }
 function hud(force) {
   $('xp').style.transform = `scaleX(${clamp(W.xp / xpNeed(W.lv), 0, 1)})`; $('hp').style.transform = `scaleX(${W.hp / W.max})`; $('ult').style.setProperty('--p', W.ult * 360 + 'deg'); $('ult').classList.toggle('full', W.ult >= 1);
-  const xpP = Math.floor(clamp(W.xp / xpNeed(W.lv), 0, 1) * 100), k = [W.lv, xpP, Math.ceil(W.hp), W.t | 0, W.kills, W.boss?.boss, W.boss?.woke && !W.morph].join(); if (k !== hudKey || force) { hudKey = k; if (+$('lv').textContent < W.lv && W.lv > 1) { $('lvB').classList.remove('up'); void $('lvB').offsetWidth; $('lvB').classList.add('up'); } $('lv').textContent = W.lv; $('xpT').textContent = `經驗 ${xpP}%`; $('hpT').textContent = `${Math.min(Math.ceil(W.hp), Math.round(W.max))}／${Math.round(W.max)}`; $('time').textContent = mmss(W.t); $('kills').textContent = W.kills; $('nowSt').textContent = `第 ${W.si + 1} 關`; }
+  const xpP = Math.floor(clamp(W.xp / xpNeed(W.lv), 0, 1) * 100), k = [W.lv, xpP, Math.ceil(W.hp), W.t | 0, W.kills, W.boss?.boss, W.boss?.woke && !W.morph].join(); if (k !== hudKey || force) { hudKey = k; if (+$('lv').textContent < W.lv && W.lv > 1) { $('lvB').classList.remove('up'); void $('lvB').offsetWidth; $('lvB').classList.add('up'); } $('lv').textContent = W.lv; $('xpT').textContent = `經驗 ${xpP}%`; $('hpT').textContent = `${Math.min(Math.ceil(W.hp), Math.round(W.max))}／${Math.round(W.max)}`; $('time').textContent = mmss(W.t); $('kills').textContent = W.endless ? `${num(scoreOf(W))} 分` : W.kills; $('nowSt').textContent = W.endless ? `第 ${W.endless.w + 1} 波` : `第 ${W.si + 1} 關`; }
   bossHud();
   if (force) $('own').replaceChildren(...Object.keys(W.up).map(k => { const s = document.createElement('span'); s.className = 'own'; const n = document.createElement('em'); n.textContent = lvl(k); s.append(icon(k), n); s.title = evo(k) ? EVO[k].name : nameOf(k); return s; }));
 }
@@ -801,7 +881,7 @@ for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e
 addEventListener('keydown', e => { keys[e.code] = true; if (mode === 'play') { if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'Space') castUlt(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); } else if (mode === 'pick' && /^Digit[123]$/.test(e.code)) $('cards').children[e.code[5] - 1]?.click(); else if (mode === 'pause' && e.code === 'Escape') resume(); });
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; stick.on = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); ac?.suspend().catch(() => {}); } else if (ac) audioOn(); });
-document.addEventListener('click', audioOn, true);   // 瀏覽器規定要先點一下畫面才能出聲，所以首頁音樂從第一次點擊開始；從 LINE 切回來沒聲音時也靠這個接回 document.addEventListener('contextmenu', e => { if (!e.target.closest?.('textarea')) e.preventDefault(); });
+document.addEventListener('click', audioOn, true);   // 瀏覽器規定要先點一下畫面才能出聲，所以首頁音樂從第一次點擊開始；從 LINE 切回來沒聲音時也靠這個接回 document.addEventListener('contextmenu', e => { if (!e.target.closest?.('textarea,input')) e.preventDefault(); });
 function input() { if (stick.on) return [stick.mx, stick.my]; const x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0); return [x, y]; }
 function pause() { if (mode !== 'play') return; mode = 'pause'; stick.on = false; const L = Object.keys(EVO).filter(lvl);
   $('evoL').replaceChildren(...L.map(k => { const E = EVO[k], d = document.createElement('div'), t = document.createElement('span'), done = evo(k); t.textContent = done ? '已合體' : `${UPS[k].name} ${lvl(k)}／5${lvl(k) > 4 ? ' ✓' : ''}＋${UPS[E.need].name}${lvl(E.need) ? ' ✓' : ''}`; d.append(Object.assign(document.createElement('b'), { textContent: E.name }), t); d.className = done || evoReady(k) ? 'ok' : ''; return d; })); $('evoL').hidden = !L.length; show('pause'); }
@@ -815,9 +895,9 @@ function drawUlt(id) {
   drawHero(c, id, act, m[act].n * .55, 120, 218, 172, -1); c.restore();
 }
 let noteT = 0; const note = t => { clearTimeout(noteT); $('tip').textContent = t; $('tip').hidden = false; noteT = setTimeout(() => { $('tip').hidden = true; }, 4500); };   // 戰鬥中的一行提示
-const start = id => { audioOn(); newGame(id); loadFx(stageFxs(W.si)); Object.assign(ART, W.si ? buildStage(W.ST.art, W.ST.mob) : HOME); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); note(W.ez ? `敵軍疲憊：血量和傷害 −${Math.round(W.ez * 100)}%` : W.T.tip || '按住畫面拖曳移動，攻擊會自動打'); };
-const title = () => { Object.assign(ART, HOME); payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(mystery ? null : hero); };
-$('start').onclick = () => { start(hero); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id); for (const b of document.querySelectorAll('.home')) b.onclick = title;
+const start = (id, endless) => { audioOn(); newGame(id, endless); $('killT').textContent = endless ? '' : '擊敗 '; loadFx(stageFxs(W.si)); Object.assign(ART, endless ? buildStage(W.ST.art, ENDLESS.mobs) : W.si ? buildStage(W.ST.art, W.ST.mob) : HOME); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); note(W.ez ? `敵軍疲憊：血量和傷害 −${Math.round(W.ez * 100)}%` : W.T.tip || '按住畫面拖曳移動，攻擊會自動打'); };
+const title = () => { Object.assign(ART, HOME); if (W?.endless) { if (endlessDone().rec) sendRank(); } payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(mystery ? null : hero); };
+for (const [k, e] of [['start', false], ['startE', true]]) $(k).onclick = () => { start(hero, e); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id, !!W.endless); for (const b of document.querySelectorAll('.home')) b.onclick = title;
 const muteUI = () => { for (const b of document.querySelectorAll('.mute')) { if (b.classList.contains('ico')) { b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? '開啟聲音' : '關閉聲音'); } else b.textContent = muted ? '聲音：關' : '聲音：開'; } if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
 function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，進場才揭曉
   mystery = !id; if (mystery) { const L = Object.keys(HEROES).filter(k => k !== hero); id = L[Math.random() * L.length | 0]; }
@@ -867,11 +947,11 @@ const extras = i => { const s = STAGES[i], b = s.boss[3]; return [...(s.ally || 
 const heroFxs = id => [HFX[id].hit, HFX[id].ult, HFX[id].loop?.[0]], stageFxs = i => { const s = STAGES[i], c = CHAPTERS[chOf(i)].crew; return [...[...s.boss, ...(s.ally || []).filter(Boolean)].flatMap(b => { const E = EL[BOSSES[b].el]; return [E.b, E.hit, E.big, E.burn, ...BOSSES[b].moves]; }), ...(s.fin?.moves || []), ...c.slice(1, 4).flatMap(a => [EL[who(a).el].hit, EL[who(a).el].big]), c[5], ...(s.type === 'awake' ? ['sflame', 'dark', 'hands', 'gslam', ...AWAKE[s.boss[3]].fx] : []), ...(cleared(10) ? ['wave'] : []), ...(cleared(30) ? ['thorns'] : []), ...(cleared(40) ? ['plasma'] : []), ...(cleared(70) ? ['star'] : [])]; };
 const COMMON = 'ice freeze quake excl stunned poof portal beam chest collect bigboom rune hole meteor puddle espike sunburst acid gslam scythe hpillar leaf thunder pillar snow lance confetti firework charmed'.split(' ');
 const sheets = id => Object.keys(META.art[id]).map(a => `${id}_${a}`), loaded = id => sheets(id).every(f => IMG[f]), waits = {};
-function loadHero(id) { loadFx(heroFxs(id)); return waits[id] ||= Promise.all(sheets(id).map(loadImg)).catch(() => { delete waits[id]; if (hero === id) $('start').textContent = '載入失敗，再點一次角色'; return new Promise(() => {}); }); }
+function loadHero(id) { loadFx(heroFxs(id)); return waits[id] ||= Promise.all(sheets(id).map(loadImg)).catch(() => { delete waits[id]; if (hero === id) $('startT').textContent = '載入失敗，再點一次角色'; return new Promise(() => {}); }); }
 // 每關的魔王圖選到那關才載入，沒網路就每 3 秒重試
 let againT = '再來一場'; const stWait = {}, stageOk = i => needs(i).every(k => IMG[k]);
 const loadStage = i => stWait[i] ||= (async () => { await 0; loadFx(stageFxs(i)); while (!stageOk(i)) { try { await Promise.all(needs(i).map(loadImg)); } catch { await new Promise(r => setTimeout(r, 3000)); } } startUI(); for (const f of extras(i)) loadImg(f).catch(() => {}); })();
-function startUI() { loadStage(SAVE.stage); const st = stageOk(SAVE.stage), ok = st && loaded(hero); $('start').disabled = !ok; $('start').textContent = ok ? '出陣' : '準備中'; $('again').disabled = !st; $('again').textContent = st ? againT : '準備中'; }
+function startUI() { loadStage(SAVE.stage); const st = stageOk(SAVE.stage), ok = st && loaded(hero); $('start').disabled = $('startE').disabled = !ok; $('startT').textContent = ok ? '通關模式' : '準備中'; $('startN').textContent = ok ? '無限模式' : '準備中'; $('startS').textContent = SAVE.endless ? `最高 ${num(SAVE.endless.s)} 分` : '能撐多久？'; $('again').disabled = !st; $('again').textContent = st ? againT : '準備中'; }
 const files = [...sheets(hero), ...needs(SAVE.stage), ...'spin bolt fire ice arrow cleave quake smite claw crit dark heal lvup boom tornado fireball double'.split(' ').map(k => 'fx_' + k)]; let done = 0;   // 開場只載共用圖和第一位主角，其他人選到才載
 Promise.all(files.map(f => loadImg(f).then(() => { $('bar').style.transform = `scaleX(${++done / files.length})`; }))).then(() => { ART = Object.assign(buildArt(), HOME = buildStage(STAGES[0].art)); $('load').remove(); title(); loadFx(COMMON); requestAnimationFrame(loop); }, () => { $('loadT').textContent = '圖片載入失敗，請重新整理頁面'; });
 // 自動更新：從主畫面開的遊戲不會自己換新版，所以開啟、切回來、每 5 分鐘各問一次網站上的 index.html。
@@ -894,5 +974,5 @@ if (VER) {
   document.addEventListener('visibilitychange', checkVer); addEventListener('pageshow', checkVer); setInterval(checkVer, 3e5); checkVer();
   if (tried() === VER) { try { sessionStorage.setItem(UPD, VER + .5); } catch {} tip('已更新到最新版'); }
 }
-window.__musou = { deal, addBoss, hurt, kill, IMG, loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
+window.__musou = { rank: () => RK, openRank, sendRank, scoreOf, deal, addBoss, hurt, kill, IMG, loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
 }
