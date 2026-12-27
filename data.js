@@ -28,6 +28,8 @@ const HEROES = {
     hp: 150, spd: 114, cd: 0.7, dmg: 24, range: 310, crit: 0.08, size: 82, atk: { k: 'shot', art: 'cup', v: 300, r: 13, pierce: 1, push: 40, burst: 56, slow: 2 }, ultK: 'shield' },
   heart: { name: 'EN', role: '近戰・全方位', desc: '棒棒糖掃一整圈，打倒敵人常掉糖果補血', ult: '甜蜜重擊', ultDesc: '周圍敵人被迷住五秒不動，受到的傷害加倍',
     hp: 190, spd: 120, cd: 0.72, dmg: 29, range: 118, crit: 0.1, size: 82, candy: 0.035, atk: { k: 'spin', push: 150 }, ultK: 'charm' },
+  bian: { name: '彼岸', role: '近戰・開花', desc: '砍中的敵人會種下彼岸花，倒下時花炸開傷到旁邊', ult: '彼岸花海', ultDesc: '開出一片花海，敵人變慢又受傷，最後一刀收割血少的',
+    hp: 165, spd: 130, cd: 0.54, dmg: 26, range: 112, crit: 0.18, size: 80, atk: { k: 'melee', fx: 'claw', lily: 4 }, ultK: 'lily' },
 };
 const LINEUP = [...new Set(['dabao', 'joy', 'shark', ...Object.keys(HEROES)])];   // 首頁顯示順序，第一位是開場預設
 const ENEMIES = {
@@ -388,6 +390,7 @@ const HFX = {
   xiaoni:   { hit: 'pow',    ult: 'nuke',   r: 260, t: 2 },
   xuejie:   { hit: 'splash', ult: 'geyser', r: 120, t: 1.2, loop: ['worb', 150, -38, 1] },
   heart:    { hit: 'collect', ult: 'firework', r: 230, t: 1.3, loop: ['charmed', 70, 62, 1] },
+  bian:     { hit: 'cleave', ult: 'cleave', r: 120, t: .6 },
 };
 
 // ── 首頁「說明」：[標題, 內文]。招式頁由 UPS、EVO 自動產生，不用另外改 ──
@@ -453,6 +456,7 @@ const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com',
 
 // ── 首頁「更新」：最新的放最上面 ──
 const NEWS = [
+  ['1.51', '12/27', ['新主角「彼岸」登場：砍中的敵人會長出彼岸花，倒下就炸開', '彼岸的大招「彼岸花海」：一整片敵人變慢又受傷，最後一刀收割', '彼岸站著不動時，會拿花出來聞，結果打了個大噴嚏']],
   ['1.50', '12/27', ['周瑜換成全身新動作：站著不動會陶醉聽琴，聽到彈錯馬上回頭瞪人']],
   ['1.49', '12/27', ['張角、劉備、關羽、張飛、曹操換成全身新動作，停下來各演一段小劇場', '冥狼司馬懿、海神孫權、冰龍趙雲有攻擊動畫了，放完大招還會露出可愛的一面', '試試看：站著不動，看劉備被打雷嚇掉筷子、張飛穿針線穿到哭']],
   ['1.48', '12/27', ['戰鬥畫面右上角的擊敗數上方，加上目前是第幾關']],

@@ -23,7 +23,7 @@
 
 特效共 91 組，多數來自 pixelfx（244 種，MIT）。`EL` 是魔王屬性用的特效，`HFX` 是每位主角用的特效。`v_` 開頭的 17 組（11 組覺醒魔王大招、6 組範圍招式，對照表是 `game.js` 的 `FLAT`）由 00GameDevs VFX Library（3D，MIT）拍成連續圖。想加新的：在 pixelfx 跑 `node tools/sheets.mjs <分類/名稱>`，裁成 `assets/fx_<名稱>.webp`，再到 `meta.js` 的 `fx` 登記影格。選到主角或關卡才載入需要的圖。
 
-主角共 13 位，圖選到才載入。加新主角：把走路和攻擊動畫圖放進 `assets/`，在 `meta.js` 登記格子，再到 `data.js` 的 `HEROES` 加一筆。
+主角共 14 位，圖選到才載入。加新主角：把走路和攻擊動畫圖放進 `assets/`，在 `meta.js` 登記格子，再到 `data.js` 的 `HEROES` 加一筆。
 
 永久升級（`PERMS`）、關卡倍率（`STAGES`）和銅錢算法（`runCoin`）都在 `data.js`；強化上限跟著通關進度走（`GATES`）。存檔在玩家瀏覽器的 localStorage（`musou-save2`；舊鍵 `musou-save` 第一次會搬過來並保留）。
 
