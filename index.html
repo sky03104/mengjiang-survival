@@ -99,7 +99,7 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 .bar{position:relative;flex:1;height:20px;border-radius:10px;background:#2f1d14cc;overflow:hidden;box-shadow:0 0 0 2px #2f1d14}
 .bar i{display:block;height:100%;transform-origin:0 0;background:#62b84a}.bar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;line-height:1;text-shadow:0 1px 2px #000}
 #time{font-weight:900;font-size:25px;line-height:36px;text-shadow:0 2px 0 var(--ink),0 0 6px #0008;font-variant-numeric:tabular-nums}
-.right{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-weight:700;font-size:15px;text-shadow:0 1px 3px #000}
+.right{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-weight:700;font-size:15px;line-height:20px;text-align:right;white-space:nowrap;text-shadow:0 1px 3px #000}#nowSt{display:block;font-weight:900;color:#ffdc7a}
 #pauseB{pointer-events:auto;width:44px;height:44px;border-radius:12px;background:#2f1d14bb;display:flex;justify-content:center;align-items:center;gap:5px}#pauseB i{width:5px;height:17px;background:#fff;border-radius:2px}
 #own{display:flex;flex-wrap:wrap;gap:5px;padding:0 10px;max-width:280px}.own{position:relative;width:32px;height:32px}.own .seal,.own .pic,.own .mv{width:32px;height:32px;font-size:17px;border-radius:8px}.own em{position:absolute;right:-3px;bottom:-4px;font:900 13px/15px "Noto Sans TC",sans-serif;min-width:15px;text-align:center;background:var(--ink);border-radius:5px}
 #boss{margin:8px auto 0;width:min(88%,440px);text-align:center}#boss b{font:900 19px "Noto Serif TC",serif;text-shadow:0 2px 0 var(--ink),0 0 8px #000}#boss .bar{height:15px}#boss .bar i{background:var(--red)}#boss .awk .bar i{background:#9b4be0}#boss .awk b{color:#ffd778}#boss:not([hidden]){display:flex;gap:12px}#boss>div{flex:1}#boss:has(>div+div:not([hidden])) b{font-size:17px;white-space:nowrap}
@@ -193,7 +193,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <div class="top">
     <div class="hp"><div id="lvB"><small>等級</small><span id="lv">1</span></div><div><div class="bar"><i id="hp"></i><span id="hpT"></span></div><div id="xpB"><div id="xp"></div><span id="xpT"></span></div></div></div>
     <div id="time">0:00</div>
-    <div class="right"><span>擊敗 <span id="kills">0</span></span><button id="pauseB" aria-label="暫停"><i></i><i></i></button></div>
+    <div class="right"><span><b id="nowSt">第 1 關</b>擊敗 <span id="kills">0</span></span><button id="pauseB" aria-label="暫停"><i></i><i></i></button></div>
   </div>
   <div id="own"></div>
   <div id="boss" hidden><div><b></b><div class="bar"><i></i></div></div><div hidden><b></b><div class="bar"><i></i></div></div></div>
@@ -235,6 +235,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <dl><div><dt>關卡</dt><dd id="gotS"></dd></div><div><dt>銅錢</dt><dd id="gotC"></dd></div><div><dt>永久強化</dt><dd id="gotU"></dd></div></dl>
   <button id="gotX" class="big">開始玩</button></div></section>
 <div id="load"><h1><img src="assets/logo.svg?v=1" width="887" height="306" alt="萌將生存"></h1><img src="assets/crew.webp" alt=""><div class="ld"><i><b id="bar"></b></i><span id="loadT">載入中</span><small>版權所有 © 咖哩AI個人工作室</small></div></div>
-<script src="meta.js?v=60"></script><script src="data.js?v=60"></script><script src="art.js?v=60"></script><script src="game.js?v=60"></script>
+<script src="meta.js?v=61"></script><script src="data.js?v=61"></script><script src="art.js?v=61"></script><script src="game.js?v=61"></script>
 </body>
 </html>
