@@ -275,7 +275,7 @@ function skills(dt) {
   W.allies.forEach((A, i) => {
     const s = [-1, 1, 0][i], tx = W.x + s * 62 - (s ? 0 : W.face * 20), ty = W.y + (s ? 26 : -44), dx = tx - A.x, dy = ty - A.y, d = Math.hypot(dx, dy), v = Math.min(d, Math.max(60, d * 5) * dt);
     A.go = d > 7; if (d > 1) { A.x += dx / d * v; A.y += dy / d * v; } if (d > 400) { A.x = tx; A.y = ty; } if (A.go && Math.abs(dx) > 4) A.face = dx > 0 ? 1 : -1;
-    A.ph += dt * (A.go ? 11 : 3); A.act = Math.max(0, A.act - dt); if (A.show > 0) A.show -= dt; const l = lvl(A.k);
+    A.ph += dt * (A.go ? 11 : 3); A.act = Math.max(0, A.act - dt); if (A.show > 0) A.show -= dt; A.rest = A.go ? 0 : (A.rest || 0) + dt; const l = lvl(A.k);
     const E = EL[who(A.id).el];
     if (A.k === 'aid' && ready('aid', 5.5 * h, dt)) { heal(4 + l * 3 * am); fx('heal', W.x, W.y, .8, { sp: 1.6, foot: true }); A.act = .35; const e = near(A.x, A.y, 260); if (e) { fxR(l > 2 ? E.big : E.hit, e.x, e.y, 62, l > 2 ? .9 : .6); blast(e.x, e.y, 62, (32 + l * 15) * am, 80, { stun: .4 }); } }
     if (A.k === 'cut' && (W.cd.cut = (W.cd.cut ?? .5) - dt) <= 0) { const e = near(A.x, A.y, 135); if (e) { W.cd.cut = 1.9 * h; A.act = .3; A.face = e.x > A.x ? 1 : -1; const r = 58 + l * 7; fx('cleave', e.x - A.face * 26, e.y, A.face * r / 58, { sy: r / 58, sp: 2 }); if (l > 2) fxR(E.big, e.x, e.y + 8, r, .5); blast(e.x, e.y, r, (30 + l * 16) * am, 150); } }
@@ -667,17 +667,19 @@ function drawBonds() {
   }
 }
 // 十六格動作表（<id>_act）：0～3 攻擊、4～7 走路、8～13 待機、14～15 技能。有這張就全身動作都用它，META 的 f 是每格 [x, y, 寬, 高, 腳下中心 x, y]
-const walkF = t => 4 + (t * 6 & 3), idleF = t => 8 + (t * 4 | 0) % 6;
-function actFrame(e) {
-  if (e.act === 'morph') return 8; if (e.show > 0) return e.show > .45 ? 14 : 15; if (e.act === 'dash') return 2;
-  if (e.act === 'walk') { if (e.swing > 0) { const p = 1 - e.swing / SWING; return e.cast ? 15 : p < .65 ? 2 : 3; } return e.still ? idleF(W.t) : walkF(e.ph / 7); }
+// a 是攻擊六格的格號（跟舊的六格攻擊圖合併時才有）；i 是待機小劇場播哪幾格，每格約半秒；沒有 i 就是呼吸
+const walkF = t => 4 + (t * 6 & 3), idleF = (m, t) => m.i ? m.i[(t * 1.9 | 0) % m.i.length] : 8 + (t * 4 | 0) % 6;
+function actFrame(e, m) {
+  if (e.act === 'morph') return 0; if (e.show > 0) return e.show > .45 ? 14 : 15; if (m.a && !(e.cast && e.act !== 'dash')) { const f = atk6(e); if (f >= 0) return m.a[f]; } if (e.act === 'dash') return 2;
+  if (e.act === 'walk') { if (e.swing > 0) { const p = 1 - e.swing / SWING; return e.cast ? 15 : p < .65 ? 2 : 3; } return e.still ? idleF(m, W.t) : walkF(e.ph / 7); }
   if (e.cast) return e.act === 'hold' || e.act === 'spin2' ? 15 : 14; const p = e.tele ? 1 - e.at / e.tele.T : 1; return p < .25 ? 0 : 1;
 }
-const allyFrame = A => A.show > 0 ? A.show > .45 ? 14 : 15 : A.act > 0 ? A.act > .27 ? 1 : A.act > .08 ? 2 : 3 : A.go ? walkF(A.ph / 11) : idleF(W.t);
+const allyFrame = (A, m) => A.show > 0 ? A.show > .45 ? 14 : 15 : A.act > 0 && m.a ? m.a[2 + Math.min(3, (1 - A.act / .35) * 4 | 0)] : A.act > 0 ? A.act > .27 ? 1 : A.act > .08 ? 2 : 3 : A.go ? walkF(A.ph / 11) : idleF(m, A.rest);
 function drawAct(id, i, h, fl) { const m = META.art[id += '_act'], k = h / m.b, im = IMG[id], [x, y, w, H, ox, oy] = m.f[i], put = q => g.drawImage(q, x, y, w, H, -ox * k, -oy * k, w * k, H * k); put(im); if (fl) { g.globalAlpha = .5; put(WHITE[id] ||= whiteOf(im)); g.globalAlpha = 1; } }
 // 攻擊動畫（<id>_atk，六格）：蓄力 1～3 格、打出去 4～6 格。回傳第幾格，沒在出招或沒有圖回傳 -1
-function atkFrame(e) {
-  if (!IMG[(e.img || e.boss) + '_atk'] || e.act === 'morph') return -1; if (e.act === 'dash') return 3; if (e.act === 'spin2' || e.act === 'hold') return 3 + (W.t * 7 & 1);
+const atkFrame = e => !IMG[(e.img || e.boss) + '_atk'] || e.act === 'morph' ? -1 : atk6(e);
+function atk6(e) {
+  if (e.act === 'dash') return 3; if (e.act === 'spin2' || e.act === 'hold') return 3 + (W.t * 7 & 1);
   if (e.act !== 'walk') { const p = e.tele ? 1 - e.at / e.tele.T : 1; return p < .2 ? 0 : p < .55 ? 1 : 2; }
   return e.swing > 0 ? 3 + Math.min(2, (1 - e.swing / SWING) * 3 | 0) : -1;
 }
@@ -686,7 +688,7 @@ function drawFoe(e, gh) {
   const fl = e.flash > 0; g.save(); g.translate(e.x + (gh ? gh.dx * gh.t : 0), e.y); if (gh) { const k = gh.t / .45; g.globalAlpha = 1 - k; g.translate(0, -Math.sin(k * 3.14) * 16); g.rotate(gh.dir * k * 1.5); }
   if (e.boss) {
     if (e.act === 'morph' && drawMorph(e)) { g.restore(); return; }
-    const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); if (IMG[id + '_act']) { drawAct(id, gh ? 8 : actFrame(e), h, fl); g.restore(); return; } const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(id, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
+    const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); if (IMG[id + '_act']) { drawAct(id, gh ? 0 : actFrame(e, META.art[id + '_act']), h, fl); g.restore(); return; } const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(id, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
     if (e.act === 'morph') g.translate(rand(-3, 3), 0); const im = IMG[id]; g.drawImage(im, -w / 2, -h, w, h); if (fl) { g.globalAlpha = .5; g.drawImage(WHITE[id] ||= whiteOf(im), -w / 2, -h, w, h); g.globalAlpha = 1; }
   } else { const k = e.d.h / 46; if (e.aim > 0 && !gh) { g.font = '900 24px system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#2f1d14'; g.strokeText('！', 0, -e.d.h - 4); g.fillStyle = '#ffd23f'; g.fillText('！', 0, -e.d.h - 4); g.translate(Math.sin(e.aim * 90) * 1.6, 0); } g.scale(-e.face * k, k); if (e.hy) g.translate(0, -e.hy); if (e.lit > 0) { const z = 1 + Math.sin(e.lit * 40) * .07; g.scale(z, z); } const A = ART.foe[e.d.art || e.type]; const fr = e.tuck > 0 ? 4 : (e.ph | 0) & 3; g.drawImage(A.n[fr], -42, -76, 84, 84); if (fl) { const a = g.globalAlpha; g.globalAlpha = a * .6; g.drawImage(A.w[fr], -42, -76, 84, 84); g.globalAlpha = a; } if (e.slow > 0 && !gh) { g.globalAlpha = .4; g.fillStyle = '#7fd4ff'; g.beginPath(); g.ellipse(0, -2, 15, 5, 0, 0, 7); g.fill(); } if (e.charm > 0 && !gh) { g.globalAlpha = 1; loopFx('charmed', W.t + e.x, 0, -50, 26, 0, 1); } else if (e.stun > .3 && !gh) { g.globalAlpha = 1; loopFx('stunned', W.t + e.x, 0, -52, 34, 0, 1); } }
   g.restore();
@@ -717,7 +719,7 @@ function draw() {
   for (const d of W.dead) L.push([d.e.y, () => drawFoe(d.e, d)]);
   for (const q of W.born) if (q.k) L.push([q.y, () => { const A = ART.foe[q.type], z = q.t < .45 ? 1 - q.t / .45 : 0; shadow(q.x, q.y, 14); g.save(); g.translate(q.x + (z ? rand(-2, 2) : 0), q.y); g.rotate((1 - z) * 1.45 * q.face); g.drawImage(A.n[0], -44, -79, 88, 88); g.restore(); }]);   // 倒在地上的骷髏兵
   for (const i of W.items) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
-  for (const A of W.allies) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
+  for (const A of W.allies) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   L.push([W.y, () => {
     shadow(W.x, W.y, W.H.size * .42); let act = 'walk', i = W.moving ? W.walk % META.art[W.id].walk.n : 0; if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * META.art[W.id].skill.n; } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
     const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
