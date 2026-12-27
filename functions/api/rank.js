@@ -2,12 +2,13 @@
 // GET  ?me=<公開 id>  兩張前 100 名（每 10 分鐘重算一次）＋自己的即時名次
 // POST { token, name, stage, sec, sh, score, wave, et, eh }  加入、改名、更新成績（只會變好，不會變差）
 // DELETE { token }  退出，整筆刪除
-// token 只存在玩家手機裡，資料庫只存它的雜湊當 id，所以資料庫外流也不能冒用別人。沒有存 IP、信箱這類個人資料。
+// token 只存在玩家手機裡，資料庫只存它的雜湊當 id，排行榜的表外流也不能冒用別人（有開雲端存檔的人，鑰匙會跟著存檔放在 s 表）。沒有存 IP、信箱這類個人資料。
 const FRESH = 600, TOP = 100, JOINS = 40;   // 名單幾秒重算一次、列幾名、每分鐘最多幾位新玩家加入（擋灌水）
 const BAD = /幹你|幹妳|操你|操妳|肏|雞掰|機掰|靠北|靠杯|他媽|媽的|賤人|婊|妓|強姦|強暴|fuck|shit|bitch|nigg|官方|管理員|客服|admin/i;
-const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
-const now = () => Math.floor(Date.now() / 1000), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
-const idOf = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mjsc:' + t)))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
+export const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+export const now = () => Math.floor(Date.now() / 1000);
+const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+export const idOf = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mjsc:' + t)))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
 
 let ready;   // 每個執行個體只檢查一次資料表
 const init = db => ready ||= db.batch([
@@ -31,8 +32,8 @@ async function ranks(db, r) {
   return { stage: r.stage ? a.results[0].n + 1 : 0, endless: r.score ? b.results[0].n + 1 : 0 };
 }
 // 每分鐘的新加入人數有上限
-async function tooMany(db) {
-  const m = Math.floor(now() / 60), r = await db.prepare("INSERT INTO snap (k, at, body) VALUES ('join', ?1, '1') ON CONFLICT (k) DO UPDATE SET body = CASE WHEN at = ?1 THEN body + 1 ELSE 1 END, at = ?1 RETURNING body").bind(m).first(); return +r.body > JOINS;
+export async function busy(db, k) {
+  const m = Math.floor(now() / 60), r = await db.prepare("INSERT INTO snap (k, at, body) VALUES (?2, ?1, '1') ON CONFLICT (k) DO UPDATE SET body = CASE WHEN at = ?1 THEN body + 1 ELSE 1 END, at = ?1 RETURNING body").bind(m, k).first(); return +r.body > JOINS;
 }
 const cleanName = s => typeof s === 'string' ? s.normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}\u115f\u1160\u3164]/gu, '').replace(/\s+/g, ' ').trim() : '';
 // 明顯不可能的成績直接退回。擋不住懂程式的人，只擋亂填的
@@ -58,7 +59,7 @@ export async function onRequest({ request, env }) {
     const id = await idOf(q.token);
     if (request.method === 'DELETE') { await db.batch([db.prepare('DELETE FROM p WHERE id = ?').bind(id), db.prepare("DELETE FROM snap WHERE k = 'top'")]); return J({ ok: 1 }); }
     const name = cleanName(q.name), len = [...name].length; if (!len || len > 8) return J({ err: 'name' }, 400); if (BAD.test(name.replace(/\s/g, ''))) return J({ err: 'word' }, 400); if (!sane(q)) return J({ err: 'score' }, 400);
-    const o = await db.prepare('SELECT * FROM p WHERE id = ?').bind(id).first(); if (o && now() - o.at < 2) return J({ err: 'slow' }, 429); if (!o && await tooMany(db)) return J({ err: 'busy' }, 429);
+    const o = await db.prepare('SELECT * FROM p WHERE id = ?').bind(id).first(); if (o && now() - o.at < 2) return J({ err: 'slow' }, 429); if (!o && await busy(db, 'join')) return J({ err: 'busy' }, 429);
     const r = { id, name, stage: 0, sec: 0, sh: '', score: 0, wave: 0, et: 0, eh: '', ...o, name };
     if (q.stage > r.stage || (q.stage === r.stage && q.sec < r.sec)) Object.assign(r, { stage: q.stage, sec: q.sec, sh: q.sh }); if (q.score > r.score) Object.assign(r, { score: q.score, wave: q.wave, et: q.et, eh: q.eh });
     if (!o || ['name', 'stage', 'sec', 'score'].some(k => o[k] !== r[k])) await db.prepare('INSERT OR REPLACE INTO p (id, name, stage, sec, sh, score, wave, et, eh, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, r.name, r.stage, r.sec, r.sh, r.score, r.wave, r.et, r.eh, now()).run();

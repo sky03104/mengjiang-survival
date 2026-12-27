@@ -566,7 +566,7 @@ function finish() {
   if (mode === 'end') return; mode = 'end'; if (W.endless) return endEndless(); const win = W.over === 'win', was = W.si, fresh = win && was === SAVE.open - 1 && SAVE.open < STAGES.length, first = win && !cleared(was + 1), caps = first ? GATES.find(([n]) => n === was + 1) : 0, got = payout();
   SAVE.fail = { s: was, n: win ? 0 : (SAVE.fail.s === was ? SAVE.fail.n : 0) + 1 }; save();
   const sec = Math.max(1, Math.floor(W.t)), old = SAVE.clear[was], fast = win && (!old || sec < old.t); if (fast) { SAVE.clear[was] = { t: sec, h: W.id }; save(); }
-  if (fresh) { SAVE.open++; SAVE.stage = was + 1; save(); } sendRank();
+  if (fresh) { SAVE.open++; SAVE.stage = was + 1; save(); } sendRank(); setTimeout(cloudSync);
   const nw = first ? Object.keys(UPS).filter(k => UPS[k].at === was + 1) : [], ez = ease(was), news = [fresh && `解鎖第 ${was + 2} 關「${STAGES[was + 1].name}」`, ...nw.map(k => `新${UPS[k].kind}：${UPS[k].name}`), caps && `強化上限提高到 ${caps[1]} 級`, !win && ez && `敵軍疲憊：下一場血量和傷害 −${Math.round(ez * 100)}%`].filter(Boolean);
   $('endC').textContent = `+${got}`; $('endU').textContent = news.join('\n'); $('endU').hidden = !news.length; againT = fresh ? `挑戰第 ${SAVE.stage + 1} 關` : '再來一場'; startUI(); shopUI(); sfx(win ? 'win' : 'lose'); let best = {}; try { best = JSON.parse(localStorage.getItem('musou-best') || '{}'); } catch {}
   const b = best[W.id] || 0, rec = W.kills > b; if (rec) { best[W.id] = W.kills; try { localStorage.setItem('musou-best', JSON.stringify(best)); } catch {} }
@@ -577,7 +577,7 @@ function finish() {
 const endNums = L => $('endN').replaceChildren(...L.map(([a, v]) => { const d = document.createElement('div'), s = document.createElement('small'), q = document.createElement('b'); q.textContent = v; s.textContent = a; d.append(q, s); return d; }));
 const num = v => v.toLocaleString('en-US');
 function endEndless() {
-  const { s, old, rec } = endlessDone(), got = payout(), me = W; sfx(rec ? 'win' : 'lose'); $('endC').textContent = `+${got}`; $('endU').hidden = true; againT = '再來一場'; startUI(); shopUI(); $('endT').textContent = `${num(s)} 分`; $('endG').textContent = '無限模式';
+  const { s, old, rec } = endlessDone(), got = payout(), me = W; setTimeout(cloudSync); sfx(rec ? 'win' : 'lose'); $('endC').textContent = `+${got}`; $('endU').hidden = true; againT = '再來一場'; startUI(); shopUI(); $('endT').textContent = `${num(s)} 分`; $('endG').textContent = '無限模式';
   $('endS').textContent = W.endless.w ? `${W.H.name}打倒了 ${W.endless.w} 位魔王` : `${W.H.name}撐了 ${mmss(W.t)}`; endNums([['擊敗', W.kills], ['時間', mmss(W.t)], ['等級', W.lv]]);
   $('endB').textContent = rec ? old ? `新紀錄！比之前多 ${num(s - old.s)} 分` : '第一筆紀錄！' : `最高紀錄 ${num(old.s)} 分`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', rec); show('end');
   if (rec) sendRank().then(m => { if (m && W === me && mode === 'end') { $('endU').textContent = `排行榜無限第 ${m.rank.endless} 名`; $('endU').hidden = false; } });
@@ -600,7 +600,7 @@ function refund() { if (!sure) { sure = 1; shopUI(); return; } sure = 0; for (co
 let stTimer = 0, hinting = false;
 function stageUI(msg) { clearTimeout(stTimer); if (msg) stTimer = setTimeout(() => stageUI(), 1500); $('stN').textContent = msg ? '尚未解鎖' : `第 ${SAVE.stage + 1} 關・${lastBoss(SAVE.stage)}`; $('stT').textContent = msg || STAGES[SAVE.stage].name; const ez = ease(SAVE.stage), ty = typeOf(SAVE.stage).name; $('stK').textContent = ez ? `敵軍疲憊 −${Math.round(ez * 100)}%` : ty ? `選擇關卡・${ty}` : '選擇關卡'; $('stL').disabled = !msg && SAVE.stage === 0; hinting = !!msg; $('stR').disabled = SAVE.stage === STAGES.length - 1; $('stR').classList.toggle('lock', SAVE.stage >= SAVE.open - 1); startUI(); }
 const goStage = d => { if (hinting && d < 0) return stageUI(); const n = SAVE.stage + d; if (n < 0 || n >= STAGES.length) return; if (n >= SAVE.open) return stageUI(`先打倒${lastBoss(SAVE.stage)}`); SAVE.stage = n; save(); stageUI(); };
-$('stL').onclick = () => goStage(-1); $('stR').onclick = () => goStage(1); $('refund').onclick = refund; $('shopX').onclick = () => { $('shop').hidden = true; }; for (const b of document.querySelectorAll('.toShop')) b.onclick = () => { sure = 0; shopUI(); $('shop').hidden = false; };
+$('stL').onclick = () => goStage(-1); $('stR').onclick = () => goStage(1); $('refund').onclick = refund; $('shopX').onclick = () => { $('shop').hidden = true; cloudSync(); }; for (const b of document.querySelectorAll('.toShop')) b.onclick = () => { sure = 0; shopUI(); $('shop').hidden = false; };
 // 分章頁籤：一章 10 關。box 是頁籤的格子，draw(c) 畫第 c 章
 function chapters(box, c, draw) {
   const n = chOf(STAGES.length - 1) + 1, go = c => { [...box.children].forEach((b, i) => b.setAttribute('aria-selected', i === c)); box.children[c].scrollIntoView({ block: 'nearest', inline: 'center' }); draw(c); };
@@ -621,9 +621,9 @@ const RKEY = 'musou-rank', FRESH = 6e5; let RK = {}, rkTab = 'stage', rkMsg = ''
 try { RK = JSON.parse(localStorage.getItem(RKEY) || '{}') || {}; } catch {}
 const saveRk = () => { try { localStorage.setItem(RKEY, JSON.stringify(RK)); return true; } catch { return false; } };
 const RKERR = { name: '暱稱要 1～8 個字', word: '這個暱稱不能用，換一個', score: '這筆成績沒有通過檢查，請聯絡咖哩', slow: '太快了，等幾秒再試', busy: '現在加入的人太多，等一分鐘再試', off: '排行榜還沒開放' };
-async function api(method, o) {
+async function api(method, o, path = 'api/rank') {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
-  try { const r = await fetch('api/rank' + (method === 'GET' && RK.id ? `?me=${RK.id}` : ''), { method, signal: c.signal, ...(o && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }) }), d = await r.json().catch(() => ({ err: 'off' })); return r.ok ? d : { err: d.err || 'server' }; } catch { return { err: 'net' }; } finally { clearTimeout(t); }
+  try { const r = await fetch(path + (method === 'GET' && RK.id ? `?me=${RK.id}` : ''), { method, signal: c.signal, ...(o && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }) }), d = await r.json().catch(() => ({ err: 'off' })); return r.ok ? d : { err: d.err || 'server' }; } catch { return { err: 'net' }; } finally { clearTimeout(t); }
 }
 // 目前最好的成績。舊玩家可能有打通但沒留下時間，時間算 9999，畫面上不顯示
 function myBest() { let n = opened() - 1; SAVE.clear.forEach((c, i) => { if (c && i < STAGES.length) n = Math.max(n, i + 1); }); const c = SAVE.clear[n - 1], e = SAVE.endless; return { stage: n, sec: n ? c ? Math.max(190, c.t) : 9999 : 0, sh: c?.h || '', score: e?.s || 0, wave: e?.w || 0, et: e?.t || 0, eh: e?.h || '' }; }
@@ -659,7 +659,7 @@ $('rkJoin').onsubmit = async e => {
 $('rkRe').onclick = () => { rkEdit = true; rkMsg = ''; $('rkName').value = RK.name; rankUI(); $('rkName').focus(); };
 $('rkOut').onclick = async () => { if (!rkSure) { rkSure = 1; return rankUI(); } rkSure = 0; const d = await api('DELETE', { token: RK.token }); if (d.err) tip('連不上，等一下再試'); else { const id = RK.id, D = RK.data; if (D) for (const k of ['stage', 'endless']) D[k] = D[k].filter(p => p.id !== id); RK = { data: D, at: RK.at }; saveRk(); $('rkName').value = ''; tip('已退出，紀錄已刪除'); } rankUI(); };
 let found = null; const lvSum = u => Object.values(u).reduce((a, b) => a + b, 0), sumUp = d => `銅錢 ${d.coin.toLocaleString('en-US')}、解鎖到第 ${opened(d.open)} 關、強化共 ${lvSum(d.up)} 級`;
-function openCode() { found = null; $('codeOut').value = saveCode(); $('codeNow').textContent = sumUp(SAVE); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeLoad').disabled = true; $('codeCopy').textContent = '複製存檔碼'; $('code').hidden = false; }
+function openCode() { found = null; $('codeOut').value = saveCode(); $('codeNow').textContent = sumUp(SAVE); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeLoad').disabled = true; $('codeCopy').textContent = '複製存檔碼'; $('code').hidden = false; clSure = 0; clMsg = ''; cloudUI(); }
 const el = (t, c, x, ...kids) => { const e = Object.assign(document.createElement(t), { className: c || '', textContent: x || '' }); e.append(...kids); return e; };
 // 點關卡名稱：打開列表直接選關
 $('stM').onclick = () => {
@@ -731,8 +731,56 @@ $('codeCopy').onclick = async () => {
   if (!ok) { t.focus(); t.select(); t.setSelectionRange(0, 9999); try { ok = document.execCommand('copy'); } catch {} }
   $('codeCopy').textContent = ok ? '已複製，貼到備忘錄或 LINE' : '請長按上面的字複製';
 };
-$('codeIn').oninput = () => { const v = $('codeIn').value.trim(); found = v ? readCode(v) : null; $('codeLoad').disabled = !found; $('codeMsg').textContent = !v ? '' : found ? `找到存檔：${sumUp(found)}。讀取後會蓋掉目前進度` : '這串存檔碼不完整，請整串重新複製'; $('codeMsg').classList.toggle('bad', !!v && !found); };
-$('codeLoad').onclick = () => { if (!found) return; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; SAVE.endless = found.endless; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} sfx('chest'); title(); openCode(); showGot('已讀取存檔', '進度已經換成這份存檔'); };
+$('codeIn').oninput = async () => {
+  const v = $('codeIn').value.trim(), cc = clCode(v), say = (t, bad) => { $('codeMsg').textContent = t; $('codeMsg').classList.toggle('bad', !!bad); };
+  if (cc) {   // 雲端碼：先去雲端找，找到再讓玩家決定要不要讀
+    found = null; $('codeLoad').disabled = true; if (cc === CL.code) return say('這支手機已經在用這組雲端碼了'); say('正在找雲端存檔'); const d = await api('POST', { op: 'get', code: cc }, 'api/save'); if (clCode($('codeIn').value.trim()) !== cc) return;
+    if (d.err) return say(d.err === 'none' ? '找不到這組雲端碼，檢查有沒有打錯' : clErr(d.err), true); const s = unpack(d.data); if (!s) return say('這份存檔是新版遊戲存的，請重新整理頁面再試', true);
+    found = { ...s, cloud: { code: cc, rev: d.rev, at: d.at } }; $('codeLoad').disabled = false; return say(`找到雲端存檔：${sumUp(s)}。讀取後會蓋掉目前進度，之後兩支手機會共用這份${CL.code ? `。這支手機原本的雲端碼會換掉，還要用的話先記下來` : ''}`);
+  }
+  found = v ? readCode(v) : null; $('codeLoad').disabled = !found; $('codeMsg').textContent = !v ? '' : found ? `找到存檔：${sumUp(found)}。讀取後會蓋掉目前進度` : '這串存檔碼不完整，請整串重新複製'; $('codeMsg').classList.toggle('bad', !!v && !found); };
+// 雲端存檔（functions/api/save.js）。CL = { code 雲端碼, rev 上次同步的版本, last 上次同步的內容, at 時間, clash 兩邊都有新進度時雲端那份 }
+const CKEY = 'musou-cloud', CABC = '23456789abcdefghjkmnpqrstuvwxyz'; let CL = {}, clBusy = false, clAgain = false, clAsk = 0, clMsg = '', clSure = 0;
+try { CL = JSON.parse(localStorage.getItem(CKEY) || '{}') || {}; } catch {}
+const saveCl = () => { try { localStorage.setItem(CKEY, JSON.stringify(CL)); return true; } catch { return false; } };
+const clErr = e => e === 'off' ? '雲端存檔還沒開放' : e === 'busy' ? '現在開啟的人太多，等一分鐘再試' : '連不上雲端，等一下再試';
+const clShow = c => 'mjc-' + c.match(/.{4}/g).join('-');
+const clCode = t => { const m = /mjc((?:-?[2-9a-hjkmnp-z]){16})(?![0-9a-z])/.exec(t.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[‐-―−]/g, '-')); return m && m[1].replaceAll('-', ''); };
+const when = t => new Date(t * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+// 排行榜的身分跟著存檔走，換手機才不會變成兩個人
+const pack = () => JSON.stringify({ save: saveCode(), ...(RK.token && { rk: { token: RK.token, name: RK.name, id: RK.id } }) });
+const unpack = t => { try { const d = JSON.parse(t), s = readCode(d.save); return s && { ...s, rk: d.rk }; } catch { return null; } };
+async function cloudSync() {
+  if (!CL.code) return; if (CL.clash) return clashUI(); if (clBusy) { clAgain = true; return; }
+  const mine = pack(), dirty = mine !== CL.last; if (!dirty && (mode !== 'title' || Date.now() - clAsk < 6e4)) return;
+  const code = CL.code; clBusy = true; cloudUI(); const d = await api('POST', { op: 'sync', code, rev: CL.rev, ...(dirty && { data: mine }) }, 'api/save'); clBusy = false; if (code !== CL.code) return cloudUI();
+  if (d.err === 'none') { CL = {}; clMsg = '雲端存檔已經被刪除，這支手機的進度還在'; } else if (d.err) clMsg = '連不上雲端，進度先存在這支手機，下次會再試';
+  else {
+    clMsg = ''; clAsk = Date.now(); const s = d.data && d.data !== mine ? unpack(d.data) : null;
+    if (!d.data || d.data === mine) { CL.rev = d.rev; CL.at = d.at; CL.last = mine; }
+    else if (!s) clMsg = '雲端有新版遊戲存的進度，請重新整理頁面';
+    else if (dirty || pack() !== CL.last) { CL.clash = { data: d.data, rev: d.rev, at: d.at }; saveCl(); clashUI(); }   // 兩邊都有新進度，不能自己決定蓋掉哪邊
+    else if (mode === 'title') { useSave(s); CL.rev = d.rev; CL.at = d.at; CL.last = pack(); tip('已同步雲端的進度'); } else clAsk = 0;
+  }
+  saveCl(); cloudUI(); if (clAgain) { clAgain = false; cloudSync(); }
+}
+function cloudUI() {
+  const on = !!CL.code; $('clOff').hidden = on; $('clOn').hidden = !on; $('clGo').disabled = clBusy; $('clCode').textContent = on ? clShow(CL.code) : ''; $('clDel').textContent = clSure ? '確定關閉並刪除' : '關閉';
+  $('clMsg').textContent = clMsg || (!on ? '' : clBusy ? '正在同步' : CL.at ? `上次存到雲端：${when(CL.at)}` : ''); $('clMsg').classList.toggle('bad', !!clMsg); $('clMsg').hidden = !$('clMsg').textContent;
+}
+function clashUI() { const s = mode === 'title' && CL.clash && unpack(CL.clash.data); if (!s) return; $('clA').textContent = sumUp(s); $('clAt').textContent = `存檔時間 ${when(CL.clash.at)}`; $('clB').textContent = sumUp(SAVE); $('clash').hidden = false; }
+$('clUseA').onclick = () => { const c = CL.clash, s = unpack(c.data); $('clash').hidden = true; CL.clash = null; useSave(s, true); CL.rev = c.rev; CL.at = c.at; CL.last = pack(); saveCl(); clAsk = Date.now(); $('code').hidden = true; showGot('已改用雲端的進度', '這支手機換成雲端那份了'); };
+$('clUseB').onclick = () => { CL.rev = CL.clash.rev; CL.clash = null; CL.last = ''; saveCl(); $('clash').hidden = true; tip('保留這支手機的進度'); cloudSync(); };
+$('clGo').onclick = async () => {
+  const code = [...crypto.getRandomValues(new Uint8Array(16))].map(x => CABC[x % 31]).join(''), data = pack(); clBusy = true; clMsg = ''; cloudUI(); const d = await api('POST', { op: 'new', code, data }, 'api/save'); clBusy = false;
+  if (d.err) clMsg = clErr(d.err); else { CL = { code, rev: d.rev, last: data, at: d.at }; if (!saveCl()) { api('POST', { op: 'del', code }, 'api/save'); CL = {}; clMsg = '這個瀏覽器不能存檔，沒辦法開啟'; } else { clAsk = Date.now(); sfx('chest'); $('clCopy').textContent = '複製雲端碼'; } } cloudUI();
+};
+$('clCopy').onclick = async () => { $('clCopy').textContent = await copy(clShow(CL.code)) ? '已複製' : '請長按複製'; };
+$('clDel').onclick = async () => { if (!clSure) { clSure = 1; return cloudUI(); } clSure = 0; const d = await api('POST', { op: 'del', code: CL.code }, 'api/save'); if (d.err) clMsg = clErr(d.err); else { CL = {}; saveCl(); clMsg = ''; tip('雲端存檔已刪除，手機裡的進度還在'); } cloudUI(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'title') cloudSync(); });
+// 把找到的存檔換成目前進度
+function useSave(found) { const back = CL; CL = {}; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; SAVE.endless = found.endless; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} if (found.rk) { RK = { ...found.rk, data: RK.data, at: RK.at }; saveRk(); } title(); CL = back; }   // 換到一半先不同步
+$('codeLoad').onclick = () => { if (!found) return; const c = found.cloud; useSave(found); if (c) { CL = { ...c, last: pack() }; saveCl(); clAsk = Date.now(); } else cloudSync(); sfx('chest'); openCode(); showGot('已讀取存檔', '進度已經換成這份存檔'); };
 const SCREENS = ['title', 'pick', 'chest', 'pause', 'end']; function show(id) { SCREENS.forEach(s => { $(s).hidden = s !== id; }); $('hud').hidden = id === 'title'; }
 
 /* ── 畫面 ── */
@@ -897,7 +945,7 @@ function drawUlt(id) {
 }
 let noteT = 0; const note = t => { clearTimeout(noteT); $('tip').textContent = t; $('tip').hidden = false; noteT = setTimeout(() => { $('tip').hidden = true; }, 4500); };   // 戰鬥中的一行提示
 const start = (id, endless) => { audioOn(); newGame(id, endless); $('killT').textContent = endless ? '' : '擊敗 '; loadFx(stageFxs(W.si)); Object.assign(ART, endless ? buildStage(W.ST.art, ENDLESS.mobs) : W.si ? buildStage(W.ST.art, W.ST.mob) : HOME); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); note(W.ez ? `敵軍疲憊：血量和傷害 −${Math.round(W.ez * 100)}%` : W.T.tip || '按住畫面拖曳移動，攻擊會自動打'); };
-const title = () => { Object.assign(ART, HOME); if (W?.endless) { if (endlessDone().rec) sendRank(); } payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(mystery ? null : hero); };
+const title = () => { Object.assign(ART, HOME); if (W?.endless) { if (endlessDone().rec) sendRank(); } payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(mystery ? null : hero); cloudSync(); };
 for (const [k, e] of [['start', false], ['startE', true]]) $(k).onclick = () => { start(hero, e); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id, !!W.endless); for (const b of document.querySelectorAll('.home')) b.onclick = title;
 const muteUI = () => { for (const b of document.querySelectorAll('.mute')) { if (b.classList.contains('ico')) { b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? '開啟聲音' : '關閉聲音'); } else b.textContent = muted ? '聲音：關' : '聲音：開'; } if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
 function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，進場才揭曉
@@ -976,5 +1024,5 @@ if (VER) {
   document.addEventListener('visibilitychange', checkVer); addEventListener('pageshow', checkVer); setInterval(checkVer, 3e5); checkVer();
   if (tried() === VER) { try { sessionStorage.setItem(UPD, VER + .5); } catch {} tip('已更新到最新版'); }
 }
-window.__musou = { rank: () => RK, openRank, sendRank, scoreOf, deal, addBoss, hurt, kill, IMG, loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
+window.__musou = { cloud: () => CL, cloudSync, rank: () => RK, openRank, sendRank, scoreOf, deal, addBoss, hurt, kill, IMG, loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
 }
