@@ -668,7 +668,7 @@ function drawBonds() {
 }
 // 攻擊動畫（<id>_atk，六格）：蓄力 1～3 格、打出去 4～6 格。回傳第幾格，沒在出招或沒有圖回傳 -1
 function atkFrame(e) {
-  if (e.img || !IMG[e.boss + '_atk'] || e.act === 'morph') return -1; if (e.act === 'dash') return 3; if (e.act === 'spin2' || e.act === 'hold') return 3 + (W.t * 7 & 1);
+  if (!IMG[(e.img || e.boss) + '_atk'] || e.act === 'morph') return -1; if (e.act === 'dash') return 3; if (e.act === 'spin2' || e.act === 'hold') return 3 + (W.t * 7 & 1);
   if (e.act !== 'walk') { const p = e.tele ? 1 - e.at / e.tele.T : 1; return p < .2 ? 0 : p < .55 ? 1 : 2; }
   return e.swing > 0 ? 3 + Math.min(2, (1 - e.swing / SWING) * 3 | 0) : -1;
 }
@@ -677,7 +677,7 @@ function drawFoe(e, gh) {
   const fl = e.flash > 0; g.save(); g.translate(e.x + (gh ? gh.dx * gh.t : 0), e.y); if (gh) { const k = gh.t / .45; g.globalAlpha = 1 - k; g.translate(0, -Math.sin(k * 3.14) * 16); g.rotate(gh.dir * k * 1.5); }
   if (e.boss) {
     if (e.act === 'morph' && drawMorph(e)) { g.restore(); return; }
-    const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(e.boss, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
+    const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(id, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
     if (e.act === 'morph') g.translate(rand(-3, 3), 0); const im = IMG[id]; g.drawImage(im, -w / 2, -h, w, h); if (fl) { g.globalAlpha = .5; g.drawImage(WHITE[id] ||= whiteOf(im), -w / 2, -h, w, h); g.globalAlpha = 1; }
   } else { const k = e.d.h / 46; if (e.aim > 0 && !gh) { g.font = '900 24px system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#2f1d14'; g.strokeText('！', 0, -e.d.h - 4); g.fillStyle = '#ffd23f'; g.fillText('！', 0, -e.d.h - 4); g.translate(Math.sin(e.aim * 90) * 1.6, 0); } g.scale(-e.face * k, k); if (e.hy) g.translate(0, -e.hy); if (e.lit > 0) { const z = 1 + Math.sin(e.lit * 40) * .07; g.scale(z, z); } const A = ART.foe[e.d.art || e.type]; const fr = e.tuck > 0 ? 4 : (e.ph | 0) & 3; g.drawImage(A.n[fr], -42, -76, 84, 84); if (fl) { const a = g.globalAlpha; g.globalAlpha = a * .6; g.drawImage(A.w[fr], -42, -76, 84, 84); g.globalAlpha = a; } if (e.slow > 0 && !gh) { g.globalAlpha = .4; g.fillStyle = '#7fd4ff'; g.beginPath(); g.ellipse(0, -2, 15, 5, 0, 0, 7); g.fill(); } if (e.charm > 0 && !gh) { g.globalAlpha = 1; loopFx('charmed', W.t + e.x, 0, -50, 26, 0, 1); } else if (e.stun > .3 && !gh) { g.globalAlpha = 1; loopFx('stunned', W.t + e.x, 0, -52, 34, 0, 1); } }
   g.restore();
@@ -823,7 +823,7 @@ const getting = {}, loadImg = f => IMG[f] ? Promise.resolve() : getting[f] ||= n
 const loadFx = L => { for (const n of new Set(L.flatMap(n => [n, FLAT[n]]))) if (META.fx[n]) loadImg('fx_' + n).catch(() => {}); };
 // 一關會用到的圖：四位魔王和當章援軍一定要載好才能出陣；助陣魔王和覺醒圖在背景載，沒載到會等或用原圖代替
 const needs = i => [...STAGES[i].boss, ...CHAPTERS[chOf(i)].crew.slice(1, 4)];
-const extras = i => { const s = STAGES[i], b = s.boss[3]; return [...(s.ally || []).filter(Boolean), ...(s.type === 'awake' ? [b + '_awake', b + '_morph'] : []), ...[...needs(i), ...(s.ally || [])].map(k => k + '_atk').filter(k => META.art[k])]; };
+const extras = i => { const s = STAGES[i], b = s.boss[3]; return [...(s.ally || []).filter(Boolean), ...(s.type === 'awake' ? [b + '_awake', b + '_morph', ...(META.art[b + '_awake_atk'] ? [b + '_awake_atk'] : [])] : []), ...[...needs(i), ...(s.ally || [])].map(k => k + '_atk').filter(k => META.art[k])]; };
 const heroFxs = id => [HFX[id].hit, HFX[id].ult, HFX[id].loop?.[0]], stageFxs = i => { const s = STAGES[i], c = CHAPTERS[chOf(i)].crew; return [...[...s.boss, ...(s.ally || []).filter(Boolean)].flatMap(b => { const E = EL[BOSSES[b].el]; return [E.b, E.hit, E.big, E.burn, ...BOSSES[b].moves]; }), ...(s.fin?.moves || []), ...c.slice(1, 4).flatMap(a => [EL[who(a).el].hit, EL[who(a).el].big]), c[5], ...(s.type === 'awake' ? ['sflame', 'dark', 'hands', 'gslam', ...AWAKE[s.boss[3]].fx] : []), ...(cleared(10) ? ['wave'] : []), ...(cleared(30) ? ['thorns'] : []), ...(cleared(40) ? ['plasma'] : []), ...(cleared(70) ? ['star'] : [])]; };
 const COMMON = 'ice freeze quake excl stunned poof portal beam chest collect bigboom rune hole meteor puddle espike sunburst acid gslam scythe hpillar leaf thunder pillar snow lance confetti firework charmed'.split(' ');
 const sheets = id => Object.keys(META.art[id]).map(a => `${id}_${a}`), loaded = id => sheets(id).every(f => IMG[f]), waits = {};
