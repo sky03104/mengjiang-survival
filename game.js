@@ -141,7 +141,7 @@ function addBoss(n, help) {   // help＝助陣的魔王 id：血量是同順位�
 }
 /* 魔王羈絆：效果只改這兩位自己身上的數字（d 是每位各自的複本），斷線時還原 */
 const EFX = { rage: ['dmg', 1.25], haste: ['gap', .75] };
-function bond(a, b) { const B = bondOf(a.boss, b.boss); a.mate = b; b.mate = a; for (const q of [a, b]) { q.wait = 0; q.ef = B.e; const E = EFX[B.e]; if (E) q.d[E[0]] *= E[1]; } banner(`羈絆・${B.n}`, a.boss, b.boss); sfx('ult'); W.bonds = (W.bonds || 0) + 1; }
+function bond(a, b) { const B = bondOf(a.boss, b.boss); a.mate = b; b.mate = a; for (const q of [a, b]) { q.wait = 0; q.show = .9; q.ef = B.e; const E = EFX[B.e]; if (E) q.d[E[0]] *= E[1]; } banner(`羈絆・${B.n}`, a.boss, b.boss); sfx('ult'); W.bonds = (W.bonds || 0) + 1; }
 function unbond(b) { const E = EFX[b.ef]; if (E) b.d[E[0]] /= E[1]; b.mate = b.ef = null; }
 function bondStep(dt) {
   const L = W.foes.filter(f => f.boss && !f.gone);
@@ -275,7 +275,7 @@ function skills(dt) {
   W.allies.forEach((A, i) => {
     const s = [-1, 1, 0][i], tx = W.x + s * 62 - (s ? 0 : W.face * 20), ty = W.y + (s ? 26 : -44), dx = tx - A.x, dy = ty - A.y, d = Math.hypot(dx, dy), v = Math.min(d, Math.max(60, d * 5) * dt);
     A.go = d > 7; if (d > 1) { A.x += dx / d * v; A.y += dy / d * v; } if (d > 400) { A.x = tx; A.y = ty; } if (A.go && Math.abs(dx) > 4) A.face = dx > 0 ? 1 : -1;
-    A.ph += dt * (A.go ? 11 : 3); A.act = Math.max(0, A.act - dt); const l = lvl(A.k);
+    A.ph += dt * (A.go ? 11 : 3); A.act = Math.max(0, A.act - dt); if (A.show > 0) A.show -= dt; const l = lvl(A.k);
     const E = EL[who(A.id).el];
     if (A.k === 'aid' && ready('aid', 5.5 * h, dt)) { heal(4 + l * 3 * am); fx('heal', W.x, W.y, .8, { sp: 1.6, foot: true }); A.act = .35; const e = near(A.x, A.y, 260); if (e) { fxR(l > 2 ? E.big : E.hit, e.x, e.y, 62, l > 2 ? .9 : .6); blast(e.x, e.y, 62, (32 + l * 15) * am, 80, { stun: .4 }); } }
     if (A.k === 'cut' && (W.cd.cut = (W.cd.cut ?? .5) - dt) <= 0) { const e = near(A.x, A.y, 135); if (e) { W.cd.cut = 1.9 * h; A.act = .3; A.face = e.x > A.x ? 1 : -1; const r = 58 + l * 7; fx('cleave', e.x - A.face * 26, e.y, A.face * r / 58, { sy: r / 58, sp: 2 }); if (l > 2) fxR(E.big, e.x, e.y + 8, r, .5); blast(e.x, e.y, r, (30 + l * 16) * am, 150); } }
@@ -283,7 +283,7 @@ function skills(dt) {
   });
   if (oath) {
     if (!W.oath) { W.oath = 1; banner(W.crew[0], ...W.crew.slice(1, 4)); sfx('ult'); W.cd.oath = 1.2; }
-    if ((W.cd.oath -= dt) <= 0) { W.cd.oath = 11; const [, , , , form, ofx] = W.crew;
+    if ((W.cd.oath -= dt) <= 0) { W.cd.oath = 11; for (const A of W.allies) A.show = .9; const [, , , , form, ofx] = W.crew;
       if (form === 'fall') { const seen = new Set(); for (let i = 0; i < 6; i++) { const e = near(W.x, W.y, 300, seen); if (!e) break; seen.add(e); W.drops.push({ hide: 1, t: 0, T: .3 + i * .12, x: e.x, y: e.y, r: 80, d: 62, push: 90, ofx }); } }
       else if (form === 'ring') { shake(8); for (let i = 0; i < 3; i++) { const r = 105 + i * 55, n = 3 + i * 2; for (let j = 0; j < n; j++) { const a = j / n * TAU + i * .5; fxR(ofx, W.x + Math.cos(a) * r * .72, W.y + Math.sin(a) * r * .72 / KY, 36 + i * 6, .7 + i * .15); } blast(W.x, W.y, r, 30, 140, { stun: .3 }); } }
       else for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rand(0, .5); shot({ k: 'tornado', x: W.x, y: W.y, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125 / 1.2, r: 34, d: 46, pierce: 99, push: 60, life: 2.6, ofx: ofx === 'tornado' ? 0 : ofx }); } sfx('ult'); }
@@ -413,12 +413,12 @@ const SWING = .48;   // 打出去之後，攻擊圖第 4～6 格播多久
 function bossStep(b, dt, dx, dy, d, sp) {
   const D = b.d, rage = D.last && b.hp < b.max * .5; b.at -= dt; b.ph += dt * 7;
   const tele = o => { const T = Object.assign({ t: 0, T: o.T }, o); W.tele.push(T); b.tele = T; b.at = o.T; fxR('excl', b.x, b.y - D.h, 26, o.T + .1); };
-  if (b.pop > 0) b.pop -= dt; if (b.swing > 0) b.swing -= dt;
+  if (b.pop > 0) b.pop -= dt; if (b.swing > 0) b.swing -= dt; if (b.show > 0) b.show -= dt;
   if (b.act === 'morph') { const [n] = morphN(b); if (n !== b.mi) { b.mi = n; b.flash = .16; shake(4 + n * 2); sfx(n > 1 ? 'boom' : 'tick'); fxR(morphFx(b), b.x, b.y + 20, 64 + n * 8, .6, true); } if (b.at <= 0) awaken(b); return; }
   if (b.act === 'walk') {
-    b.face = dx > 0 ? 1 : -1; if (d > 40) { b.x += dx / d * sp * dt * (d > 420 ? 2.6 : 1); b.y += dy / d * sp * dt * (d > 420 ? 2.6 : 1); }
+    b.face = dx > 0 ? 1 : -1; b.still = d <= 40; if (d > 40 && !(b.show > 0)) { b.x += dx / d * sp * dt * (d > 420 ? 2.6 : 1); b.y += dy / d * sp * dt * (d > 420 ? 2.6 : 1); }
     if (b.at <= 0 && d < 420) {
-      b.act = D.moves[b.mv++ % D.moves.length]; const T = rage ? .62 : .85, a = Math.atan2(dy, dx);
+      b.act = D.moves[b.mv++ % D.moves.length]; b.show = 0; b.cast = b.act !== 'charge' && b.act !== 'slam' && b.act !== 'spin'; const T = rage ? .62 : .85, a = Math.atan2(dy, dx);
       if (b.act === 'breath') tele({ k: 'line', x: b.x, y: b.y - 6, a, len: 420, w: 84, T: T * 1.15 }); else if (SPELLS[b.act]) tele({ k: 'ring', x: b.x, y: b.y, r: 46, T: T * .7 }); if (b.act === 'charge') tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T }); if (b.act === 'slam') tele({ k: 'ring', x: W.x, y: W.y, r: 105, T: T + .1 }); if (b.act === 'spin') tele({ k: 'ring', x: b.x, y: b.y, r: 145, T }); if (b.act === 'ring') tele({ k: 'ring', x: b.x, y: b.y, r: 60, T: T * .8 });
     }
   } else if (b.act === 'dash') {
@@ -443,7 +443,7 @@ function bossStep(b, dt, dx, dy, d, sp) {
     }
   }
   function rest() { if (b.act === 'morph') return; b.swing = SWING; b.act = 'walk'; b.at = D.gap * (rage ? .6 : 1); b.again = null; }
-  if (b.act === 'walk' && b.cd <= 0 && Math.abs(dx) < b.r + 14 && Math.abs(dy) < b.r) { b.cd = .9; b.swing = SWING; hurt(D.dmg * .8); }
+  if (b.act === 'walk' && b.cd <= 0 && Math.abs(dx) < b.r + 14 && Math.abs(dy) < b.r) { b.cd = .9; b.swing = SWING; b.cast = false; hurt(D.dmg * .8); }
 }
 
 /* ── 每一步 ── */
@@ -666,6 +666,15 @@ function drawBonds() {
     }
   }
 }
+// 十六格動作表（<id>_act）：0～3 攻擊、4～7 走路、8～13 待機、14～15 技能。有這張就全身動作都用它，META 的 f 是每格 [x, y, 寬, 高, 腳下中心 x, y]
+const walkF = t => 4 + (t * 6 & 3), idleF = t => 8 + (t * 4 | 0) % 6;
+function actFrame(e) {
+  if (e.act === 'morph') return 8; if (e.show > 0) return e.show > .45 ? 14 : 15; if (e.act === 'dash') return 2;
+  if (e.act === 'walk') { if (e.swing > 0) { const p = 1 - e.swing / SWING; return e.cast ? 15 : p < .65 ? 2 : 3; } return e.still ? idleF(W.t) : walkF(e.ph / 7); }
+  if (e.cast) return e.act === 'hold' || e.act === 'spin2' ? 15 : 14; const p = e.tele ? 1 - e.at / e.tele.T : 1; return p < .25 ? 0 : 1;
+}
+const allyFrame = A => A.show > 0 ? A.show > .45 ? 14 : 15 : A.act > 0 ? A.act > .27 ? 1 : A.act > .08 ? 2 : 3 : A.go ? walkF(A.ph / 11) : idleF(W.t);
+function drawAct(id, i, h, fl) { const m = META.art[id += '_act'], k = h / m.b, im = IMG[id], [x, y, w, H, ox, oy] = m.f[i], put = q => g.drawImage(q, x, y, w, H, -ox * k, -oy * k, w * k, H * k); put(im); if (fl) { g.globalAlpha = .5; put(WHITE[id] ||= whiteOf(im)); g.globalAlpha = 1; } }
 // 攻擊動畫（<id>_atk，六格）：蓄力 1～3 格、打出去 4～6 格。回傳第幾格，沒在出招或沒有圖回傳 -1
 function atkFrame(e) {
   if (!IMG[(e.img || e.boss) + '_atk'] || e.act === 'morph') return -1; if (e.act === 'dash') return 3; if (e.act === 'spin2' || e.act === 'hold') return 3 + (W.t * 7 & 1);
@@ -677,7 +686,7 @@ function drawFoe(e, gh) {
   const fl = e.flash > 0; g.save(); g.translate(e.x + (gh ? gh.dx * gh.t : 0), e.y); if (gh) { const k = gh.t / .45; g.globalAlpha = 1 - k; g.translate(0, -Math.sin(k * 3.14) * 16); g.rotate(gh.dir * k * 1.5); }
   if (e.boss) {
     if (e.act === 'morph' && drawMorph(e)) { g.restore(); return; }
-    const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(id, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
+    const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); if (IMG[id + '_act']) { drawAct(id, gh ? 8 : actFrame(e), h, fl); g.restore(); return; } const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(id, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
     if (e.act === 'morph') g.translate(rand(-3, 3), 0); const im = IMG[id]; g.drawImage(im, -w / 2, -h, w, h); if (fl) { g.globalAlpha = .5; g.drawImage(WHITE[id] ||= whiteOf(im), -w / 2, -h, w, h); g.globalAlpha = 1; }
   } else { const k = e.d.h / 46; if (e.aim > 0 && !gh) { g.font = '900 24px system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#2f1d14'; g.strokeText('！', 0, -e.d.h - 4); g.fillStyle = '#ffd23f'; g.fillText('！', 0, -e.d.h - 4); g.translate(Math.sin(e.aim * 90) * 1.6, 0); } g.scale(-e.face * k, k); if (e.hy) g.translate(0, -e.hy); if (e.lit > 0) { const z = 1 + Math.sin(e.lit * 40) * .07; g.scale(z, z); } const A = ART.foe[e.d.art || e.type]; const fr = e.tuck > 0 ? 4 : (e.ph | 0) & 3; g.drawImage(A.n[fr], -42, -76, 84, 84); if (fl) { const a = g.globalAlpha; g.globalAlpha = a * .6; g.drawImage(A.w[fr], -42, -76, 84, 84); g.globalAlpha = a; } if (e.slow > 0 && !gh) { g.globalAlpha = .4; g.fillStyle = '#7fd4ff'; g.beginPath(); g.ellipse(0, -2, 15, 5, 0, 0, 7); g.fill(); } if (e.charm > 0 && !gh) { g.globalAlpha = 1; loopFx('charmed', W.t + e.x, 0, -50, 26, 0, 1); } else if (e.stun > .3 && !gh) { g.globalAlpha = 1; loopFx('stunned', W.t + e.x, 0, -52, 34, 0, 1); } }
   g.restore();
@@ -708,7 +717,7 @@ function draw() {
   for (const d of W.dead) L.push([d.e.y, () => drawFoe(d.e, d)]);
   for (const q of W.born) if (q.k) L.push([q.y, () => { const A = ART.foe[q.type], z = q.t < .45 ? 1 - q.t / .45 : 0; shadow(q.x, q.y, 14); g.save(); g.translate(q.x + (z ? rand(-2, 2) : 0), q.y); g.rotate((1 - z) * 1.45 * q.face); g.drawImage(A.n[0], -44, -79, 88, 88); g.restore(); }]);   // 倒在地上的骷髏兵
   for (const i of W.items) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
-  for (const A of W.allies) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
+  for (const A of W.allies) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   L.push([W.y, () => {
     shadow(W.x, W.y, W.H.size * .42); let act = 'walk', i = W.moving ? W.walk % META.art[W.id].walk.n : 0; if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * META.art[W.id].skill.n; } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
     const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
@@ -823,7 +832,7 @@ const getting = {}, loadImg = f => IMG[f] ? Promise.resolve() : getting[f] ||= n
 const loadFx = L => { for (const n of new Set(L.flatMap(n => [n, FLAT[n]]))) if (META.fx[n]) loadImg('fx_' + n).catch(() => {}); };
 // 一關會用到的圖：四位魔王和當章援軍一定要載好才能出陣；助陣魔王和覺醒圖在背景載，沒載到會等或用原圖代替
 const needs = i => [...STAGES[i].boss, ...CHAPTERS[chOf(i)].crew.slice(1, 4)];
-const extras = i => { const s = STAGES[i], b = s.boss[3]; return [...(s.ally || []).filter(Boolean), ...(s.type === 'awake' ? [b + '_awake', b + '_morph', ...(META.art[b + '_awake_atk'] ? [b + '_awake_atk'] : [])] : []), ...[...needs(i), ...(s.ally || [])].map(k => k + '_atk').filter(k => META.art[k])]; };
+const extras = i => { const s = STAGES[i], b = s.boss[3]; return [...(s.ally || []).filter(Boolean), ...(s.type === 'awake' ? [b + '_awake', b + '_morph', ...(META.art[b + '_awake_atk'] ? [b + '_awake_atk'] : [])] : []), ...[...needs(i), ...(s.ally || [])].map(k => META.art[k + '_act'] ? k + '_act' : k + '_atk').filter(k => META.art[k])]; };
 const heroFxs = id => [HFX[id].hit, HFX[id].ult, HFX[id].loop?.[0]], stageFxs = i => { const s = STAGES[i], c = CHAPTERS[chOf(i)].crew; return [...[...s.boss, ...(s.ally || []).filter(Boolean)].flatMap(b => { const E = EL[BOSSES[b].el]; return [E.b, E.hit, E.big, E.burn, ...BOSSES[b].moves]; }), ...(s.fin?.moves || []), ...c.slice(1, 4).flatMap(a => [EL[who(a).el].hit, EL[who(a).el].big]), c[5], ...(s.type === 'awake' ? ['sflame', 'dark', 'hands', 'gslam', ...AWAKE[s.boss[3]].fx] : []), ...(cleared(10) ? ['wave'] : []), ...(cleared(30) ? ['thorns'] : []), ...(cleared(40) ? ['plasma'] : []), ...(cleared(70) ? ['star'] : [])]; };
 const COMMON = 'ice freeze quake excl stunned poof portal beam chest collect bigboom rune hole meteor puddle espike sunburst acid gslam scythe hpillar leaf thunder pillar snow lance confetti firework charmed'.split(' ');
 const sheets = id => Object.keys(META.art[id]).map(a => `${id}_${a}`), loaded = id => sheets(id).every(f => IMG[f]), waits = {};
