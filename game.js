@@ -13,7 +13,7 @@ function audioOn() {
   if (ac.state !== 'running') ac.resume().catch(() => {});
 }
 function tone(type, a, b, d, v, at = 0) {
-  if (!ac || muted) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+  if (!ac || muted) return; const t = Math.max(0, ac.currentTime + at), o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, b), t + d);
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(out || master); o.start(t); o.stop(t + d + .02);
 }
@@ -28,33 +28,56 @@ const SFX = {
   win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, .3, .22, i * .13)), lose: () => [392, 349, 311, 262].forEach((f, i) => tone('triangle', f, f, .35, .2, i * .2)),
 };
 function sfx(n, x) { const t = performance.now(); if (!ac || t - (lastS[n] || 0) < (n === 'hit' ? 55 : 40)) return; lastS[n] = t; SFX[n](x); }
-/* 背景音樂：三首都是木琴小曲，一小節 8 格。m 旋律＝五聲音階第幾個音（a 是第 10 個），「.」是休息；c 和弦＝離主音幾個半音，半小節一個，min 是其中的小三和弦；dt 單數格、雙數格各幾秒 */
-const SONGS = {
-  home: { base: 440, sc: [0, 2, 4, 7, 9], min: [9], dt: [.235, .185], v: 1, i: 0, m: '5.78.75. 5.45..4. 4.54.54. 6.36.... 5.78.75. 9.87..5. 4.5.6.8. 5.55.... 9.99.87. 8.75.... 9.99.a9. 8.68.... 9.79.75. 8.75.35. 4.546.8. 5.55..a.', c: [0, 0, 9, 9, 5, 5, 7, 7, 0, 0, 9, 9, 5, 7, 0, 0, 5, 5, 0, 0, 5, 5, 7, 7, 9, 9, 0, 0, 5, 7, 0, 0] },
-  fight: { base: 392, sc: [0, 2, 4, 7, 9], min: [9], dt: [.17, .17], v: .62, drum: 1, i: 0, m: '5.557.5. 8.875... 9.997.5. 6.568... 5.557.5. 9.875.7. 4.546.8. 5.555... 9.9.a.9. 8.785... 9.9.a.98 8.7.6... 7.579.7. 8.578.7. 5.456.8. 5.3.5.55', c: [0, 0, 0, 0, 9, 9, 7, 7, 0, 0, 9, 9, 5, 7, 0, 0, 5, 5, 0, 0, 5, 5, 7, 7, 9, 9, 0, 0, 5, 7, 0, 0] },
-  boss: { base: 329.63, sc: [0, 3, 5, 7, 10], min: [0], dt: [.148, .148], v: .68, drum: 2, i: 0, m: '5.565.3. 5.568... 5.565.3. 4.247... 8.878.6. a.a86... 9.979.7. 8.6.5.55', c: [0, 0, 0, 0, 8, 8, 10, 10, 0, 0, 8, 8, 10, 10, 0, 0] },
+/* 背景音樂：一小節 8 格。m 旋律＝五聲音階第幾個音（a 是第 10 個），「.」是休息；c 和弦＝離主音幾個半音，半小節一個，min 是其中的小三和弦；dt 單數格、雙數格各幾秒
+   lead 主奏：木琴（沒寫）、zheng 古箏、flute 笛子、bell 鈴鐺、reed 嗩吶；drum 鼓：1 輕快 2 密 3 大鼓馬蹄 4 輕手輕腳；name 只給人看 */
+const MAJ = [0, 2, 4, 7, 9], MIN = [0, 3, 5, 7, 10], SONGS = {
+  home: { name: '首頁', base: 440, sc: MAJ, min: [9], dt: [.235, .185], v: 1, m: '5.78.75. 5.45..4. 4.54.54. 6.36.... 5.78.75. 9.87..5. 4.5.6.8. 5.55.... 9.99.87. 8.75.... 9.99.a9. 8.68.... 9.79.75. 8.75.35. 4.546.8. 5.55..a.', c: [0, 0, 9, 9, 5, 5, 7, 7, 0, 0, 9, 9, 5, 7, 0, 0, 5, 5, 0, 0, 5, 5, 7, 7, 9, 9, 0, 0, 5, 7, 0, 0] },
+  fight: { name: '黃巾小隊', base: 392, sc: MAJ, min: [9], dt: [.17, .17], v: .62, drum: 1, m: '5.557.5. 8.875... 9.997.5. 6.568... 5.557.5. 9.875.7. 4.546.8. 5.555... 9.9.a.9. 8.785... 9.9.a.98 8.7.6... 7.579.7. 8.578.7. 5.456.8. 5.3.5.55', c: [0, 0, 0, 0, 9, 9, 7, 7, 0, 0, 9, 9, 5, 7, 0, 0, 5, 5, 0, 0, 5, 5, 7, 7, 9, 9, 0, 0, 5, 7, 0, 0] },
+  river: { name: '江南水鄉', base: 349.23, sc: MAJ, min: [9, 2], dt: [.2, .16], v: .66, drum: 1, lead: 'zheng', m: '7.87.5.6 7...8... 9.a9.8.7 8...6... 7.87.5.6 4...5... 6.76.4.3 5...5.6. a.ba.9.a 9...7... 8.98.7.6 7...5... a.ba.9.a 9.87.8.9 6.76.3.6 5...5...', c: [0, 0, 0, 0, 9, 9, 7, 7, 0, 0, 9, 9, 2, 7, 0, 0, 5, 5, 9, 9, 0, 7, 0, 0, 5, 5, 9, 9, 2, 7, 0, 0] },
+  march: { name: '大漠行軍', base: 293.66, sc: MIN, min: [0, 5], dt: [.155, .155], v: .62, drum: 3, lead: 'reed', m: '5.55.6.5 8...7.6. 5.55.6.8 7...4... 8.88.9.8 a...a.b. 9.97.6.4 5...5... a.aa.b.a 9...8... b.ba.6.a 9...7... a.a8.6.8 9...8.6. 7.76.4.6 5.5.5...', c: [0, 0, 0, 0, 0, 0, 10, 10, 3, 3, 8, 8, 10, 10, 0, 0, 0, 0, 3, 3, 8, 8, 10, 10, 0, 0, 3, 3, 10, 10, 0, 0] },
+  night: { name: '月下夜襲', base: 277.18, sc: MIN, min: [0, 5], dt: [.2, .17], v: .8, drum: 4, lead: 'bell', m: '5..6..5. 4..3.... 5..6..a. 9..7.... 8..9..8. 6..5.... 4..7..4. 5..55... a..b..a. 9..8.... a..b..a. 7..9.... 8..6..5. 6..5.... 4..7..9. a..5....', c: [0, 0, 0, 0, 8, 8, 10, 10, 3, 3, 8, 8, 10, 10, 0, 0, 0, 0, 3, 3, 8, 8, 10, 10, 0, 0, 8, 8, 10, 10, 0, 0] },
+  glory: { name: '龍旗高揚', base: 392, sc: MAJ, min: [9, 2], dt: [.16, .16], v: .6, drum: 2, lead: 'flute', m: '5.5.5678 a...8... 9.9.9a9a 8...6... 7.7.7898 9...7... 6.6.7.6. 5...3... a.a.abca c...a... b.b.ba98 9...a... c.b.a.9. a.9.a.8. 6.9.8.6. 5.5.5...', c: [0, 0, 0, 0, 5, 5, 7, 7, 0, 0, 9, 9, 2, 7, 0, 0, 0, 0, 9, 9, 7, 7, 5, 5, 9, 9, 5, 0, 2, 7, 0, 0] },
+  endless: { name: '無盡之戰', base: 329.63, sc: [0, 2, 5, 7, 10], min: [0], dt: [.162, .162], v: .64, drum: 2, lead: 'zheng', m: '5.8.a.8. 5.8.b.a. 4.7.9.7. 4.7.b.9. 5.7.a.7. 5.7.c.a. 6.7.9.7. 9.7.6.4. a.a8a.b. a.b.a.8. 9.979.b. b.c.9.7. a.a7a.c. c.b.a.7. 9.b.9.7. 6.4.5.5.', c: [0, 0, 0, 0, 10, 10, 10, 10, 5, 5, 5, 5, 10, 10, 10, 10, 0, 0, 0, 0, 10, 10, 10, 10, 5, 5, 5, 5, 10, 10, 10, 0] },
+  boss: { name: '魔王來了', base: 329.63, sc: MIN, min: [0], dt: [.148, .148], v: .68, drum: 2, m: '5.565.3. 5.568... 5.565.3. 4.247... 8.878.6. a.a86... 9.979.7. 8.6.5.55', c: [0, 0, 0, 0, 8, 8, 10, 10, 0, 0, 8, 8, 10, 10, 0, 0] },
+  last: { name: '最終決戰', base: 311.13, sc: MIN, min: [0, 5], dt: [.142, .142], v: .62, drum: 3, lead: 'reed', m: '5.5.6.5. 8.7.6.5. a.a.b.a. 7.9.7.4. 5.5.6.5. 9.8.9.b. b.9.9.7. 8.8.8... a.5.a.5. b.6.b.6. 9.4.9.4. a.8.6.5. c.a.c.a. b.9.b.8. 7.7.9.7. a.a.a...', c: [0, 0, 0, 0, 8, 8, 10, 10, 0, 0, 3, 3, 10, 10, 0, 0, 0, 0, 8, 8, 10, 10, 0, 0, 5, 5, 3, 3, 10, 10, 0, 0] },
+  awake: { name: '覺醒', base: 293.66, sc: [0, 2, 3, 7, 8], min: [0], dt: [.136, .136], v: .66, drum: 3, lead: 'bell', m: '5.7.8.7. 9.7.8.6. 5.7.8.a. 9.c.b.8. a.a.c.a. a.9.a.7. 6.6.8.6. 5.5.5... c.7.c.7. b.6.b.6. a.8.a.8. 9.9.a.9. c.a.c.9. 8.a.c.a. b.b.8.6. a.5.5...', c: [0, 0, 8, 7, 0, 0, 8, 7, 0, 0, 8, 8, 7, 7, 0, 0, 8, 8, 7, 7, 0, 0, 8, 8, 8, 8, 0, 0, 7, 7, 0, 0] },
 };
-for (const k in SONGS) SONGS[k].m = SONGS[k].m.replaceAll(' ', '');
+for (const k in SONGS) { SONGS[k].m = SONGS[k].m.replaceAll(' ', ''); SONGS[k].i = 0; }
+const ROAD = ['fight', 'river', 'march', 'night', 'glory'];   // 通關模式每關換一首，輪流播
+function pickSong() {
+  if (muted || ac.state !== 'running') return null; if (mode === 'title') return 'home'; if (!/^(play|pick|chest)$/.test(mode)) return null;   // 選升級時音樂不停，暫停和結算才停
+  const b = W.boss; if (b) return b.woke ? 'awake' : b.d.last ? 'last' : 'boss'; return W.endless ? 'endless' : ROAD[W.si % ROAD.length];
+}
+const LEAD = {   // f 頻率、v 音量、at 幾秒後、L 這個音唱多久
+  zheng(f, v, at) { tone('triangle', f, f, .42, .17 * v, at); tone('sawtooth', f, f, .1, .035 * v, at); tone('sine', f * 2, f * 2, .22, .06 * v, at); tone('triangle', f, f, .2, .04 * v, at + .11); },
+  flute(f, v, at, L) { tone('sine', f * .985, f, .06, .05 * v, at); tone('sine', f, f, L * 1.7, .2 * v, at); tone('triangle', f, f, L * 1.3, .07 * v, at); tone('sine', f * 2, f * 2, .12, .03 * v, at); },
+  bell(f, v, at) { tone('sine', f * 2, f * 2, .5, .1 * v, at); tone('sine', f * 5.4, f * 5.4, .09, .025 * v, at); tone('sine', f, f, .32, .11 * v, at); },
+  reed(f, v, at, L) { tone('square', f * .97, f, L * .9, .05 * v, at); tone('sawtooth', f, f, L * .9, .04 * v, at); tone('triangle', f, f, L * 1.2, .11 * v, at); },
+  box(f, v, at) { tone('sine', f, f, .3, .2 * v, at); tone('triangle', f, f, .13, .07 * v, at); tone('sine', f * 4, f * 4, .05, .035 * v, at); },   // 木琴：短短的主音＋很快消失的高音
+};
 let song = null, nextT = 0;
 function music() {
-  const k = muted || ac.state !== 'running' ? null : mode === 'title' ? 'home' : /^(play|pick|chest)$/.test(mode) ? W.boss ? 'boss' : 'fight' : null;   // 選升級時音樂不停，暫停和結算才停
-  if (k !== song) { for (const n in SONGS) SONGS[n].bus.gain.setTargetAtTime(n === k ? 1 : 0, ac.currentTime, n === k ? .02 : .06); song = k; nextT = 0; if (k !== 'fight') SONGS.boss.i = 0; if (k === 'home') SONGS.fight.i = 0; else if (k) SONGS.home.i = 0; }
-  if (!k) return; const G = SONGS[k], hz = (n, base = G.base) => base * 2 ** (n / 12), deg = n => 12 * (n / 5 | 0) + G.sc[n % 5];
-  if (nextT < ac.currentTime) nextT = ac.currentTime + .08; out = G.bus;
-  while (nextT < ac.currentTime + (G.drum ? .4 : .6)) {   // 首頁多排一點，切換主角載圖時才不會斷
-    const at = nextT - ac.currentTime, i = G.i++ % G.m.length, s = i % 8, bar = i >> 3, r = G.c[i >> 2], m = G.m[i], v = G.v;
-    if (m !== '.') {   // 木琴：短短的主音＋很快消失的高音；每兩小節開頭加一個小裝飾音
-      const n = parseInt(m, 16), f = hz(deg(n)); tone('sine', f, f, .3, .2 * v, at); tone('triangle', f, f, .13, .07 * v, at); tone('sine', f * 4, f * 4, .05, .035 * v, at);
-      if (s === 0 && bar % 2 === 0) { const q = hz(deg(n - 1)); tone('sine', q, q, .07, .1 * v, at - .05); }
-    }
-    if (s % (G.drum ? 2 : 4) === 0) { const f = hz(r > 6 ? r - 12 : r, G.base / 2) * (s === 4 && r === G.c[(i >> 2) - 1] ? .75 : 1); tone('triangle', f, f, .16, (s % 4 ? .09 : .17) * v, at); }
-    if (s % 4 === 0) { if (G.drum) tone('sine', 140, 52, .13, .2, at); else tone('sine', 150, 70, .07, .1, at); }   // 蹦
-    if (s % 4 === 2) { for (const n of [G.min.includes(r) ? 3 : 4, 7]) { const f = hz(r + n - (r > 4 ? 12 : 0)); tone('triangle', f, f, .09, .045 * v, at); } tone('sine', 1500, 1100, .035, .04, at); if (G.drum) tone('triangle', 520, 190, .06, .07, at); }   // 恰
-    if (G.drum && (s === 7 || (G.drum > 1 && s % 2))) tone('sine', 1900, 1500, .025, .025, at);   // 小碎拍，魔王時更密
-    if (bar % 4 === 3 && s === 5) tone('sine', 700, 1400, .09, .07 * v, at); if (bar % 8 === 3 && s === 6) tone('sine', 900, 1800, .09, .07 * v, at);   // 句尾的「啾」
-    nextT += G.dt[i % 2];
-  }
+  const k = pickSong();
+  if (k !== song) { for (const n in SONGS) { SONGS[n].bus.gain.setTargetAtTime(n === k ? 1 : 0, ac.currentTime, n === k ? .02 : .06); if (k === 'home' ? n !== 'home' : k && (n === 'home' || n === k && /boss|last|awake/.test(k))) SONGS[n].i = 0; } song = k; nextT = 0; }   // 魔王曲每次從頭，打完魔王接著播原本那首
+  if (!k) return; const G = SONGS[k]; if (nextT < ac.currentTime) nextT = ac.currentTime + .08; out = G.bus;
+  while (nextT < ac.currentTime + (G.drum ? .4 : .6)) { beat(G, G.i % G.m.length, nextT - ac.currentTime); nextT += G.dt[G.i++ % 2]; }   // 首頁多排一點，切換主角載圖時才不會斷
   out = null;
+}
+function beat(G, i, at) {   // 第 i 格的所有聲音
+  const s = i % 8, bar = i >> 3, r = G.c[i >> 2], m = G.m[i], v = G.v, D = G.drum || 0, hz = (n, base = G.base) => base * 2 ** (n / 12), deg = n => 12 * (n / 5 | 0) + G.sc[n % 5];
+  if (m !== '.') {   // 每兩小節開頭加一個小裝飾音
+    const n = parseInt(m, 16); let L = 1; while (L < 4 && G.m[i + L] === '.') L++; LEAD[G.lead || 'box'](hz(deg(n)), v, at, L * G.dt[0]);
+    if (s === 0 && bar % 2 === 0) { const q = hz(deg(n - 1)); tone('sine', q, q, .07, .1 * v, at - .05); }
+  }
+  const bass = (n, d, w) => { const f = hz(r > 6 ? r - 12 : r, G.base / 2) * n; tone('triangle', f, f, d, w * v, at); };
+  if (D === 3) { if ('0236'.includes(s)) bass(1, .12, s % 4 ? .1 : .17); } else if (D === 4) { if (s % 4 === 0) bass(1, .24, .17); }
+  else if (s % (D ? 2 : 4) === 0) bass(s === 4 && r === G.c[(i >> 2) - 1] ? .75 : 1, .16, s % 4 ? .09 : .17);
+  if (D === 3) { if (s % 4 === 0) { tone('sine', 120, 42, .2, .24, at); tone('triangle', 210, 90, .05, .07, at); } if (s === 3 || s === 7) tone('sine', 105, 50, .1, .1, at); }   // 大鼓＋馬蹄
+  else if (D === 4) { if (s === 0) tone('sine', 110, 48, .18, .17, at); if (s === 3 || s === 6) tone('sine', 2100, 1700, .02, .018, at); }   // 輕輕的腳步
+  else if (s % 4 === 0) { if (D) tone('sine', 140, 52, .13, .2, at); else tone('sine', 150, 70, .07, .1, at); }   // 蹦
+  if (s % 4 === 2) { for (const n of [G.min.includes(r) ? 3 : 4, 7]) { const f = hz(r + n - (r > 4 ? 12 : 0)); tone('triangle', f, f, D === 4 ? .16 : .09, .045 * v, at); } if (D !== 4) { tone('sine', 1500, 1100, .035, .04, at); if (D) tone('triangle', 520, 190, .06, .07, at); } }   // 恰
+  if (D && D < 4 && (s === 7 || (D > 1 && s % 2))) tone('sine', 1900, 1500, .025, .025, at);   // 小碎拍
+  if (bar % 4 === 3 && s === 5) tone('sine', 700, 1400, .09, .07 * v, at); if (bar % 8 === 3 && s === 6) tone('sine', 900, 1800, .09, .07 * v, at);   // 句尾的「啾」
 }
 
 /* ── 存檔：銅錢、永久升級、解鎖關卡（存在玩家自己的瀏覽器） ── */
