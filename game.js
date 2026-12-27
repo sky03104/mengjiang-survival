@@ -828,22 +828,23 @@ const face = (src, label, fn) => { const b = document.createElement('button'), i
 $('roster').append(...LINEUP.map((id, i) => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => { sfx('pick', i); choose(id); }); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => { sfx('pick', -1); choose(null); }));
 
 /* ── 標題舞台 ── */
-let stageT = 0, logoY = 0; const st = $('stage'), sg = st.getContext('2d');
+let stageT = 0, logoY = 0, midX = 0;   // midX＝主角站的位置，跟標題字對齊（橫放有瀏海時會偏一點）
+const st = $('stage'), sg = st.getContext('2d');
 function drawTitle(dt) {
-  stageT += dt; const w = st.clientWidth, h = st.clientHeight; if (!w) return; if (st.width !== Math.round(w * Q) || st.height !== Math.round(h * Q)) { st.width = Math.round(w * Q); st.height = Math.round(h * Q); logoY = document.querySelector('#title h1 img').getBoundingClientRect().bottom - st.getBoundingClientRect().top; }
+  stageT += dt; const w = st.clientWidth, h = st.clientHeight; if (!w) return; if (st.width !== Math.round(w * Q) || st.height !== Math.round(h * Q)) { st.width = Math.round(w * Q); st.height = Math.round(h * Q); const L = document.querySelector('#title h1 img').getBoundingClientRect(), T = st.getBoundingClientRect(); logoY = L.bottom - T.top; midX = L.left + L.width / 2 - T.left; }
   const c = sg, t = performance.now() / 1000; c.setTransform(Q, 0, 0, Q, 0, 0); const hz = h * .64, q = c.createLinearGradient(0, 0, 0, hz); q.addColorStop(0, '#7c1f1c'); q.addColorStop(.5, '#d9563e'); q.addColorStop(1, '#f6c565'); c.fillStyle = q; c.fillRect(0, 0, w, h);
-  c.fillStyle = '#ffe9ad'; c.beginPath(); c.arc(w * .5, hz - h * .2, Math.min(w * .3, h * .27), 0, 7); c.fill();
+  c.fillStyle = '#ffe9ad'; c.beginPath(); c.arc(midX, hz - h * .2, Math.min(w * .3, h * .27), 0, 7); c.fill();
   for (const [k, col, a] of [[.19, '#b8443a', 40], [.11, '#872f33', 26]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 12; x += 12) c.lineTo(x, hz - h * k * (.45 + .55 * Math.abs(Math.sin(x / a / 2.6 + k * 40)) * (.7 + .3 * Math.sin(x / a + 2)))); c.lineTo(w, h); c.fill(); }
   c.fillStyle = c.strokeStyle = '#4a1a22'; c.lineWidth = 2; for (let i = 0; i < w / 15 + 1; i++) { const x = i * 15 + (i * 7 % 6), y = hz + 2 + Math.sin(t * 2.4 + i) * 1.5; c.beginPath(); c.arc(x, y - 9, 5, 0, 7); c.fill(); c.fillRect(x - 6, y - 6, 12, 12); c.beginPath(); c.moveTo(x + 5, y); c.lineTo(x + 5, y - 27 - i * 5 % 9); c.stroke(); if (i % 6 === 2) { const f = Math.sin(t * 3 + i) * 3; c.beginPath(); c.moveTo(x + 5, y); c.lineTo(x + 5, y - 52); c.stroke(); c.beginPath(); c.moveTo(x + 5, y - 52); c.quadraticCurveTo(x + 16, y - 57 + f, x + 28, y - 50 + f); c.lineTo(x + 25, y - 32 + f); c.quadraticCurveTo(x + 15, y - 36 + f, x + 5, y - 33); c.fill(); } }
   const G = c.createLinearGradient(0, hz, 0, h); G.addColorStop(0, '#6d7f3f'); G.addColorStop(1, '#42592f'); c.fillStyle = G; c.fillRect(0, hz, w, h - hz); c.save(); c.globalAlpha = .28; c.beginPath(); c.rect(0, hz, w, h - hz); c.clip(); c.fillStyle = c.createPattern(ART.ground, 'repeat'); c.fillRect(0, hz, w, h - hz); c.restore();
-  const y = h * .9, H = Math.min(h * .56, w * .62, Math.max(80, y - logoY + 16)) * (mystery ? .96 : HEROES[hero].size / 88), A = META.art[hero]; c.drawImage(ART.shadow, w / 2 - H * .5, y - H * .1, H, H * .2);
-  const F = [['grunt', .13], ['spear', .87]]; for (const [n, x] of F) { c.save(); c.translate(w * x, y + 4); const z = H / 95; c.scale(x < .5 ? -z : z, z); c.drawImage(ART.foe[n].n[(t * 5 | 0) & 3], -42, -76, 84, 84); c.restore(); }
-  if (mystery) { const z = H * 1.04 * (1 + Math.sin(t * 2.6) * .015); c.save(); c.globalAlpha = .92; c.drawImage(ART.who, w / 2 - z * .455, y - z, z * .91, z); c.restore(); return; }
+  const y = h * .9, H = Math.min(h * .56, w * .62, Math.max(80, y - logoY + 16)) * (mystery ? .96 : HEROES[hero].size / 88), A = META.art[hero]; c.drawImage(ART.shadow, midX - H * .5, y - H * .1, H, H * .2);
+  const F = [['grunt', -.74], ['spear', .74]]; for (const [n, x] of F) { c.save(); c.translate(midX + (w - midX) * x, y + 4); const z = H / 95; c.scale(x < 0 ? -z : z, z); c.drawImage(ART.foe[n].n[(t * 5 | 0) & 3], -42, -76, 84, 84); c.restore(); }
+  if (mystery) { const z = H * 1.04 * (1 + Math.sin(t * 2.6) * .015); c.save(); c.globalAlpha = .92; c.drawImage(ART.who, midX - z * .455, y - z, z * .91, z); c.restore(); return; }
   // 待機動作播兩輪，攻擊一次，再重來。沒有待機圖的走路＋攻擊；待機圖還沒載好就先站著
   const M = META.idle[hero], im = M && IMG[hero + '_idle'], rest = im ? M.n * 2 / M.fps : 1.7, k = stageT % (rest + .9);
-  if (k >= rest) drawHero(c, hero, 'attack', Math.min(A.attack.n - 1, (k - rest) / .9 * A.attack.n), w / 2, y, H, 1);
-  else if (im) { const i = Math.min(M.n * 2 - 1, k * M.fps | 0) % M.n, z = H / M.b; c.save(); c.translate(w / 2, y); c.scale(-z, z); c.drawImage(im, i % M.c * M.w, (i / M.c | 0) * M.h, M.w, M.h, -M.w / 2, -M.g, M.w, M.h); c.restore(); }
-  else drawHero(c, hero, 'walk', M ? 0 : k * 9 % A.walk.n, w / 2, y, H, 1);
+  if (k >= rest) drawHero(c, hero, 'attack', Math.min(A.attack.n - 1, (k - rest) / .9 * A.attack.n), midX, y, H, 1);
+  else if (im) { const i = Math.min(M.n * 2 - 1, k * M.fps | 0) % M.n, z = H / M.b; c.save(); c.translate(midX, y); c.scale(-z, z); c.drawImage(im, i % M.c * M.w, (i / M.c | 0) * M.h, M.w, M.h, -M.w / 2, -M.g, M.w, M.h); c.restore(); }
+  else drawHero(c, hero, 'walk', M ? 0 : k * 9 % A.walk.n, midX, y, H, 1);
 }
 
 /* ── 主迴圈：出錯不會整個停住，太慢會自動降畫質 ── */

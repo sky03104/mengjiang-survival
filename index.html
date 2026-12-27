@@ -41,7 +41,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="三國題材的割草生存小遊戲，手機直向單手玩。玩家從十四位主將挑一位，拖曳走位、自動攻擊，升級三選一，召喚三國名將當援軍，一百個關卡各有四位魔王。畫面是夕陽戰場與 Q 版三國角色。類型：survivor-like、roguelite、horde survival。">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/app-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/app-180.png">
@@ -62,7 +62,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:1.1;margin:0}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#load{position:fixed;inset:0;z-index:9;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:max(7vh,30px) 16px max(16px,env(safe-area-inset-bottom));background:linear-gradient(#4d1220,#b93a2c 35%,#f6c565 64%,#6d7f3f 64.1%,#2c3d20);color:#fff6dc;text-align:center}
+#load{position:fixed;inset:0;z-index:9;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:max(7vh,30px) 16px 16px;background:linear-gradient(#4d1220,#b93a2c 35%,#f6c565 64%,#6d7f3f 64.1%,#2c3d20);color:#fff6dc;text-align:center}
 #load{background:url(assets/load.svg) center/cover,linear-gradient(#4d1220,#b93a2c 35%,#f6c565 64%,#6d7f3f 64.1%,#2c3d20)}
 #load h1{line-height:0}#load h1 img{display:block;width:min(80vw,460px);height:auto;max-height:none;margin:0;filter:drop-shadow(0 0 22px #5c1512)}
 #load img{align-self:end;justify-self:center;width:min(100%,560px);height:100%;max-height:520px;object-fit:contain;object-position:50% 100%}
@@ -174,7 +174,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 #stLs{padding:5px;gap:11px}.st{display:grid;grid-template-columns:54px 1fr auto;align-items:center;gap:11px;width:100%;padding:6px 12px 6px 7px;text-align:left;border:2px solid #c79a4e;border-radius:13px;background:linear-gradient(#fffaf0,#f0e3c3);box-shadow:0 0 0 1.500px #6b4a22,0 4px 0 1px #6b4a22;touch-action:pan-y}.st:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 1.500px #6b4a22,0 1px 0 1px #6b4a22}
 .st .pic{width:54px;height:54px;border-radius:9px}.st small{display:block;font-size:14px;font-weight:700;color:var(--soft);line-height:1.3;white-space:nowrap}.st b{display:block;font-weight:900;font-size:18px;line-height:1.3;white-space:nowrap}.st em{font-style:normal;font-weight:900;font-size:15px;text-align:right;color:var(--jade);line-height:1.3}.st.now em{color:var(--red2)}
 .st[aria-current=true]{border-color:#fff0b3;background:linear-gradient(#ffe9ad,#f3c452);box-shadow:0 0 0 2.500px var(--red2),0 4px 0 2px var(--red2)}.st[aria-current=true] :is(small,em){color:#6b2414}.st:disabled{opacity:.55;cursor:default}.st:disabled .pic{filter:grayscale(1) brightness(.45)}.st:disabled em{color:inherit}
-#upd{position:fixed;z-index:50;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 18px;border-radius:12px;border:2px solid #f0c060;background:#2f1d14;color:#fff6dc;font-weight:900;font-size:16px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px #0007}
+#upd{position:fixed;z-index:50;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);padding:9px 18px;border-radius:12px;border:2px solid #f0c060;background:#2f1d14;color:#fff6dc;font-weight:900;font-size:16px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px #0007}
 #roster{gap:9px 6px}#roster button{box-shadow:0 0 0 1.500px #c79a4e,0 0 0 2.500px #6b4a22,0 4px 0 1px #6b4a22}#roster [aria-pressed=true]{box-shadow:0 0 0 3px #ffd45e,0 0 0 5.500px var(--red2),0 5px 9px 3px #2f1d1455}
 .tabs button{border:2px solid #a8743a;background:linear-gradient(#7a4a35,#452518);box-shadow:0 0 0 1.500px #1d0f08}.tabs [aria-selected=true]{border-color:#fff0b3;background:linear-gradient(#ffdc7a,#d9922a)}
 .card{box-shadow:inset 0 0 0 2px #c79a4e,inset 0 0 0 5px #fffaf0,0 0 0 1.500px #6b4a22,0 6px 0 1px #6b4a22}button.card:active{box-shadow:inset 0 0 0 3px var(--red),0 0 0 1.500px #6b4a22,0 2px 0 1px #6b4a22}.card.evo{background:linear-gradient(#fffbea,#ffe9ad);box-shadow:inset 0 0 0 3px var(--gold),0 0 0 2px #8a4517,0 6px 0 1px #8a4517}
@@ -184,18 +184,23 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
 @media(min-width:800px) and (min-aspect-ratio:1/1){.side{right:calc(40% + 10px)}#title{grid-template:1fr/minmax(0,1.5fr) minmax(360px,1fr)}#title h1{right:40%}#title h1 img{width:min(36vw,560px)}.bar1{right:calc(40% + 10px)}#roster{margin:0}#panel{gap:20px;padding:32px}}
 @media(max-width:374px){.top{position:relative;gap:7px}#time{font-size:22px;line-height:28px}.right>span{position:absolute;right:62px;top:36px;font-size:13px;line-height:18px}}
 @media(max-height:620px){.tb{height:46px;padding-bottom:1px}.tb .ui{width:26px;height:26px}.tb b{line-height:15px}.side{top:61px;gap:5px}.lside{top:120px;gap:5px}#title h1{top:58px}#title h1 img{width:min(50vw,400px)}#stage-pick .ar::before{width:22px;height:22px}.cbox{padding:9px 12px;gap:5px}.cbox textarea{padding:5px 8px;line-height:1.25}.cbox .big{min-height:44px}.over{padding:10px 16px}.box{gap:7px}#perms{gap:8px}.perm{padding:5px 9px;gap:0}.pc{padding:1px 6px}#shop h2{font-size:22px}#end .box{padding:12px 18px}#endI{height:88px;margin-top:0}#end h2{font-size:27px}#endN{padding:5px}#roster{margin-top:-34px}#panel{gap:8px;padding-bottom:12px}}
+/* 畫面鋪滿整個螢幕（viewport-fit=cover），按鈕和文字自己避開瀏海與底部橫條。--s? 是上右下左要讓開的寬度，沒有瀏海的手機都是 0 */
+:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:max(0px,env(safe-area-inset-bottom,0px) - 8px);--sl:env(safe-area-inset-left,0px)}
+#hud{inset:var(--st) var(--sr) var(--sb) var(--sl)}#ult{bottom:max(28px - var(--sb),6px)}
+.over,#load{border:0 solid #0000;border-width:var(--st) var(--sr) var(--sb) var(--sl)}#load{background-origin:border-box}
+.bar1,.lside,.side,#title h1{margin-top:var(--st)}.bar1,.lside{margin-left:var(--sl)}.bar1,.side{margin-right:var(--sr)}#panel{border:0 solid #0000;border-width:0 var(--sr) var(--sb) 0}
 /* 結算：直放時兩塊攤平成一直排（順序用 order），橫放時左右各一塊 */
 #end .box>div{display:contents}#endN,#endE{order:1}#endU,#endB{order:2}#again,#end .row{order:3}
 /* 橫放手機：高度只有 320～430。魔王血條搬到最上面中間（血量和時間之間），視窗改成左右兩欄 */
 @media(max-height:480px) and (orientation:landscape){
 #boss:not([hidden]){position:absolute;top:5px;left:272px;right:232px;width:auto;margin:0;gap:8px}#boss>div{min-width:0}#boss b,#boss:has(>div+div:not([hidden])) b{display:block;font-size:17px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#boss .bar{height:14px}
-#ult{width:104px;height:104px;bottom:20px}#banner{top:34%}
+#ult{width:104px;height:104px;bottom:max(20px - var(--sb),6px)}#banner{top:34%}
 .over{padding:8px 12px}.box{max-width:720px}#pause .box,#got .box{max-width:460px;padding:12px 18px}#pause h2,#got h2{font-size:26px}
 #end .box{max-width:680px;grid-template-columns:1fr 1.15fr;gap:20px;align-items:center;padding:14px 20px}#end .box>div{display:grid;gap:7px}#endI{height:112px}#endG{margin-bottom:-4px}#end .big{min-height:50px}
 #cards,#loot{grid-template-columns:repeat(3,1fr)}:is(#cards,#loot) .card{grid-template-columns:1fr;justify-items:center;align-content:start;text-align:center;gap:5px;padding:10px 9px}:is(#cards,#loot) .txt b{justify-content:center;font-size:18px;gap:2px 6px}:is(#cards,#loot) :is(.mv,.pic,.seal){width:52px;height:52px}
 #perms{grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
 #helpUs .box,#code .box,#add .box:has(#addS:not([hidden])){grid-template-columns:1fr 1fr}:is(#helpUs,#code,#add) .box>:is(h2,.sub){grid-column:1/-1}:is(#helpUs,#code) h2{font-size:22px}
-#title{--pw:clamp(318px,50vw,410px);grid-template:minmax(0,1fr)/minmax(0,1fr) var(--pw)}.bar1,.side{right:calc(var(--pw) + 8px)}.bar1,.lside{left:8px}#title h1{top:60px;right:var(--pw)}#title h1 img{width:min(calc((100vw - var(--pw)) * .62),280px)}.lside{top:61px}
+#title{--pw:calc(clamp(318px,(100vw - var(--sl) - var(--sr)) * .5,410px) + var(--sr));grid-template:minmax(0,1fr)/minmax(0,1fr) var(--pw)}.bar1,.side{right:calc(var(--pw) + 8px)}.bar1,.side{margin-right:0}.bar1,.lside{left:8px}#title h1{top:60px;left:var(--sl);right:var(--pw)}#title h1 img{width:min(calc((100vw - var(--pw) - var(--sl)) * .62),280px)}.lside{top:61px}
 #panel{gap:8px;padding:8px 14px 12px 12px;align-content:center}#roster{margin:0;gap:8px 6px}#roster button{min-height:0}#info{min-height:92px}#info h2{font-size:23px}#info p{font-size:14px;line-height:1.4;margin-top:2px}
 .cbox{align-content:start}#helpUs .cbox p{font-size:14px;line-height:1.4}#shop .row,#helpUsX{position:sticky;bottom:0;z-index:1}#shop .row:has(#refund[hidden]){grid-template-columns:1fr}
 .box .gotI{width:40px;height:40px;font-size:24px}#got dl{grid-template-columns:repeat(3,1fr)}#got dl div{display:grid;gap:0;padding:7px 8px}
@@ -252,6 +257,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <dl><div><dt>關卡</dt><dd id="gotS"></dd></div><div><dt>銅錢</dt><dd id="gotC"></dd></div><div><dt>永久強化</dt><dd id="gotU"></dd></div></dl>
   <button id="gotX" class="big">開始玩</button></div></section>
 <div id="load"><h1><img src="assets/logo.svg?v=1" width="887" height="306" alt="萌將生存"></h1><img src="assets/crew.webp" alt=""><div class="ld"><i><b id="bar"></b></i><span id="loadT">載入中</span><small>版權所有 © 咖哩AI個人工作室</small></div></div>
-<script src="meta.js?v=68"></script><script src="data.js?v=68"></script><script src="art.js?v=68"></script><script src="game.js?v=68"></script>
+<script src="meta.js?v=69"></script><script src="data.js?v=69"></script><script src="art.js?v=69"></script><script src="game.js?v=69"></script>
 </body>
 </html>
