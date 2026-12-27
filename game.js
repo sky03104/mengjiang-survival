@@ -597,10 +597,12 @@ function shopUI() {
   $('refund').hidden = !Object.values(SAVE.up).some(v => v); $('refund').textContent = sure ? '確定退回' : '退回重配'; $('nosave').hidden = canSave;
 }
 function refund() { if (!sure) { sure = 1; shopUI(); return; } sure = 0; for (const k in PERMS) { while (SAVE.up[k] > 0) SAVE.coin += permCost(k, --SAVE.up[k]); } save(); shopUI(); }
-function stageUI() {
-  const i = SAVE.stage, ez = ease(i), s = `第 ${i + 1} 關・${STAGES[i].name}`; $('startL').textContent = `第 ${i + 1} 關`; $('goS').textContent = s; $('stK').hidden = !ez; $('stK').textContent = ez ? `這關連輸了，敵軍疲憊 −${Math.round(ez * 100)}%` : ''; startUI();
-}
-$('refund').onclick = refund; $('shopX').onclick = () => { $('shop').hidden = true; cloudSync(); }; for (const b of document.querySelectorAll('.toShop')) b.onclick = () => { sure = 0; shopUI(); $('shop').hidden = false; };
+// 首頁下面有兩層：先選模式，按「通關模式」換成選關和出陣
+const goLv = on => { document.querySelector('.go').classList.toggle('lv', on); stageUI(); };
+let stTimer = 0, hinting = false;
+function stageUI(msg) { clearTimeout(stTimer); if (msg) stTimer = setTimeout(() => stageUI(), 1500); $('stN').textContent = msg ? '尚未解鎖' : `第 ${SAVE.stage + 1} 關・${lastBoss(SAVE.stage)}`; $('stT').textContent = msg || STAGES[SAVE.stage].name; const ez = ease(SAVE.stage), ty = typeOf(SAVE.stage).name; $('stK').textContent = ez ? `敵軍疲憊 −${Math.round(ez * 100)}%` : ty ? `選擇關卡・${ty}` : '選擇關卡'; $('stL').disabled = !msg && SAVE.stage === 0; hinting = !!msg; $('stR').disabled = SAVE.stage === STAGES.length - 1; $('stR').classList.toggle('lock', SAVE.stage >= SAVE.open - 1); $('startL').textContent = `第 ${SAVE.stage + 1} 關`; startUI(); }
+const goStage = d => { if (hinting && d < 0) return stageUI(); const n = SAVE.stage + d; if (n < 0 || n >= STAGES.length) return; if (n >= SAVE.open) return stageUI(`先打倒${lastBoss(SAVE.stage)}`); SAVE.stage = n; save(); stageUI(); };
+$('start').onclick = () => goLv(true); $('goX').onclick = () => goLv(false); $('stL').onclick = () => goStage(-1); $('stR').onclick = () => goStage(1); $('refund').onclick = refund; $('shopX').onclick = () => { $('shop').hidden = true; cloudSync(); }; for (const b of document.querySelectorAll('.toShop')) b.onclick = () => { sure = 0; shopUI(); $('shop').hidden = false; };
 // 分章頁籤：一章 10 關。box 是頁籤的格子，draw(c) 畫第 c 章
 function chapters(box, c, draw) {
   const n = chOf(STAGES.length - 1) + 1, go = c => { [...box.children].forEach((b, i) => b.setAttribute('aria-selected', i === c)); box.children[c].scrollIntoView({ block: 'nearest', inline: 'center' }); draw(c); };
@@ -661,14 +663,15 @@ $('rkOut').onclick = async () => { if (!rkSure) { rkSure = 1; return rankUI(); }
 let found = null; const lvSum = u => Object.values(u).reduce((a, b) => a + b, 0), sumUp = d => `銅錢 ${d.coin.toLocaleString('en-US')}、解鎖到第 ${opened(d.open)} 關、強化共 ${lvSum(d.up)} 級`;
 function openCode() { found = null; $('codeOut').value = saveCode(); $('codeNow').textContent = sumUp(SAVE); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeLoad').disabled = true; $('codeCopy').textContent = '複製存檔碼'; $('code').hidden = false; clSure = 0; clMsg = ''; cloudUI(); }
 const el = (t, c, x, ...kids) => { const e = Object.assign(document.createElement(t), { className: c || '', textContent: x || '' }); e.append(...kids); return e; };
-// 按「通關模式」：先選關卡，再按「出陣」
-$('start').onclick = () => {
-  stageUI(); $('stages').hidden = false;
-  chapters($('stC'), chOf(SAVE.stage), ch => {
+// 點關卡名稱：打開列表直接選關
+$('stM').onclick = () => {
+  const now = SAVE.stage; stageUI();
+  $('stages').hidden = false;
+  chapters($('stC'), chOf(now), ch => {
     $('stLs').replaceChildren(chHead(ch), ...rowsOf(ch).map(([s, i]) => {
       const c = SAVE.clear[i], open = i < SAVE.open, face = el('span', 'pic'), ty = typeOf(i).name; face.style.backgroundImage = `url(assets/${s.boss.at(-1)}.webp)`; const nm = el('b', '', s.name); if (ty) nm.append(el('i', 'ty', ty));
       const b = el('button', open && i === SAVE.open - 1 && !c ? 'st now' : 'st', '', face, el('span', '', '', el('small', '', `第 ${i + 1} 關・${lastBoss(i)}`), nm), el('em', '', !open ? '未解鎖' : c ? `最快 ${mmss(c.t)}` : i < SAVE.open - 1 ? '已通關' : '挑戰中'));
-      b.disabled = !open; b.setAttribute('aria-current', i === SAVE.stage); b.onclick = () => { SAVE.stage = i; save(); stageUI(); for (const o of $('stLs').querySelectorAll('.st')) o.setAttribute('aria-current', o === b); }; return b;
+      b.disabled = !open; b.setAttribute('aria-current', i === now); b.onclick = () => { $('stages').hidden = true; SAVE.stage = i; save(); stageUI(); }; return b;
     })); $('stLs').scrollTop = 0; $('stLs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'center' });
   });
 };
@@ -944,8 +947,8 @@ function drawUlt(id) {
 }
 let noteT = 0; const note = t => { clearTimeout(noteT); $('tip').textContent = t; $('tip').hidden = false; noteT = setTimeout(() => { $('tip').hidden = true; }, 4500); };   // 戰鬥中的一行提示
 const start = (id, endless) => { audioOn(); newGame(id, endless); $('killT').textContent = endless ? '' : '擊敗 '; loadFx(stageFxs(W.si)); Object.assign(ART, endless ? buildStage(W.ST.art, ENDLESS.mobs) : W.si ? buildStage(W.ST.art, W.ST.mob) : HOME); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); note(W.ez ? `敵軍疲憊：血量和傷害 −${Math.round(W.ez * 100)}%` : W.T.tip || '按住畫面拖曳移動，攻擊會自動打'); };
-const title = () => { Object.assign(ART, HOME); if (W?.endless) { if (endlessDone().rec) sendRank(); } payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(mystery ? null : hero); cloudSync(); };
-for (const [k, e] of [['fight', false], ['startE', true]]) $(k).onclick = () => { $('stages').hidden = true; start(hero, e); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id, !!W.endless); for (const b of document.querySelectorAll('.home')) b.onclick = title;
+const title = () => { Object.assign(ART, HOME); if (W?.endless) { if (endlessDone().rec) sendRank(); } payout(); W = null; shopUI(); goLv(false); mode = 'title'; show('title'); choose(mystery ? null : hero); cloudSync(); };
+for (const [k, e] of [['fight', false], ['startE', true]]) $(k).onclick = () => { start(hero, e); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id, !!W.endless); for (const b of document.querySelectorAll('.home')) b.onclick = title;
 const muteUI = () => { for (const b of document.querySelectorAll('.mute')) { if (b.classList.contains('ico')) { b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? '開啟聲音' : '關閉聲音'); } else b.textContent = muted ? '聲音：關' : '聲音：開'; } if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
 function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，進場才揭曉
   mystery = !id; if (mystery) { const L = Object.keys(HEROES).filter(k => k !== hero); id = L[Math.random() * L.length | 0]; }
