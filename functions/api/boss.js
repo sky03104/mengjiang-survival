@@ -8,11 +8,12 @@
 //   dash  { days }      儀表板：最近幾天的玩家、場數、收入、關卡、主角
 //   ranks { tab, q }    排行榜前 100 名，或用暱稱找
 //   rdel  { id, kind }  out 移除成績（之後也不能再上榜）、name 把暱稱改掉；undo 復原
+//   paykey              問綠界金鑰對不對，不會產生訂單
 //   rekey { next }      換一把新鑰匙，舊的馬上失效
 import { J, now, idOf } from './rank.js';
 import { init as rankInit } from './rank.js';
 import { openOrder } from './skin.js';
-import { init, setup } from './pay.js';
+import { init, setup, probe } from './pay.js';
 import { init as statInit, day } from './stat.js';
 const ABC = '23456789abcdefghjkmnpqrstuvwxyz', KEY = /^[0-9a-z]{32}$/;
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mjboss:' + t)))].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -51,6 +52,7 @@ export async function onRequest({ request, env }) {
       const r = await db.prepare('SELECT name FROM p WHERE id = ?').bind(q.id).first(); if (!r) return J({ err: 'none' }, 404); if (q.kind !== 'out' && q.kind !== 'name') return J({ err: 'bad' }, 400);
       await db.batch([db.prepare('INSERT OR REPLACE INTO ban (id, kind, name, at) VALUES (?, ?, ?, ?)').bind(q.id, q.kind, r.name, now()), q.kind === 'out' ? db.prepare('DELETE FROM p WHERE id = ?').bind(q.id) : db.prepare('UPDATE p SET name = ? WHERE id = ?').bind('玩家' + q.id.slice(0, 4), q.id), top]); return J({ ok: 1 });
     }
+    if (q.op === 'paykey') { const E = setup(env); if (!E) return J({ err: 'payoff' }); return J({ ok: 1, good: await probe(E).catch(e => { console.error('問綠界失敗', e); return null; }) }); }
     if (q.op === 'rekey') { if (!KEY.test(q.next) || q.next === q.key) return J({ err: 'bad' }, 400); await db.prepare('UPDATE skadm SET h = ? WHERE h = ?').bind(await sha(q.next), h).run(); return J({ ok: 1 }); }
     if (q.op === 'make') { const n = Math.floor(q.n); if (!(n >= 1 && n <= 30) || !await db.prepare('SELECT 1 FROM skkey WHERE pack = ?').bind(String(q.pack)).first()) return J({ err: 'bad' }, 400); const L = []; for (let i = 0; i < n; i++) L.push(await add(q.pack)); return J({ codes: L }); }
     const c = clean(q.op === 'open' ? q.no : q.code), od = c.length === 8; if (!/^([2-9a-hjkmnp-z]{8}|[2-9a-hjkmnp-z]{12})$/.test(c) || (q.op === 'open' && !od)) return J({ err: 'bad' }, 400);

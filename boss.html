@@ -19,7 +19,7 @@ table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:ta
 <section><h2>主角使用次數</h2><p class="s">兩種模式加起來。過關率只算通關模式。</p><div class="br" id="he"></div></section>
 <section><h2>無限模式打倒幾位魔王</h2><p class="s" id="enN"></p><div class="br" id="en"></div></section></div>
 <div id="pg2" class="pg" hidden>
-<section class="w"><h2>自動開通</h2><p id="pay" class="m"></p></section>
+<section class="w"><h2>自動開通</h2><p id="pay" class="m"></p><button id="kP">檢查綠界金鑰</button><p id="kPm" class="m" role="status"></p></section>
 <section><h2>開通取貨碼</h2><p class="s">自動開通沒成功時才用。先在綠界後台確認<b>已付款、金額對</b>，再貼上 8 碼取貨碼。</p><form id="opF"><input id="opI" class="up" maxlength="20" placeholder="例如 NY7K2M9P" aria-label="取貨碼" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button>開通</button></form><p id="opM" class="m" role="status"></p></section>
 <section><h2>還沒完成的訂單</h2><p class="s">最近 3 天。這些人<b>不一定有付款</b>，要對照綠界。</p><ul id="wt"></ul></section>
 <section><h2>最近開通的</h2><p class="s" id="lsN"></p><ul id="ls"></ul></section>
@@ -51,6 +51,7 @@ form('ckF',async()=>{cur=$('ckI').value;ckReset();$('ckO').hidden=true;const d=a
 const twice=(op,b,t,ok)=>$(b).onclick=async()=>{if(sure!==op){ckReset();sure=op;$(b).textContent=t;return}ckReset();const d=await call({op,code:cur});if(d.err)return say('ckM',er(d));$('ckB').hidden=true;say('ckM',ok,1);if(d.codes){$('ckO').textContent=fmt(d.codes[0]);$('ckO').hidden=false}list()};
 twice('again','ckA','確定補發','舊的停用了。把下面這組新的兌換碼給玩家：');twice('stop','ckS','確定停用','已經停用，玩家下次開遊戲就會變回原本造型');
 form('mkF',async()=>{const d=await call({op:'make',pack:$('mkP').value,n:+$('mkN').value});if(d.err)return say('mkM',er(d));say('mkM',`產生了 ${d.codes.length} 組`,1);$('mkO').textContent=d.codes.map(fmt).join('\n');$('mkO').hidden=$('mkC').hidden=false});
+$('kP').onclick=async()=>{const b=$('kP');b.disabled=true;b.textContent='檢查中';const d=await call({op:'paykey'});b.disabled=false;b.textContent='檢查綠界金鑰';say('kPm',d.err==='payoff'?'三個金鑰還沒填，或還沒重新部署':d.err?er(d):d.good?'金鑰正確，可以收款':d.good===false?'金鑰不對！到 Cloudflare 重填 ECPAY_ID、ECPAY_KEY、ECPAY_IV':'綠界沒有回應，等一下再試',d.good===true)};
 $('mkC').onclick=async()=>{try{await navigator.clipboard.writeText($('mkO').textContent);$('mkC').textContent='已複製'}catch{$('mkC').textContent='請長按上面複製'}setTimeout(()=>$('mkC').textContent='全部複製',2500)};
 // ── 總覽 ──
 let D=null,met='u',pick=29,days=7;const MET={u:['玩家','人'],new:['新玩家','人'],g:['場數','場'],$:['收入','元']};

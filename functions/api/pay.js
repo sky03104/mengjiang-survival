@@ -19,6 +19,11 @@ export async function settle(db, trade, amt) {   // 確定付款了：記下來�
   const t = await db.prepare('SELECT no, amt FROM skt WHERE trade = ?').bind(trade).first(); if (!t || t.amt !== amt) return false;
   await db.prepare('UPDATE skt SET paid = ? WHERE trade = ? AND paid IS NULL').bind(now(), trade).run(); await openOrder(db, t.no); return true;
 }
+export async function probe(E) {   // 金鑰對不對：查一筆不存在的交易，綠界回的檢查碼對得起來就是對的。不會產生訂單
+  const o = { MerchantID: E.id, MerchantTradeNo: 'MJCHECK' + Date.now().toString(36).toUpperCase(), TimeStamp: String(now()) }; o.CheckMacValue = await mac(o, E);
+  const r = await fetch(E.host + '/Cashier/QueryTradeInfo/V5', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o), signal: AbortSignal.timeout(8000) });
+  const d = Object.fromEntries(new URLSearchParams(await r.text())); return !!d.TradeStatus && d.TradeStatus !== '10200073' && await good(d, E);
+}
 async function ask(E, trade) {
   const o = { MerchantID: E.id, MerchantTradeNo: trade, TimeStamp: String(now()) }; o.CheckMacValue = await mac(o, E);
   const r = await fetch(E.host + '/Cashier/QueryTradeInfo/V5', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o), signal: AbortSignal.timeout(8000) });
