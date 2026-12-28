@@ -282,6 +282,10 @@ const crowded = r => { const L = W.foes.filter(e => !e.gone && Math.abs(e.x - W.
 const ringOf = (n, R, d) => Array.from({ length: n }, (_, i) => { const a = W.wheelA * d + i / n * TAU; return [W.x + Math.cos(a) * R, W.y - 14 + Math.sin(a) * R / KY]; });
 const wheels = l => evo('wheel') ? [...ringOf(6, 82, 1), ...ringOf(8, 150, -.8)] : ringOf(l + 1, 92, 1);
 const fireR = () => evo('fire') ? 150 : 62 + lvl('fire') * 11;
+// 援軍找目標：離主角 LEASH 以內。allyFoe 魔王優先、不然離援軍最近的；allyCrowd 附近擠最多敵人的那一隻
+const LEASH = 185;
+function allyFoe(A) { let b = null, bd = 1e9; for (const e of W.foes) { if (e.gone || e.act === 'morph' || Math.hypot(e.x - W.x, e.y - W.y) > LEASH) continue; const d = Math.hypot(e.x - A.x, e.y - A.y) - (e.boss ? 400 : e === A.tg ? 40 : 0); if (d < bd) { bd = d; b = e; } } return b; }
+function allyCrowd() { const L = W.foes.filter(e => !e.gone && Math.abs(e.x - W.x) < LEASH && Math.abs(e.y - W.y) < LEASH); let b = null, bn = 0; for (let i = 0; i < 14 && L.length; i++) { const e = L[Math.random() * L.length | 0]; let n = e.boss ? 3 : 0; for (const o of L) if (Math.abs(o.x - e.x) < 90 && Math.abs(o.y - e.y) < 75) n++; if (n > bn) { bn = n; b = e; } } return b; }
 // 地上的四種道具
 function dropToy(x, y) {
   if (W.over || W.t < (W.toyAt ?? TOY.first) || W.items.filter(i => i.T).length >= TOY.max) return; const L = Object.keys(TOYS).filter(k => k !== W.toyK); let s = L.reduce((a, k) => a + TOYS[k].w, 0) * Math.random(), k; for (k of L) if ((s -= TOYS[k].w) <= 0) break;   // 不會連續兩個一樣
@@ -345,13 +349,18 @@ function skills(dt) {
   if (W.allyT > 0) { W.allyT -= dt; for (const k of TRIO) if (W.cd[k] > 0) W.cd[k] -= dt * 1.6; }
   const n = W.allies.length, oath = TRIO.every(k => lvl(k)), am = (oath ? 1.5 : 1) * (W.H.ally || 1);
   W.allies.forEach((A, i) => {
-    const s = [-1, 1, 0][i], tx = W.x + s * 62 - (s ? 0 : W.face * 20), ty = W.y + (s ? 26 : -44), dx = tx - A.x, dy = ty - A.y, d = Math.hypot(dx, dy), v = Math.min(d, Math.max(60, d * 5) * dt);
-    A.go = d > 7; if (d > 1) { A.x += dx / d * v; A.y += dy / d * v; } if (d > 400) { A.x = tx; A.y = ty; } if (A.go && Math.abs(dx) > 4) A.face = dx > 0 ? 1 : -1;
+    const s = [-1, 1, 0][i], hx = W.x + s * 62 - (s ? 0 : W.face * 20), hy = W.y + (s ? 26 : -44); let tx = hx, ty = hy, out = false;   // hx、hy 是主角身邊的位置
+    if (A.k !== 'aid' && !(oath && W.cd.oath < .9)) {   // 重擊型去砍魔王或最近的敵人，震退型衝進最多敵人的地方；補血型留在身邊。要放合體絕招前先集合
+      if ((A.look = (A.look || 0) - dt) <= 0 || !A.tg || A.tg.gone) { A.look = .4; A.tg = A.k === 'cut' ? allyFoe(A) : (W.cd.roar ?? 0) < 1 ? allyCrowd() : null; }
+      const e = A.tg; if (e && !e.gone && Math.hypot(e.x - W.x, e.y - W.y) < LEASH + 40) { const q = e.x > A.x ? -1 : 1; out = true; tx = e.x + (A.k === 'cut' ? q * (e.r + 26) : 0); ty = e.y + 4; const l = Math.hypot(tx - W.x, ty - W.y); if (l > LEASH) { tx = W.x + (tx - W.x) / l * LEASH; ty = W.y + (ty - W.y) / l * LEASH; } }
+    }
+    const dx = tx - A.x, dy = ty - A.y, d = Math.hypot(dx, dy), v = Math.min(d, (out ? A.act > 0 ? 0 : 270 : Math.max(60, d * (Math.hypot(hx - A.x, hy - A.y) > 90 ? 3.2 : 5))) * dt);
+    A.go = d > 7 && v > 0; if (d > 1) { A.x += dx / d * v; A.y += dy / d * v; } if (Math.hypot(hx - A.x, hy - A.y) > 400) { A.x = hx; A.y = hy; } if (A.go && Math.abs(dx) > 4) A.face = dx > 0 ? 1 : -1; else if (out && A.act <= 0) A.face = A.tg.x > A.x ? 1 : -1;
     A.ph += dt * (A.go ? 11 : 3); A.act = Math.max(0, A.act - dt); if (A.show > 0) A.show -= dt; A.rest = A.go ? 0 : (A.rest || 0) + dt; const l = lvl(A.k);
     const E = EL[who(A.id).el];
     if (A.k === 'aid' && ready('aid', 5.5 * h, dt)) { heal(4 + l * 3 * am); fx('heal', W.x, W.y, .8, { sp: 1.6, foot: true }); A.act = .35; const e = near(A.x, A.y, 260); if (e) { fxR(l > 2 ? E.big : E.hit, e.x, e.y, 62, l > 2 ? .9 : .6); blast(e.x, e.y, 62, (32 + l * 15) * am, 80, { stun: .4 }); } }
-    if (A.k === 'cut' && (W.cd.cut = (W.cd.cut ?? .5) - dt) <= 0) { const e = near(A.x, A.y, 135); if (e) { W.cd.cut = 1.9 * h; A.act = .3; A.face = e.x > A.x ? 1 : -1; const r = 58 + l * 7; fx('cleave', e.x - A.face * 26, e.y, A.face * r / 58, { sy: r / 58, sp: 2 }); if (l > 2) fxR(E.big, e.x, e.y + 8, r, .5); blast(e.x, e.y, r, (30 + l * 16) * am, 150); } }
-    if (A.k === 'roar' && (W.cd.roar = (W.cd.roar ?? .5) - dt) <= 0 && near(A.x, A.y, 110)) { W.cd.roar = 3.2 * h; A.act = .4; const r = 92 + l * 12; fxR('quake', A.x, A.y, r, .9); if (l > 2) fxR(E.big, A.x, A.y, r, .7); blast(A.x, A.y, r, (22 + l * 12) * am, 260, { stun: .8 }); shake(3); }
+    if (A.k === 'cut' && (W.cd.cut = (W.cd.cut ?? .5) - dt) <= 0) { const e = A.tg && !A.tg.gone && inR(A.tg, A.x, A.y, 95) ? A.tg : near(A.x, A.y, 95); if (e) { W.cd.cut = 1.9 * h; A.act = .3; A.face = e.x > A.x ? 1 : -1; const r = 58 + l * 7; fx('cleave', e.x - A.face * 26, e.y, A.face * r / 58, { sy: r / 58, sp: 2 }); if (l > 2) fxR(E.big, e.x, e.y + 8, r, .5); blast(e.x, e.y, r, (30 + l * 16) * am, 150); } }
+    if (A.k === 'roar' && (W.cd.roar = (W.cd.roar ?? .5) - dt) <= 0 && near(A.x, A.y, 110) && (W.cd.roar < -1.2 || !A.tg || inR(A.tg, A.x, A.y, 70))) { A.tg = null; A.look = .6; W.cd.roar = 3.2 * h; A.act = .4; const r = 92 + l * 12; fxR('quake', A.x, A.y, r, .9); if (l > 2) fxR(E.big, A.x, A.y, r, .7); blast(A.x, A.y, r, (22 + l * 12) * am, 260, { stun: .8 }); shake(3); }
   });
   if (oath) {
     if (!W.oath) { W.oath = 1; banner(W.crew[0], ...W.crew.slice(1, 4)); sfx('ult'); W.cd.oath = 1.2; }
