@@ -669,12 +669,18 @@ function sendRank(name) { if (!RK.token || (!name && !better())) return Promise.
 // 自己的新成績馬上放進手上的名單，不用等下一次更新
 function putMe() { const m = RK.me, D = RK.data; if (!D) return; for (const [k, v, f] of [['stage', m.stage, (a, b) => b.stage - a.stage || a.sec - b.sec], ['endless', m.score, (a, b) => b.score - a.score]]) { D[k] = D[k].filter(x => x.id !== m.id); if (v) D[k] = [...D[k], m].sort(f).slice(0, 100); } }
 async function openRank() {
-  rkMsg = ''; rkSure = 0; rkEdit = false; $('rank').hidden = false; rankUI(); if (RK.token) await sendRank(); if (RK.data && Date.now() - RK.at < FRESH && RK.at <= Date.now()) return;
-  rkBusy = true; rankUI(); const d = await api('GET'); rkBusy = false; if (d.err) rkMsg = RKERR[d.err] || '連不上排行榜，檢查網路後再打開一次'; else { RK.data = { stage: d.stage, endless: d.endless, n: d.n }; RK.at = Date.now(); if (d.me) { RK.me = d.me; putMe(); } saveRk(); } rankUI();
+  rkMsg = ''; rkSure = 0; rkEdit = false; $('rank').hidden = false; rankUI(); if (RK.token) await sendRank(); if (!RK.data || rkOld()) await loadRank();
 }
+// RK.due＝名單下次更新的時間，用伺服器給的剩餘秒數算，手機時間不準也沒關係
+const rkOld = () => !(RK.due > Date.now() && RK.due <= Date.now() + FRESH + 5e3), rkLeft = () => RK.data && !rkOld() ? Math.min(600, Math.ceil((RK.due - Date.now()) / 1000)) : 0;
+async function loadRank() {
+  if (rkBusy) return; rkBusy = true; rankUI(); const d = await api('GET'); rkBusy = false; if (d.err) { RK.due = Date.now() + 3e4; rkMsg = RKERR[d.err] || '連不上排行榜，檢查網路後再打開一次'; } else { rkMsg = ''; RK.data = { stage: d.stage, endless: d.endless, n: d.n }; RK.at = Date.now(); RK.due = Date.now() + ((d.left ?? 600) + 1) * 1000; if (d.me) { RK.me = d.me; putMe(); } saveRk(); } rankUI();
+}
+function rkClock() { const n = rkLeft(), t = rkBusy ? RK.data ? '更新中' : '讀取中' : !RK.data ? rkMsg || '' : `${rkTab === 'stage' ? '比最高關卡，同一關比誰快' : '比最高分'}・${n ? `${mmss(n)} 後更新` : '更新中'}`; if ($('rkN').textContent !== t) $('rkN').textContent = t; }
+setInterval(() => { if ($('rank').hidden || document.hidden) return; if (RK.due && !rkBusy && rkOld()) loadRank(); else rkClock(); }, 1000);   // 開著排行榜時倒數，時間到自動換新名單
 function rankUI() {
   const st = rkTab === 'stage', L = RK.data?.[rkTab] || [], on = !!RK.token && !!RK.me, m = RK.me; for (const b of $('rkT').children) b.setAttribute('aria-selected', b.dataset.t === rkTab);
-  $('rkN').textContent = rkBusy ? '讀取中' : RK.data ? `${st ? '比最高關卡，同一關比誰快' : '比最高分'}・名單每 10 分鐘更新` : rkMsg || '';
+  rkClock();
   $('rkL').replaceChildren(...(L.length ? L.map((p, i) => {
     const h = st ? p.sh : p.eh, ok = Object.hasOwn(HEROES, h), r = el('li', on && p.id === m.id ? 'rec me' : 'rec', '', el('span', `seal s${i + 1}`, i + 1), el('span', 'rt', '', el('b', '', p.name), el('small', '', ok ? HEROES[h].name : '')), el('span', 'rw', '', el('b', '', st ? `第 ${p.stage} 關` : num(p.score)), el('small', '', st ? p.sec < 9999 ? mmss(p.sec) : '' : `打倒 ${p.wave} 位魔王`)));
     if (ok) { const f = new Image(); f.src = `assets/${h}_face.webp`; f.alt = ''; r.append(f); } return r;
@@ -692,7 +698,7 @@ $('rkJoin').onsubmit = async e => {
   rkMsg = ''; await sending; const p = sendRank(v); rankUI(); if (await p) { rkEdit = false; $('rkName').blur(); sfx('chest'); tip(fresh ? '已加入排行榜' : '已改名'); } rankUI();
 };
 $('rkRe').onclick = () => { rkEdit = true; rkMsg = ''; $('rkName').value = RK.name; rankUI(); $('rkName').focus(); };
-$('rkOut').onclick = async () => { if (!rkSure) { rkSure = 1; return rankUI(); } rkSure = 0; const d = await api('DELETE', { token: RK.token }); if (d.err) tip('連不上，等一下再試'); else { const id = RK.id, D = RK.data; if (D) for (const k of ['stage', 'endless']) D[k] = D[k].filter(p => p.id !== id); RK = { data: D, at: RK.at }; saveRk(); $('rkName').value = ''; tip('已退出，紀錄已刪除'); } rankUI(); };
+$('rkOut').onclick = async () => { if (!rkSure) { rkSure = 1; return rankUI(); } rkSure = 0; const d = await api('DELETE', { token: RK.token }); if (d.err) tip('連不上，等一下再試'); else { const id = RK.id, D = RK.data; if (D) for (const k of ['stage', 'endless']) D[k] = D[k].filter(p => p.id !== id); RK = { data: D, at: RK.at, due: RK.due }; saveRk(); $('rkName').value = ''; tip('已退出，紀錄已刪除'); } rankUI(); };
 let found = null; const lvSum = u => Object.values(u).reduce((a, b) => a + b, 0), sumUp = d => `銅錢 ${d.coin.toLocaleString('en-US')}、解鎖到第 ${opened(d.open)} 關、強化共 ${lvSum(d.up)} 級`;
 function openCode() { found = null; $('codeOut').value = fullCode(); $('codeSk').hidden = !Object.keys(SK.own).length; $('codeSk').textContent = `裡面有${Object.keys(SK.own).map(p => `「${SKINS[p].name}」`).join('')}。貼到別台後，這台的造型就會停用，所以不要給別人。`; $('codeNow').textContent = sumUp(SAVE); $('codeIn').value = ''; $('codeMsg').textContent = ''; $('codeLoad').disabled = true; $('codeCopy').textContent = '複製存檔碼'; $('code').hidden = false; clSure = 0; clMsg = ''; cloudUI(); }
 const el = (t, c, x, ...kids) => { const e = Object.assign(document.createElement(t), { className: c || '', textContent: x || '' }); e.append(...kids); return e; };
@@ -815,7 +821,7 @@ $('clCopy').onclick = async () => { $('clCopy').textContent = await copy(clShow(
 $('clDel').onclick = async () => { if (!clSure) { clSure = 1; return cloudUI(); } clSure = 0; const d = await api('POST', { op: 'del', code: CL.code }, 'api/save'); if (d.err) clMsg = clErr(d.err); else { CL = {}; saveCl(); clMsg = ''; tip('雲端存檔已刪除，手機裡的進度還在'); } cloudUI(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'title') cloudSync(); });
 // 把找到的存檔換成目前進度
-function useSave(found) { const back = CL; CL = {}; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; SAVE.runs = found.runs; SAVE.endless = found.endless; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} if (found.rk) { RK = { ...found.rk, data: RK.data, at: RK.at }; saveRk(); } takeSk(found.sk); title(); CL = back; }   // 換到一半先不同步
+function useSave(found) { const back = CL; CL = {}; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; SAVE.runs = found.runs; SAVE.endless = found.endless; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} if (found.rk) { RK = { ...found.rk, data: RK.data, at: RK.at, due: RK.due }; saveRk(); } takeSk(found.sk); title(); CL = back; }   // 換到一半先不同步
 $('codeLoad').onclick = async () => { if (!found) return; const c = found.cloud, sk = found.take; useSave(found); if (c) { CL = { ...c, last: lastOf(found) }; saveCl(); clAsk = Date.now(); } else cloudSync(); sfx('chest'); let more = ''; if (sk) { $('codeLoad').disabled = true; $('codeMsg').textContent = '正在搬造型'; for (const p in sk) more += await grabSk(p, sk[p]); } openCode(); showGot('已讀取存檔', '進度已經換成這份存檔' + more); };
 const SCREENS = ['title', 'pick', 'chest', 'pause', 'end']; function show(id) { SCREENS.forEach(s => { $(s).hidden = s !== id; }); $('hud').hidden = id === 'title'; }
 

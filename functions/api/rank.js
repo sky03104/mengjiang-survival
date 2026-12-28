@@ -50,7 +50,7 @@ export async function onRequest({ request, env }) {
   try {
     await init(db);
     if (request.method === 'GET') {
-      const me = new URL(request.url).searchParams.get('me') || '', o = await board(db); if (!/^[0-9a-f]{16}$/.test(me)) return J(o);
+      const me = new URL(request.url).searchParams.get('me') || '', o = await board(db); o.left = Math.max(0, FRESH - (now() - o.at)); if (!/^[0-9a-f]{16}$/.test(me)) return J(o);   // left：再幾秒會重算名單，給畫面倒數用
       const r = await db.prepare('SELECT * FROM p WHERE id = ?').bind(me).first(); return J({ ...o, me: r ? { ...r, rank: await ranks(db, r) } : null });
     }
     if (request.method !== 'POST' && request.method !== 'DELETE') return J({ err: 'method' }, 405);
