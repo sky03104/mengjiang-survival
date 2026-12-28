@@ -682,7 +682,7 @@ function rankUI() {
   const st = rkTab === 'stage', L = RK.data?.[rkTab] || [], on = !!RK.token && !!RK.me, m = RK.me; for (const b of $('rkT').children) b.setAttribute('aria-selected', b.dataset.t === rkTab);
   rkClock();
   $('rkL').replaceChildren(...(L.length ? L.map((p, i) => {
-    const h = st ? p.sh : p.eh, ok = Object.hasOwn(HEROES, h), r = el('li', on && p.id === m.id ? 'rec me' : 'rec', '', el('span', `seal s${i + 1}`, i + 1), el('span', 'rt', '', el('b', '', p.name), el('small', '', ok ? HEROES[h].name : '')), el('span', 'rw', '', el('b', '', st ? `第 ${p.stage} 關` : num(p.score)), el('small', '', st ? p.sec < 9999 ? mmss(p.sec) : '' : `打倒 ${p.wave} 位魔王`)));
+    const h = st ? p.sh : p.eh, ok = Object.hasOwn(HEROES, h), r = el('li', on && p.id === m.id ? 'rec me' : 'rec', '', el('span', `seal s${i + 1}`, i + 1), el('span', 'rt', '', el('b', [...p.name].length > 6 ? 'ln' : '', p.name), el('small', '', ok ? HEROES[h].name : '')), el('span', 'rw', '', el('b', '', st ? `第 ${p.stage} 關` : num(p.score)), el('small', st && p.sec < 9999 ? 'tm' : '', st ? p.sec < 9999 ? mmss(p.sec) : '' : `打倒 ${p.wave} 位魔王`)));
     if (ok) { const f = new Image(); f.src = `assets/${h}_face.webp`; f.alt = ''; r.append(f); } return r;
   }) : [el('li', 'none', rkBusy ? '讀取名單中' : RK.data ? '還沒有人上榜，來當第一名' : rkMsg)]));
   const at = on ? L.findIndex(p => p.id === m.id) + 1 || m.rank?.[rkTab] : 0, has = (b => b.stage || b.score)(myBest());
