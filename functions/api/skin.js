@@ -6,12 +6,14 @@
 // 都成功回 { pack, key }，key 是解開 assets/skin/*.bin 的鑰匙。資料庫只存兌換碼和 pass 的雜湊；dev 是手機隨機產生的編號，不是個人資料。
 // 發碼：INSERT INTO skc (id, pack, dev, at) VALUES (<idOf('skin:' + 碼)>, 'ny', '[]', <秒>)。玩家弄丟時，用兌換碼找到那一列，把 pass 改成 NULL、dev 改成 '[]' 就能重新兌換；退款就刪掉那一列。鑰匙放 skkey，不可以寫進程式庫。
 import { J, now, idOf, busy } from './rank.js';
-const MAX = 2, PRICE = { ny: 69 }; let ready;   // PRICE 要跟 data.js 的 SKINS 一樣，只給後台算收入。MAX 兩台：iPhone 的 Safari 和主畫面 App 會算成兩台
+const MAX = 2; let ready;   // 兩台：iPhone 的 Safari 和主畫面 App 會算成兩台
+export const ITEM = { ny: { name: '新年造型包', price: 69 } };   // 收費用的價錢，要跟 data.js 的 SKINS 一樣
 export const init = db => ready ||= db.batch([
   'CREATE TABLE IF NOT EXISTS skc (id TEXT PRIMARY KEY, pack TEXT NOT NULL, pass TEXT, dev TEXT NOT NULL, at INTEGER NOT NULL)', 'CREATE UNIQUE INDEX IF NOT EXISTS skc_pass ON skc (pass)', 'CREATE TABLE IF NOT EXISTS skkey (pack TEXT PRIMARY KEY, key TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS sko (no TEXT PRIMARY KEY, pack TEXT NOT NULL, pass TEXT NOT NULL, at INTEGER NOT NULL, paid INTEGER, price INTEGER, off INTEGER)',
   'CREATE TABLE IF NOT EXISTS snap (k TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',   // busy() 要用
 ].map(s => db.prepare(s))).catch(e => { ready = null; throw e; });
+export const openOrder = async (db, no) => db.batch([db.prepare("INSERT INTO skc (id, pack, pass, dev, at) SELECT ?1, pack, pass, '[]', ?2 FROM sko WHERE no = ?3 AND paid IS NULL ON CONFLICT DO NOTHING").bind(await idOf('order:' + no), now(), no), db.prepare('UPDATE sko SET paid = ? WHERE no = ? AND paid IS NULL').bind(now(), no)]);   // 開通一組取貨碼，重複呼叫沒關係
 export async function onRequest({ request, env }) {
   const db = env.DB; if (!db) return J({ err: 'off' }, 503); if (request.method !== 'POST') return J({ err: 'method' }, 405);
   const from = request.headers.get('origin'); if (from && from !== new URL(request.url).origin) return J({ err: 'origin' }, 403);
@@ -23,7 +25,7 @@ export async function onRequest({ request, env }) {
     if (q.op === 'order') {
       const same = await db.prepare('SELECT pass FROM sko WHERE no = ?').bind(q.no).first(); if (same) return same.pass === pass ? J({ ok: 1 }) : J({ err: 'dup' }, 409);
       if (!await db.prepare('SELECT 1 FROM skkey WHERE pack = ?').bind(q.pack).first()) return J({ err: 'off' }, 503); if (await busy(db, 'order')) return J({ err: 'busy' }, 429);
-      await db.batch([db.prepare('INSERT INTO sko (no, pack, pass, at, price) VALUES (?, ?, ?, ?, ?) ON CONFLICT (no) DO NOTHING').bind(q.no, q.pack, pass, now(), PRICE[q.pack] || 0), db.prepare('DELETE FROM sko WHERE paid IS NULL AND at < ?').bind(now() - 60 * 86400)]);   // 60 天沒付款的清掉
+      await db.batch([db.prepare('INSERT INTO sko (no, pack, pass, at, price) VALUES (?, ?, ?, ?, ?) ON CONFLICT (no) DO NOTHING').bind(q.no, q.pack, pass, now(), ITEM[q.pack]?.price || 0), db.prepare('DELETE FROM sko WHERE paid IS NULL AND at < ?').bind(now() - 60 * 86400)]);   // 60 天沒付款的清掉
       return (await db.prepare('SELECT pass FROM sko WHERE no = ?').bind(q.no).first())?.pass === pass ? J({ ok: 1 }) : J({ err: 'dup' }, 409);
     }
     if (q.op === 'redeem') {

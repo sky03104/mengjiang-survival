@@ -11,7 +11,8 @@
 //   rekey { next }      換一把新鑰匙，舊的馬上失效
 import { J, now, idOf } from './rank.js';
 import { init as rankInit } from './rank.js';
-import { init } from './skin.js';
+import { openOrder } from './skin.js';
+import { init, setup } from './pay.js';
 import { init as statInit, day } from './stat.js';
 const ABC = '23456789abcdefghjkmnpqrstuvwxyz', KEY = /^[0-9a-z]{32}$/;
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mjboss:' + t)))].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -26,8 +27,8 @@ export async function onRequest({ request, env }) {
     if (!await db.prepare('SELECT 1 FROM skadm WHERE h = ?').bind(h).first()) return J({ err: 'key' }, 401);
     const add = async pack => { const c = code12(); await db.prepare("INSERT INTO skc (id, pack, dev, at) VALUES (?, ?, '[]', ?)").bind(await idOf('skin:' + c), pack, now()).run(); return c; };
     if (q.op === 'list') {
-      const [a, b, c, w] = await db.batch([db.prepare('SELECT no, pack, paid, off FROM sko WHERE paid IS NOT NULL ORDER BY paid DESC LIMIT 30'), db.prepare('SELECT COUNT(*) n FROM sko WHERE paid IS NOT NULL'), db.prepare('SELECT pack FROM skkey'), db.prepare('SELECT no, pack, at FROM sko WHERE paid IS NULL AND at > ? ORDER BY at DESC LIMIT 20').bind(now() - 3 * 86400)]);
-      return J({ done: a.results, n: b.results[0].n, packs: c.results.map(x => x.pack), wait: w.results });
+      const [a, b, c, w] = await db.batch([db.prepare('SELECT no, pack, paid, off, (SELECT COUNT(*) FROM skt WHERE skt.no = sko.no AND skt.paid IS NOT NULL) auto FROM sko WHERE paid IS NOT NULL ORDER BY paid DESC LIMIT 30'), db.prepare('SELECT COUNT(*) n FROM sko WHERE paid IS NOT NULL'), db.prepare('SELECT pack FROM skkey'), db.prepare('SELECT no, pack, at FROM sko WHERE paid IS NULL AND at > ? ORDER BY at DESC LIMIT 20').bind(now() - 3 * 86400)]);
+      return J({ done: a.results, n: b.results[0].n, packs: c.results.map(x => x.pack), wait: w.results, pay: !setup(env) ? 'off' : setup(env).stage ? 'test' : 'on' });
     }
     if (q.op === 'dash') {
       await statInit(db); await rankInit(db); const n = [1, 7, 30].includes(q.days) ? q.days : 7, d30 = day(now() - 29 * 86400), d0 = day(now() - (n - 1) * 86400);
@@ -56,7 +57,7 @@ export async function onRequest({ request, env }) {
     const id = await idOf((od ? 'order:' : 'skin:') + c), o = od && await db.prepare('SELECT pack, at, paid FROM sko WHERE no = ?').bind(c).first();
     if (q.op === 'open') {
       if (!o) return J({ err: 'none' }, 404); if (o.paid) return J({ err: 'done', paid: o.paid }, 409);
-      await db.batch([db.prepare("INSERT INTO skc (id, pack, pass, dev, at) SELECT ?1, pack, pass, '[]', ?2 FROM sko WHERE no = ?3 AND paid IS NULL ON CONFLICT DO NOTHING").bind(id, now(), c), db.prepare('UPDATE sko SET paid = ? WHERE no = ? AND paid IS NULL').bind(now(), c)]); return J({ ok: 1, pack: o.pack });
+      await openOrder(db, c); return J({ ok: 1, pack: o.pack });
     }
     const s = await db.prepare('SELECT pack, pass, dev FROM skc WHERE id = ?').bind(id).first(); if (!s && !o) return J({ err: 'none' }, 404);
     if (q.op === 'check') return J({ kind: od ? 'order' : 'code', pack: (s || o).pack, state: s ? s.pass ? 'on' : 'new' : o.paid ? 'stop' : 'wait', dev: s ? JSON.parse(s.dev).length : 0, paid: o ? o.paid : null });

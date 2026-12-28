@@ -19,8 +19,9 @@ table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:ta
 <section><h2>主角使用次數</h2><p class="s">兩種模式加起來。過關率只算通關模式。</p><div class="br" id="he"></div></section>
 <section><h2>無限模式打倒幾位魔王</h2><p class="s" id="enN"></p><div class="br" id="en"></div></section></div>
 <div id="pg2" class="pg" hidden>
-<section><h2>開通取貨碼</h2><p class="s">先在綠界後台確認<b>已付款、金額對</b>，再貼上備註裡的 8 碼取貨碼。</p><form id="opF"><input id="opI" class="up" maxlength="20" placeholder="例如 NY7K2M9P" aria-label="取貨碼" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button>開通</button></form><p id="opM" class="m" role="status"></p></section>
-<section><h2>拿了取貨碼還沒開通</h2><p class="s">最近 3 天。這些人<b>不一定有付款</b>，要對照綠界。</p><ul id="wt"></ul></section>
+<section class="w"><h2>自動開通</h2><p id="pay" class="m"></p></section>
+<section><h2>開通取貨碼</h2><p class="s">自動開通沒成功時才用。先在綠界後台確認<b>已付款、金額對</b>，再貼上 8 碼取貨碼。</p><form id="opF"><input id="opI" class="up" maxlength="20" placeholder="例如 NY7K2M9P" aria-label="取貨碼" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button>開通</button></form><p id="opM" class="m" role="status"></p></section>
+<section><h2>還沒完成的訂單</h2><p class="s">最近 3 天。這些人<b>不一定有付款</b>，要對照綠界。</p><ul id="wt"></ul></section>
 <section><h2>最近開通的</h2><p class="s" id="lsN"></p><ul id="ls"></ul></section>
 <section><h2>查詢、補發、停用</h2><p class="s">貼上玩家的取貨碼（8 碼）或兌換碼（12 碼）。</p><form id="ckF"><input id="ckI" class="up" maxlength="24" aria-label="取貨碼或兌換碼" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button class="b">查詢</button></form><p id="ckM" class="m" role="status"></p><div id="ckB" class="r" hidden><button id="ckA" class="b">補發新的</button><button id="ckS">停用</button></div><output id="ckO" hidden></output></section>
 <section><h2>產生兌換碼</h2><p class="s">辦活動送人用。每組只能用一次，<b>只會顯示這一次</b>，請先存好。</p><form id="mkF"><label>造型包<select id="mkP"></select></label><label>幾組（最多 30）<input id="mkN" type="number" min="1" max="30" value="1" inputmode="numeric"></label><button class="b">產生</button></form><p id="mkM" class="m" role="status"></p><output id="mkO" hidden></output><button id="mkC" class="c" hidden>全部複製</button></section></div>
@@ -39,11 +40,12 @@ const get=()=>{try{return localStorage.getItem(K)||''}catch{return''}},put=v=>{t
 function out(t=''){key='';put('');$('app').hidden=$('nv').hidden=$('re').hidden=true;$('in').hidden=false;$('inM').textContent=t}
 // ── 訂單 ──
 async function list(){const d=await call({op:'list'});if(d.err)return d;$('lsN').textContent=d.n?`總共開通 ${d.n} 筆，下面是最近 30 筆`:'還沒有開通過';
-$('ls').replaceChildren(...d.done.map(x=>el('li','',null,el('b','k',x.no.toUpperCase()),el('span','',`${x.off?'已停用・':''}${nm(x.pack)}・${day(x.paid)}`))));
+say('pay',{on:'開啟中，玩家付款後會自動解鎖',test:'測試模式：連到綠界的測試環境，不會真的扣款',off:'還沒開啟，要人工開通'}[d.pay],d.pay==='on');
+$('ls').replaceChildren(...d.done.map(x=>el('li','',null,el('b','k',x.no.toUpperCase()),el('span','',`${x.off?'已停用・':x.auto>1?'付了兩次，要退一筆・':x.auto?'自動・':'人工・'}${day(x.paid)}`))));
 $('wt').replaceChildren(...(d.wait.length?d.wait.map(x=>{const b=el('button','c t','填入上面');b.onclick=()=>{$('opI').value=x.no.toUpperCase();$('opI').scrollIntoView({block:'center'});$('opI').focus()};return el('li','',null,el('span','',null,el('b','k',x.no.toUpperCase()),el('span','s',`　${day(x.at)}`)),b)}):[none('沒有')]));
 if(!$('mkP').options.length)$('mkP').append(...d.packs.map(p=>new Option(nm(p),p)));return d}
 const form=(f,fn)=>$(f).onsubmit=async e=>{e.preventDefault();const b=$(f).querySelector('button');if(b.disabled)return;b.disabled=true;try{await fn()}finally{b.disabled=false}};
-form('opF',async()=>{const no=$('opI').value;const d=await call({op:'open',no});if(d.ok){say('opM',`開通成功！${no.toUpperCase()} 的「${nm(d.pack)}」，玩家打開遊戲就會解鎖`,1);$('opI').value='';list()}else say('opM',d.err==='done'?`這組在 ${day(d.paid)} 已經開通過了，不用再按`:d.err==='none'?'找不到這組取貨碼，玩家可能打錯了。對照「拿了取貨碼還沒開通」看看有沒有很像的':er(d))});
+form('opF',async()=>{const no=$('opI').value;const d=await call({op:'open',no});if(d.ok){say('opM',`開通成功！${no.toUpperCase()} 的「${nm(d.pack)}」，玩家打開遊戲就會解鎖`,1);$('opI').value='';list()}else say('opM',d.err==='done'?`這組在 ${day(d.paid)} 已經開通過了，不用再按`:d.err==='none'?'找不到這組取貨碼，玩家可能打錯了。對照「還沒完成的訂單」看看有沒有很像的':er(d))});
 let cur='',sure='';const ckReset=()=>{sure='';$('ckA').textContent='補發新的';$('ckS').textContent='停用'};
 form('ckF',async()=>{cur=$('ckI').value;ckReset();$('ckO').hidden=true;const d=await call({op:'check',code:cur});$('ckB').hidden=!!d.err||!['on','new'].includes(d.state);if(d.err)return say('ckM',er(d));say('ckM',`「${nm(d.pack)}」\n${{on:`使用中，${d.dev} 台裝置`,new:'還沒兌換過',wait:'還沒開通，等付款',stop:'已經停用或補發過了'}[d.state]}${d.paid?`\n${day(d.paid)} 開通`:''}`,d.state==='on')});
 const twice=(op,b,t,ok)=>$(b).onclick=async()=>{if(sure!==op){ckReset();sure=op;$(b).textContent=t;return}ckReset();const d=await call({op,code:cur});if(d.err)return say('ckM',er(d));$('ckB').hidden=true;say('ckM',ok,1);if(d.codes){$('ckO').textContent=fmt(d.codes[0]);$('ckO').hidden=false}list()};

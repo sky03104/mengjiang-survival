@@ -1068,7 +1068,7 @@ function mallUI() {
   for (const b of $('maT').children) b.setAttribute('aria-selected', b.dataset.t === mallT); $('maP').hidden = mallT !== 'pack'; $('maC').hidden = mallT === 'pack';
   $('maP').replaceChildren(...PACKS.map(p => {
     const S = SKINS[p], own = SK.own[p], all = LINEUP.filter(id => S.of[id]), every = all.every(id => worn(id) === p), box = el('div', 'cbox pk', '', el('div', 'skHd', '', el('b', '', S.name), el('span', own ? 'ok' : '', own ? '已解鎖' : `NT$${S.price}`)), el('p', '', S.txt));
-    const G = el('div', 'fcs'); G.append(...all.map(id => { const b = document.createElement('button'), i = new Image(); i.src = lookSrc(id, p, '_face'); i.alt = ''; b.append(i); b.setAttribute('aria-label', `試看${HEROES[id].name}的${S.of[id]}`); b.onclick = () => { $('mall').hidden = true; openSkins(id, p); }; return b; })); if (own || SK.order?.pack !== p) box.append(G, el('p', 'hint', '點頭像可以看會動的樣子'));
+    const G = el('div', 'fcs'); G.append(...all.map(id => { const b = document.createElement('button'), i = new Image(); i.src = lookSrc(id, p, '_face'); i.alt = ''; b.append(i); b.setAttribute('aria-label', `試看${HEROES[id].name}的${S.of[id]}`); b.onclick = () => { $('mall').hidden = true; openSkins(id, p); }; return b; })); if (own || SK.order?.pack !== p || SK.order.auto !== 0) box.append(G, el('p', 'hint', '點頭像可以看會動的樣子'));
     if (own) { const b = el('button', 'sub', every ? '全部換回原本' : '全部換上'); b.onclick = () => { sfx('lv'); setSkin(all, every ? '' : p); mallUI(); }; box.append(b); } else if (canBuy(S)) box.append(...orderUI(p)); else box.append(el('p', 'when', S.when)); if (S.wip) box.append(el('p', 'hint', S.wip)); return box; }));
   $('skM').textContent = skMsg; $('skM').hidden = !skMsg; $('skGo').disabled = skBusy; $('skGo').textContent = skBusy ? '兌換中' : '兌換';
   const mine = PACKS.filter(p => SK.pass[p]); $('maO').hidden = !mine.length; $('maOL').replaceChildren(...mine.map(p => { const own = SK.own[p], b = own ? el('em', 'ok', '已解鎖') : el('button', 'sub', '改在這台用'); if (!own) b.onclick = async () => { b.disabled = true; if (await useSk(p, true)) { b.textContent = '等一下再試'; b.disabled = false; } }; return el('div', 'ownC', '', el('span', '', '', el('b', '', SKINS[p].name), el('small', '', own ? '這台可以用' : '在別台使用中')), b); }));
@@ -1085,29 +1085,33 @@ $('skF').onsubmit = async e => {
 // 購買：手機先產生取貨碼登記到伺服器，玩家付款時貼在綠界備註，咖哩在 boss.html 開通後這台自動解鎖
 const canBuy = S => S.url && (S.open || SK.order || /[?&]buy\b/.test(location.search));   // 還沒開賣時，網址加 ?buy 可以先測
 let odMsg = '', odBusy = false;
-async function newOrder(p) {
-  if (odBusy) return; odBusy = true; odMsg = ''; mallUI(); let d = { err: 'dup' };
-  for (let i = 0; i < 3 && d.err === 'dup'; i++) {
-    SK.order = { no: rnd(8), pass: rnd(24), pack: p }; if (!saveSk()) { d = { err: 'save' }; break; }
-    d = await api('POST', { op: 'order', no: SK.order.no, pack: p, pass: SK.order.pass, dev: SK.dev }, 'api/skin');
+async function goPay(p) {   // 登記訂單，再把畫面帶去綠界付款。伺服器還沒設定金鑰時，改成貼取貨碼的人工流程
+  if (odBusy) return; odBusy = true; odMsg = ''; mallUI(); let d = {};
+  if (SK.order?.pack !== p) { d = { err: 'dup' }; for (let i = 0; i < 3 && d.err === 'dup'; i++) { SK.order = { no: rnd(8), pass: rnd(24), pack: p }; if (!saveSk()) { d = { err: 'save' }; break; } d = await api('POST', { op: 'order', no: SK.order.no, pack: p, pass: SK.order.pass, dev: SK.dev }, 'api/skin'); } if (d.err) SK.order = null; }
+  const o = SK.order; if (o) { d = await api('POST', { op: 'start', no: o.no, pass: o.pass }, 'api/pay'); if (d.err === 'none') SK.order = null; }
+  odBusy = false; if (d.url) {
+    Object.assign(o, { auto: 1, go: 1, at: Date.now() }); saveSk(); const f = Object.assign(document.createElement('form'), { method: 'POST', action: d.url }); f.hidden = true; for (const k in d.f) f.append(Object.assign(document.createElement('input'), { type: 'hidden', name: k, value: d.f[k] })); document.body.append(f); f.submit(); f.remove(); odMsg = '正在前往付款頁'; return mallUI();
   }
-  odBusy = false; if (d.err) { SK.order = null; saveSk(); odMsg = d.err === 'save' ? '這個瀏覽器不能存檔，換一個瀏覽器再買' : d.err === 'net' ? '網路不通，等一下再試' : '現在不能購買，等一下再試'; } else copy(SK.order.no.toUpperCase()); mallUI();
+  if (d.err === 'manual') { o.auto = 0; copy(o.no.toUpperCase()); } else if (d.paid) { o.go = 1; saveSk(); return checkOrder(); } else odMsg = d.err === 'save' ? '這個瀏覽器不能存檔，換一個瀏覽器再買' : d.err === 'net' ? '網路不通，等一下再試' : '現在不能購買，等一下再試'; saveSk(); mallUI();
 }
 async function checkOrder(ask) {   // 開通了沒
-  const o = SK.order; if (!o || !o.go || odBusy || SK.own[o.pack]) return; odBusy = true; const d = await api('POST', { op: 'use', pass: o.pass, dev: SK.dev, join: 1 }, 'api/skin'); odBusy = false; if (SK.order !== o) return;
-  if (d.key) { SK.order = null; SK.pass[o.pack] = o.pass; sfx('ult'); giveSk(o.pack, d.key); odMsg = ''; tip(`「${SKINS[o.pack].name}」解鎖成功！已經幫全部主角換上`); if (!$('mall').hidden) mallUI(); if (!$('skins').hidden) look(worn(skId)); if (CL.code) cloudSync(); else await newCloud(); } else if (ask) odMsg = d.err === 'none' ? '還沒開通，付款後 24 小時內會開通' : '網路不通，等一下再試';
+  const o = SK.order; if (!o || !o.go || odBusy || SK.own[o.pack]) return; odBusy = true; const use = () => api('POST', { op: 'use', pass: o.pass, dev: SK.dev, join: 1 }, 'api/skin'); let d = await use(); if (o.auto && d.err === 'none' && (await api('POST', { op: 'check', no: o.no, pass: o.pass }, 'api/pay')).paid) d = await use(); odBusy = false; if (SK.order !== o) return;
+  if (d.key) { SK.order = null; SK.pass[o.pack] = o.pass; sfx('ult'); giveSk(o.pack, d.key); odMsg = ''; tip(`「${SKINS[o.pack].name}」解鎖成功！已經幫全部主角換上`); if (!$('mall').hidden) mallUI(); if (!$('skins').hidden) look(worn(skId)); if (CL.code) cloudSync(); else await newCloud(); } else if (ask) odMsg = d.err !== 'none' ? '網路不通，等一下再試' : o.auto ? '還沒收到付款結果。剛付完的話，等一下再按一次' : '還沒開通，付款後 24 小時內會開通'; else if (odMsg === '正在前往付款頁') odMsg = '';
   if (!$('mall').hidden) mallUI();
 }
 function orderUI(p) {
-  const S = SKINS[p], o = SK.order?.pack === p && SK.order, msg = el('p', 'odM', odMsg); msg.setAttribute('role', 'status'); msg.hidden = !odMsg;
-  if (!o || odBusy && !o.go) { const b = el('button', 'big', odBusy ? '準備中' : `購買 NT$${S.price}`); b.disabled = odBusy; b.onclick = () => newOrder(p); return [b, msg]; }
-  const no = o.no.toUpperCase(), out = el('output', 'odN', no), c = el('button', 'sub', '複製取貨碼'), a = el('a', 'big', o.go ? '再開一次付款頁' : `去付款 NT$${S.price}`), L = el('ol', 'odL', '', el('li', '', '複製上面的取貨碼'), el('li', '', '按「去付款」，把備註欄原本的字刪掉，貼上取貨碼'), el('li', '', '付款後 24 小時內開通，回到這裡會自動解鎖')), R = [el('b', '', '你的取貨碼'), out, c, L];
+  const S = SKINS[p], o = SK.order?.pack === p && SK.order, msg = el('p', 'odM', odMsg), chk = t => { const k = el('button', 'big', odBusy ? '檢查中' : t); k.disabled = odBusy; k.onclick = () => checkOrder(true); return k; }, buy = (t, c) => { const b = el('button', c, odBusy && c === 'big' ? '準備中' : t); b.disabled = odBusy; b.onclick = () => goPay(p); return b; }; msg.setAttribute('role', 'status'); msg.hidden = !odMsg;
+  if (!o || o.auto === undefined || !o.go && o.auto) return [buy(`購買 NT$${S.price}`, 'big'), msg]; const no = o.no.toUpperCase();
+  if (o.auto) return [el('p', 'when', '等待付款結果'), chk('付好了，檢查結果'), msg, buy('還沒付，重新付款', 'sub'), el('p', 'hint', `付款成功會自動解鎖。訂單編號 ${no}，付了錢卻沒有解鎖，請把編號寄給咖哩：${LINKS.mail}`)];
+  const out = el('output', 'odN', no), c = el('button', 'sub', '複製取貨碼'), a = el('a', 'big', o.go ? '再開一次付款頁' : `去付款 NT$${S.price}`), L = el('ol', 'odL', '', el('li', '', '複製上面的取貨碼'), el('li', '', '按「去付款」，把備註欄原本的字刪掉，貼上取貨碼'), el('li', '', '付款後 24 小時內開通，回到這裡會自動解鎖')), R = [el('b', '', '你的取貨碼'), out, c, L];
   c.onclick = async () => { c.textContent = await copy(no) ? '已複製' : '請長按上面複製'; setTimeout(() => { c.textContent = '複製取貨碼'; }, 2500); };
   a.href = S.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.onclick = () => { copy(no); o.go = 1; saveSk(); setTimeout(mallUI, 300); };
-  if (o.go) { const k = el('button', 'big', odBusy ? '檢查中' : '付好了，檢查開通'); k.disabled = odBusy; k.onclick = () => checkOrder(true); a.className = 'sub odA'; R.push(el('p', 'when', '等待開通'), k, msg, a, el('p', 'hint', `取貨碼請截圖留好。忘記貼備註或等太久，寄信給咖哩：${LINKS.mail}`)); } else R.push(a, msg);
+  if (o.go) { a.className = 'sub odA'; R.push(el('p', 'when', '等待開通'), chk('付好了，檢查開通'), msg, a, el('p', 'hint', `取貨碼請截圖留好。忘記貼備註或等太久，寄信給咖哩：${LINKS.mail}`)); } else R.push(a, msg);
   return R;
 }
-setInterval(() => { if (!$('mall').hidden && !document.hidden) checkOrder(); }, 3e4);
+let odN = 0; setInterval(() => { if (!$('mall').hidden && !document.hidden && (++odN % 5 === 0 || SK.order?.auto && Date.now() - SK.order.at < 9e5)) checkOrder(); }, 6e3);   // 自動開通的前 15 分鐘問勤一點
+addEventListener('pageshow', e => { if (e.persisted) { odBusy = false; odMsg = ''; if (!$('mall').hidden) mallUI(); checkOrder(); } });   // 從付款頁按上一頁回來
+if (/[?&]paid\b/.test(location.search)) { history.replaceState(null, '', location.pathname); if (SK.order) setTimeout(() => { if (mode === 'title') openMall(); }, 1200); }
 async function useSk(p, join) {   // 確認這台還能不能用；join＝換到這台
   const pass = SK.pass[p], d = await api('POST', { op: 'use', pass, dev: SK.dev, ...(join && { join: 1 }) }, 'api/skin'); if (SK.pass[p] !== pass) return;
   if (d.key) { if (!SK.own[p]) giveSk(p, d.key); else if (SK.own[p].key !== d.key) { SK.own[p].key = d.key; saveSk(); } } else if (d.err === 'moved' || d.err === 'none') { const had = SK.own[p]; delete SK.own[p]; if (d.err === 'none') delete SK.pass[p]; else SK.off[p] = 1; saveSk(); facesUI(); if (had && mode === 'title') tip(d.err === 'moved' ? `「${SKINS[p].name}」已經換到別台使用` : `「${SKINS[p].name}」已經搬到別台，這台停用了`); } else return d.err;   // 沒網路就照舊，下次再問
