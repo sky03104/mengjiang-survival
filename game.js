@@ -347,7 +347,7 @@ function castUlt() {
   if (!W || mode !== 'play' || W.ult < 1 || W.ultOn || W.over) return; W.ult = 0; sfx('ult'); shake(8); W.inv = Math.max(W.inv, .8); fx('lvup', W.x, W.y, 1.6, { sp: 1.5 });
   const p = 1 + W.lv * .09;
   const K = W.ultK = W.H.ultK, on = (n, t, N = 0) => { W.ultOn = n; W.ultT = t; W.ultN = N; W.ultP = p; };
-  if (META.art[W.id].skill) W.skillT = 0; if (!/orbs|dash|stomp|rain|hammer|lily/.test(K)) ultFx();
+  if (META.art[W.id].skill || wear(W.id)) W.skillT = 0; if (!/orbs|dash|stomp|rain|hammer|lily/.test(K)) ultFx();
   if (K === 'smoke') { on('smoke', 5); W.zones.push({ x: W.x, y: W.y, r: 215, t: 0, T: 5, d: 15 * p, tick: 0 }); }
   if (K === 'lily') { on('lily', 5); W.field = { x: W.x, y: W.y, r: 205, t: 0, T: 5, tick: .2, d: 13 * p }; }
   if (K === 'orbs') on('orbs', 0, 6); if (K === 'paws') on('paws', 0, 7); if (K === 'stomp') on('stomp', .25, 5); if (K === 'rain') on('rain', 0, 18);
@@ -598,14 +598,14 @@ function finish() {
   const b = best[W.id] || 0, rec = W.kills > b; if (rec) { best[W.id] = W.kills; try { localStorage.setItem('musou-best', JSON.stringify(best)); } catch {} }
   $('endT').textContent = win ? `大破${lastBoss(was)}` : '敗下陣來'; $('endG').textContent = `第 ${was + 1} 關 ${W.ST.name}`; $('endS').textContent = win ? was === 99 ? '一百關全破，天下歸一！' : `${W.H.name}守住了這片戰場` : W.bossI > 3 ? `差一點就能打倒${lastBoss(was)}` : `撐了 ${mmss(W.t)}，${lastBoss(was)}在 ${mmss(W.slots[3].at)} 登場`;
   endNums([['擊敗', W.kills], ['時間', mmss(W.t)], ['等級', W.lv]]);
-  $('endB').textContent = win ? fast ? old ? `最快通關！比之前快 ${old.t - sec} 秒` : `第一次通關，用了 ${mmss(sec)}` : `最快紀錄 ${mmss(old.t)}（${HEROES[old.h].name}）` : rec ? '新紀錄！' : `${W.H.name}最佳紀錄：擊敗 ${b}`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', win); show('end');
+  $('endB').textContent = win ? fast ? old ? `最快通關！比之前快 ${old.t - sec} 秒` : `第一次通關，用了 ${mmss(sec)}` : `最快紀錄 ${mmss(old.t)}（${HEROES[old.h].name}）` : rec ? '新紀錄！' : `${W.H.name}最佳紀錄：擊敗 ${b}`; $('endI').src = portrait(W.id); $('end').classList.toggle('win', win); show('end');
 }
 const endNums = L => $('endN').replaceChildren(...L.map(([a, v]) => { const d = document.createElement('div'), s = document.createElement('small'), q = document.createElement('b'); q.textContent = v; s.textContent = a; d.append(q, s); return d; }));
 const num = v => v.toLocaleString('en-US');
 function endEndless() {
   const { s, old, rec, mine } = endlessDone(), got = payout(), me = W; setTimeout(cloudSync); sfx(rec ? 'win' : 'lose'); $('endC').textContent = `+${got}`; $('endU').hidden = true; againT = '再來一場'; startUI(); shopUI(); $('endT').textContent = `${num(s)} 分`; $('endG').textContent = '無限模式';
   $('endS').textContent = W.endless.w ? `${W.H.name}打倒了 ${W.endless.w} 位魔王` : `${W.H.name}撐了 ${mmss(W.t)}`; endNums([['擊敗', W.kills], ['時間', mmss(W.t)], ['等級', W.lv]]);
-  $('endB').textContent = rec ? old ? `新紀錄！比之前多 ${num(s - old.s)} 分` : '第一筆紀錄！' : `${mine ? `${W.H.name}的新紀錄！` : ''}最高紀錄 ${num(old.s)} 分`; $('endI').src = `assets/${W.id}.webp`; $('end').classList.toggle('win', rec); show('end');
+  $('endB').textContent = rec ? old ? `新紀錄！比之前多 ${num(s - old.s)} 分` : '第一筆紀錄！' : `${mine ? `${W.H.name}的新紀錄！` : ''}最高紀錄 ${num(old.s)} 分`; $('endI').src = portrait(W.id); $('end').classList.toggle('win', rec); show('end');
   if (rec) sendRank().then(m => { if (m && W === me && mode === 'end') { $('endU').textContent = `排行榜無限第 ${m.rank.endless} 名`; $('endU').hidden = false; } });
 }
 /* ── 永久升級畫面、選關 ── */
@@ -832,7 +832,21 @@ function drawFx(f) {
 // 循環特效，w 是畫出來的寬度；mid＝以圖的正中央對準 (x, y)，不然用腳底
 const loopFx = (n, t, x, y, w, rot = 0, mid) => { const L = META.fx[n].f, q = L[0], s = w / q[2]; frameFx(n, t * 1000 / q[6] * 1.6 | 0, x + (mid ? (q[4] - q[2] / 2) * s : 0), y + (mid ? (q[5] - q[3] / 2) * s : 0), s, s, rot); };
 const frameFx = (n, i, x, y, sx, sy, rot = 0) => { if (!IMG['fx_' + n]) return; const L = META.fx[n].f, n1 = L.length, q = L[(i % n1 + n1) % n1]; g.save(); g.translate(x, y); g.rotate(rot); g.scale(sx, sy); g.imageSmoothingEnabled = false; g.drawImage(IMG['fx_' + n], q[0], q[1], q[2], q[3], -q[4], -q[5], q[2], q[3]); g.restore(); };
+/* 造型：一張十六格（攻擊 4、走路 4、待機 6、技能 2），格子位置在 META.skin。沒載到就照原本的樣子畫 */
+const SK = { own: {}, on: {}, dev: '' };
+try { const d = JSON.parse(localStorage.getItem('musou-skin') || '{}') || {}; for (const p in SKINS) { const o = d.own?.[p]; if (typeof o?.key === 'string' && typeof o.code === 'string') SK.own[p] = { code: o.code, key: o.key }; } for (const id in HEROES) if (SK.own[d.on?.[id]] && SKINS[d.on[id]].of[id]) SK.on[id] = d.on[id]; SK.dev = /^[0-9a-f]{16}$/.test(d.dev) ? d.dev : ''; } catch {}
+SK.dev ||= [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
+const wear = id => { const p = SK.on[id]; return p && SK.own[p] && IMG[`${id}_${p}`] ? p : ''; };
+function skinF(id, act, i) {
+  if (act === 'idle') return 8 + (i % 6 | 0); const k = i / (META.art[id][act]?.n || 2); if (act === 'walk') return i < 0 ? 0 : 4 + (k * 4 & 3); if (act === 'skill') return k < .45 ? 14 : 15;
+  const [a, b, c] = HEROES[id].atk.k === 'slam' ? [.25, .68, .92] : [.14, .4, .78]; return k < a ? 0 : k < b ? 1 : k < c ? 2 : 3;   // 打中的那一格要對上出手的時間
+}
+function drawSkin(c, key, f, x, y, h, face, white) {
+  const m = META.skin[key], im = IMG[key], [X, Y, w, H, ox, oy] = m.f[f], k = h / m.b; c.save(); c.translate(x, y); c.scale(-face * k, k);
+  if (white) c.drawImage(WHITE[key + f] ||= whiteOf(im, w, H, X, Y), -ox, -oy); else c.drawImage(im, X, Y, w, H, -ox, -oy, w, H); c.restore();
+}
 function drawHero(ctx, id, act, i, x, y, h, face, white) {   // 圖都面向左
+  const p = wear(id); if (p) return drawSkin(ctx, `${id}_${p}`, skinF(id, act, i), x, y, h, face, white);
   const M = META.art[id], a = M[act] || act === 'idle' ? act : 'attack', m = M[a] || META.idle[id], k = m.b ? h / m.b : h / M.walk.g * (HEROES[id].scale?.[a] || 1), n = IMG[`${id}_${a}`]; i = i < 0 ? m.n : Math.min(m.n - 1, i | 0); if (m.q) i = m.q[i]; if (!n) return;   // i＝-1 是站姿，排在走路最後一格；q 是播放順序
   ctx.save(); ctx.translate(x, y); ctx.scale(-face * k, k); ctx.drawImage(white ? (WHITE[`${id}_${a}`] ||= whiteOf(n)) : n, i % m.c * m.w, (i / m.c | 0) * m.h, m.w, m.h, -m.w / 2 - (m.ax || 0), -m.g, m.w, m.h); ctx.restore();
 }
@@ -909,7 +923,7 @@ function draw() {
   for (const i of W.items) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
   for (const A of W.allies) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   L.push([W.y, () => {
-    shadow(W.x, W.y, W.H.size * .42); const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st ? -1 : 0; if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * META.art[W.id].skill.n; } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
+    shadow(W.x, W.y, W.H.size * .42); const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st ? -1 : 0; if (wear(W.id) && W.still > .8) { act = 'idle'; i = (W.still - .8) * 1.9; } else if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * (META.art[W.id].skill?.n || 2); } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
     const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
     drawHero(g, W.id, act, i, W.x, y, W.H.size * (!W.moving && act === 'walk' ? 1 + Math.sin(performance.now() / 260) * .012 : 1), W.face, W.flash > 0); g.restore();
   }]);
@@ -992,11 +1006,42 @@ for (const [k, e] of [['fight', false], ['startE', true]]) $(k).onclick = () => 
 const muteUI = () => { for (const b of document.querySelectorAll('.mute')) { if (b.classList.contains('ico')) { b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? '開啟聲音' : '關閉聲音'); } else b.textContent = muted ? '聲音：關' : '聲音：開'; } if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
 function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，進場才揭曉
   mystery = !id; if (mystery) { const L = Object.keys(HEROES).filter(k => k !== hero); id = L[Math.random() * L.length | 0]; }
-  hero = id; const H = mystery ? { name: '？？？', role: '隨機主角', desc: '到底是誰？按下出陣才會揭曉' } : HEROES[id]; startUI(); loadHero(id).then(() => { startUI(); return META.idle[id] && !IMG[id + '_idle'] && loadImg(id + '_idle').then(() => { if (hero === id) stageT = 0; }); }).catch(() => {});   // 待機圖只有首頁用，最後才載，沒載到也能出陣
+  hero = id; const H = mystery ? { name: '？？？', role: '隨機主角', desc: '到底是誰？按下出陣才會揭曉' } : HEROES[id]; startUI(); loadSkin(id); loadHero(id).then(() => { startUI(); return META.idle[id] && !IMG[id + '_idle'] && loadImg(id + '_idle').then(() => { if (hero === id) stageT = 0; }); }).catch(() => {});   // 待機圖只有首頁用，最後才載，沒載到也能出陣
   $('hName').textContent = H.name; $('hRole').textContent = H.role; $('hDesc').textContent = H.desc; $('hUlt').textContent = mystery ? '' : `大招「${H.ult}」：${H.ultDesc}`; for (const b of $('roster').children) b.setAttribute('aria-pressed', mystery ? !b.dataset.id : b.dataset.id === id); stageT = 0;
 }
+/* ── 造型商店 ── */
+// SK = { own: { 包: { code 兌換碼, key 鑰匙 } }, on: { 主角: 包 }, dev 這台裝置的隨機編號 }，跟遊戲存檔分開放
+const SKEY = 'musou-skin'; let skId = '', skMsg = '', skBusy = false;
+const saveSk = () => { try { localStorage.setItem(SKEY, JSON.stringify(SK)); return true; } catch { return false; } }, portrait = id => { const p = SK.own[SK.on[id]] && SK.on[id]; return `assets/${p ? `skin/${p}_${id}` : id}.webp`; };
+const skWait = {}, unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+function loadSkin(id) {   // 造型圖是加密的，用兌換拿到的鑰匙解開
+  const p = SK.on[id], o = SK.own[p], k = `${id}_${p}`; if (!o || !META.skin?.[k] || IMG[k]) return Promise.resolve(); return skWait[k] ||= (async () => {
+    const r = await fetch(`assets/skin/${p}_${id}.bin?v=${VER}`); if (!r.ok) throw r.status; const d = await r.arrayBuffer(), key = await crypto.subtle.importKey('raw', unb64(o.key), 'AES-GCM', false, ['decrypt']);
+    const b = new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12))], { type: 'image/webp' }); let im; try { im = await createImageBitmap(b); } catch { im = new Image(); im.src = URL.createObjectURL(b); await im.decode(); }
+    IMG[k] = im; if (hero === id) stageT = 0;
+  })().catch(e => { console.warn('造型沒載到', k, e); }).finally(() => { delete skWait[k]; });
+}
+const facesUI = () => { for (const b of $('roster').children) if (b.dataset.id) { const id = b.dataset.id, p = SK.own[SK.on[id]] && SK.on[id], s = `assets/${p ? `skin/${p}_${id}` : id}_face.webp`, i = b.firstChild; if (i.getAttribute('src') !== s) i.src = s; } };
+function setSkin(ids, p) { for (const id of ids) { if (p) SK.on[id] = p; else delete SK.on[id]; } saveSk(); facesUI(); if (ids.includes(hero)) { loadSkin(hero); stageT = 0; } skinUI(); }
+function openSkins() { skId = mystery || !SKINS.ny.of[hero] ? LINEUP[0] : hero; skMsg = ''; $('skins').hidden = false; $('skSc').scrollTop = 0; skinUI(); }
+function skinUI() {
+  const p = 'ny', S = SKINS[p], own = SK.own[p], on = SK.on[skId] === p && own, all = LINEUP.filter(id => S.of[id]);
+  $('skI').src = `assets/skin/${p}_${skId}.webp`; $('skN').textContent = S.of[skId]; $('skH').textContent = HEROES[skId].name; $('skW').textContent = !own ? '還沒解鎖' : on ? '換回原本' : '換上'; $('skW').disabled = !own; $('skW').className = on ? 'sub' : 'big';
+  $('skL').replaceChildren(...all.map(id => { const b = document.createElement('button'), i = new Image(), w = own && SK.on[id] === p; i.src = `assets/skin/${p}_${id}_face.webp`; i.alt = ''; b.append(i); if (w) b.append(document.createElement('em')); b.setAttribute('aria-pressed', id === skId); b.setAttribute('aria-label', `${HEROES[id].name}，${S.of[id]}${w ? '，穿著中' : ''}`); b.onclick = () => { skId = id; sfx('pick', all.indexOf(id)); skinUI(); $('skL').children[all.indexOf(id)].focus({ preventScroll: true }); }; return b; }));
+  $('skT').textContent = S.name; $('skP').textContent = own ? '已解鎖' : `NT$${S.price}`; $('skD').textContent = S.txt + (S.wip ? `\n（${S.wip}）` : '');
+  $('skNo').hidden = !!own; $('skYes').hidden = !own; $('skM').textContent = skMsg; $('skM').hidden = !skMsg; $('skGo').disabled = skBusy; $('skGo').textContent = skBusy ? '兌換中' : '兌換';
+  const B = $('skB'); B.hidden = !S.open || !S.url; B.href = S.url || '#'; $('skS').hidden = S.open; $('skS').textContent = S.when; if (own) { $('skC').textContent = fmtSk(own.code); $('skA').textContent = all.every(id => SK.on[id] === p) ? '全部換回原本' : '全部換上'; $('skA').onclick = () => setSkin(all, all.every(id => SK.on[id] === p) ? '' : p); }
+}
+const fmtSk = c => c.toUpperCase().replace(/(.{4})(?=.)/g, '$1-'), SKERR = { bad: '兌換碼是 12 個英文和數字，再檢查一次', none: '找不到這組兌換碼，再檢查一次', full: '這組兌換碼已經在 3 台裝置用過了，請聯絡咖哩', off: '兌換還沒開放', net: '網路不通，等一下再試' };
+$('skF').onsubmit = async e => {
+  e.preventDefault(); const code = $('skIn').value.normalize('NFKC').toLowerCase().replace(/[^0-9a-z]/g, ''); if (skBusy) return; if (!/^[2-9a-hjkmnp-z]{12}$/.test(code)) { skMsg = SKERR.bad; return skinUI(); }
+  skBusy = true; skMsg = ''; skinUI(); const d = await api('POST', { op: 'redeem', code, dev: SK.dev }, 'api/skin'); skBusy = false;
+  if (d.err || !SKINS[d.pack]) skMsg = SKERR[d.err] || '兌換沒有成功，等一下再試'; else { SK.own[d.pack] = { code, key: d.key }; $('skIn').value = ''; skMsg = saveSk() ? '解鎖成功！' : '解鎖成功，但這個瀏覽器不能存檔，關掉就會不見'; sfx('ult'); return setSkin([skId], d.pack); } skinUI();
+};
+$('skW').onclick = () => { sfx('lv'); setSkin([skId], SK.on[skId] ? '' : 'ny'); }; $('skinB').onclick = openSkins; $('skX').onclick = () => { $('skins').hidden = true; if (!mystery && skId && skId !== hero && SK.on[skId]) choose(skId); };
+$('skCp').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(fmtSk(SK.own.ny.code)); ok = true; } catch {} skMsg = ok ? '已複製' : '不能自動複製，請把兌換碼抄下來'; skinUI(); };
 const face = (src, label, fn) => { const b = document.createElement('button'), i = new Image(); if (src) { i.src = src; i.alt = ''; b.append(i); } else b.textContent = '？'; b.setAttribute('aria-label', label); b.title = label; b.onclick = fn; return b; };
-$('roster').append(...LINEUP.map((id, i) => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => { sfx('pick', i); choose(id); }); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => { sfx('pick', -1); choose(null); }));
+$('roster').append(...LINEUP.map((id, i) => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => { sfx('pick', i); choose(id); }); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => { sfx('pick', -1); choose(null); })); facesUI();
 
 /* ── 標題舞台 ── */
 let stageT = 0, logoY = 0, midX = 0;   // midX＝主角站的位置，跟標題字對齊（橫放有瀏海時會偏一點）
@@ -1012,8 +1057,9 @@ function drawTitle(dt) {
   const F = [['grunt', -.74], ['spear', .74]]; for (const [n, x] of F) { c.save(); c.translate(midX + (w - midX) * x, y + 4); const z = H / 95; c.scale(x < 0 ? -z : z, z); c.drawImage(ART.foe[n].n[(t * 5 | 0) & 3], -42, -76, 84, 84); c.restore(); }
   if (mystery) { const z = H * 1.04 * (1 + Math.sin(t * 2.6) * .015); c.save(); c.globalAlpha = .92; c.drawImage(ART.who, midX - z * .455, y - z, z * .91, z); c.restore(); return; }
   // 待機動作播兩輪，攻擊一次，再重來。沒有待機圖的走路＋攻擊；待機圖還沒載好就先站著
-  const M = META.idle[hero], im = M && IMG[hero + '_idle'], rest = im ? M.n * 2 / M.fps : 1.7, k = stageT % (rest + .9);
+  const M = META.idle[hero], p = wear(hero), im = !p && M && IMG[hero + '_idle'], rest = p ? 12 / 1.9 : im ? M.n * 2 / M.fps : 1.7, k = stageT % (rest + .9);
   if (k >= rest) drawHero(c, hero, 'attack', Math.min(A.attack.n - 1, (k - rest) / .9 * A.attack.n), midX, y, H, 1);
+  else if (p) drawHero(c, hero, 'idle', k * 1.9, midX, y, H, 1);
   else if (im) { const i = Math.min(M.n * 2 - 1, k * M.fps | 0) % M.n, z = H / M.b; c.save(); c.translate(midX, y); c.scale(-z, z); c.drawImage(im, i % M.c * M.w, (i / M.c | 0) * M.h, M.w, M.h, -M.w / 2, -M.g, M.w, M.h); c.restore(); }
   else drawHero(c, hero, 'walk', M ? 0 : k * 9 % A.walk.n, midX, y, H, 1);
 }
@@ -1067,5 +1113,5 @@ if (VER) {
   document.addEventListener('visibilitychange', checkVer); addEventListener('pageshow', checkVer); setInterval(checkVer, 3e5); checkVer();
   if (tried() === VER) { try { sessionStorage.setItem(UPD, VER + .5); } catch {} tip('已更新到最新版'); }
 }
-window.__musou = { cloud: () => CL, cloudSync, rank: () => RK, openRank, sendRank, scoreOf, deal, addBoss, hurt, kill, IMG, loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
+window.__musou = { SK, setSkin, loadSkin, wear, openSkins, cloud: () => CL, cloudSync, rank: () => RK, openRank, sendRank, scoreOf, deal, addBoss, hurt, kill, IMG, loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
 }
