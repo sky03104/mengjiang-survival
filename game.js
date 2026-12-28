@@ -838,7 +838,7 @@ try { const d = JSON.parse(localStorage.getItem('musou-skin') || '{}') || {}; fo
 SK.dev ||= [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
 const wear = id => { const p = SK.on[id]; return p && SK.own[p] && IMG[`${id}_${p}`] ? p : ''; };
 function skinF(id, act, i) {
-  if (act === 'idle') return 8 + (i % 6 | 0); const k = i / (META.art[id][act]?.n || 2); if (act === 'walk') return i < 0 ? 0 : 4 + (k * 4 & 3); if (act === 'skill') return k < .45 ? 14 : 15;
+  if (act === 'idle') return 8 + (i % 6 | 0); const k = i / (META.art[id][act]?.n || 2); if (act === 'walk') return i < 0 ? id === 'xiaoni' ? 0 : 3 : 4 + (k * 4 & 3); if (act === 'skill') return k < .45 ? 14 : 15;
   const [a, b, c] = HEROES[id].atk.k === 'slam' ? [.25, .68, .92] : [.14, .4, .78]; return k < a ? 0 : k < b ? 1 : k < c ? 2 : 3;   // 打中的那一格要對上出手的時間
 }
 function drawSkin(c, key, f, x, y, h, face, white) {
@@ -923,7 +923,7 @@ function draw() {
   for (const i of W.items) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
   for (const A of W.allies) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   L.push([W.y, () => {
-    shadow(W.x, W.y, W.H.size * .42); const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st ? -1 : 0; if (wear(W.id) && W.still > .8) { act = 'idle'; i = (W.still - .8) * 1.9; } else if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * (META.art[W.id].skill?.n || 2); } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
+    shadow(W.x, W.y, W.H.size * .42); const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st || wear(W.id) ? -1 : 0; if (wear(W.id) && W.still > .8) { act = 'idle'; i = (W.still - .8) * 1.9; } else if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * (META.art[W.id].skill?.n || 2); } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
     const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
     drawHero(g, W.id, act, i, W.x, y, W.H.size * (!W.moving && act === 'walk' ? 1 + Math.sin(performance.now() / 260) * .012 : 1), W.face, W.flash > 0); g.restore();
   }]);
@@ -1057,11 +1057,11 @@ function drawTitle(dt) {
   const F = [['grunt', -.74], ['spear', .74]]; for (const [n, x] of F) { c.save(); c.translate(midX + (w - midX) * x, y + 4); const z = H / 95; c.scale(x < 0 ? -z : z, z); c.drawImage(ART.foe[n].n[(t * 5 | 0) & 3], -42, -76, 84, 84); c.restore(); }
   if (mystery) { const z = H * 1.04 * (1 + Math.sin(t * 2.6) * .015); c.save(); c.globalAlpha = .92; c.drawImage(ART.who, midX - z * .455, y - z, z * .91, z); c.restore(); return; }
   // 待機動作播兩輪，攻擊一次，再重來。沒有待機圖的走路＋攻擊；待機圖還沒載好就先站著
-  const M = META.idle[hero], p = wear(hero), im = !p && M && IMG[hero + '_idle'], rest = p ? 12 / 1.9 : im ? M.n * 2 / M.fps : 1.7, k = stageT % (rest + .9);
-  if (k >= rest) drawHero(c, hero, 'attack', Math.min(A.attack.n - 1, (k - rest) / .9 * A.attack.n), midX, y, H, 1);
-  else if (p) drawHero(c, hero, 'idle', k * 1.9, midX, y, H, 1);
+  const M = META.idle[hero], p = wear(hero), fc = p && hero === 'mantou' ? -1 : 1, im = !p && M && IMG[hero + '_idle'], rest = p ? 12 / 1.9 : im ? M.n * 2 / M.fps : 1.7, k = stageT % (rest + .9);
+  if (k >= rest) drawHero(c, hero, 'attack', Math.min(A.attack.n - 1, (k - rest) / .9 * A.attack.n), midX, y, H, fc);
+  else if (p) drawHero(c, hero, 'idle', k * 1.9, midX, y, H, fc);
   else if (im) { const i = Math.min(M.n * 2 - 1, k * M.fps | 0) % M.n, z = H / M.b; c.save(); c.translate(midX, y); c.scale(-z, z); c.drawImage(im, i % M.c * M.w, (i / M.c | 0) * M.h, M.w, M.h, -M.w / 2, -M.g, M.w, M.h); c.restore(); }
-  else drawHero(c, hero, 'walk', M ? 0 : k * 9 % A.walk.n, midX, y, H, 1);
+  else drawHero(c, hero, 'walk', M ? 0 : k * 9 % A.walk.n, midX, y, H, fc);
 }
 
 /* ── 主迴圈：出錯不會整個停住，太慢會自動降畫質 ── */
