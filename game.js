@@ -1005,7 +1005,11 @@ function tidy(files) {
 }
 const start = (id, endless) => { audioOn(); tidy(); newGame(id, endless); ART.gourd ||= ART.pumpkin; ART.pumpkin = id === 'yuge' && SK.own[SK.on[id]] ? ART.lantern : ART.gourd; $('killT').textContent = endless ? '' : '擊敗 '; loadFx(stageFxs(W.si)); Object.assign(ART, endless ? buildStage(W.ST.art, ENDLESS.mobs) : W.si ? buildStage(W.ST.art, W.ST.mob) : HOME); mode = 'play'; last = 0; show(null); $('ultN').textContent = SKINS[SK.own[SK.on[id]] && SK.on[id]]?.ult?.[id] || HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); note(W.ez ? `敵軍疲憊：血量和傷害 −${Math.round(W.ez * 100)}%` : W.T.tip || '按住畫面拖曳移動，攻擊會自動打'); };
 const title = () => { Object.assign(ART, HOME); if (W?.endless) { if (endlessDone().rec) sendRank(); } payout(); W = null; shopUI(); goLv(false); mode = 'title'; show('title'); choose(mystery ? null : hero); cloudSync(); };
-for (const [k, e] of [['fight', false], ['startE', true]]) $(k).onclick = () => { start(hero, e); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id, !!W.endless); for (const b of document.querySelectorAll('.home')) b.onclick = title;
+$('startE').onclick = () => {   // 先問一次，避免誤觸
+  $('eqI').hidden = mystery; if (!mystery) $('eqI').src = portrait(hero); $('eqW').textContent = `出戰主角：${mystery ? '？？？' : HEROES[hero].name}`; $('eqB').textContent = SAVE.endless ? `最高紀錄 ${num(SAVE.endless.s)} 分` : '還沒有紀錄'; $('eq').hidden = false; $('eqN').focus({ preventScroll: true });
+};
+$('eqN').onclick = () => { $('eq').hidden = true; };
+for (const [k, e] of [['fight', false], ['eqY', true]]) $(k).onclick = () => { $('eq').hidden = true; start(hero, e); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id, !!W.endless); for (const b of document.querySelectorAll('.home')) b.onclick = title;
 const muteUI = () => { for (const b of document.querySelectorAll('.mute')) { if (b.classList.contains('ico')) { b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? '開啟聲音' : '關閉聲音'); } else b.textContent = muted ? '聲音：關' : '聲音：開'; } if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
 function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，進場才揭曉
   mystery = !id; if (mystery) { const L = Object.keys(HEROES).filter(k => k !== hero); id = L[Math.random() * L.length | 0]; }
