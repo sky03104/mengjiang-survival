@@ -11,7 +11,8 @@ const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 export const idOf = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mjsc:' + t)))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
 
 let ready;   // 每個執行個體只檢查一次資料表
-const init = db => ready ||= db.batch([
+export const init = db => ready ||= db.batch([
+  'CREATE TABLE IF NOT EXISTS ban (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL)',   // boss.html 處理過的人：out 移除、name 暱稱被改掉
   'CREATE TABLE IF NOT EXISTS p (id TEXT PRIMARY KEY, name TEXT NOT NULL, stage INTEGER NOT NULL, sec INTEGER NOT NULL, sh TEXT NOT NULL, score INTEGER NOT NULL, wave INTEGER NOT NULL, et INTEGER NOT NULL, eh TEXT NOT NULL, at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS p_stage ON p (stage DESC, sec)', 'CREATE INDEX IF NOT EXISTS p_score ON p (score DESC)',
   'CREATE TABLE IF NOT EXISTS snap (k TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
@@ -60,6 +61,7 @@ export async function onRequest({ request, env }) {
     const q = await body(request); if (!q) return J({ err: 'bad' }, 400);
     const id = await idOf(q.token);
     if (request.method === 'DELETE') { await db.batch([db.prepare('DELETE FROM p WHERE id = ?').bind(id), db.prepare("DELETE FROM snap WHERE k = 'top'")]); return J({ ok: 1 }); }
+    const bn = await db.prepare('SELECT kind, name FROM ban WHERE id = ?').bind(id).first(); if (bn?.kind === 'out') return J({ err: 'out' }, 403); if (bn && cleanName(q.name) === bn.name) q.name = '玩家' + id.slice(0, 4);
     const name = cleanName(q.name), len = [...name].length; if (!len || len > 8) return J({ err: 'name' }, 400); if (BAD.test(name.replace(/\s/g, ''))) return J({ err: 'word' }, 400); if (!sane(q)) return J({ err: 'score' }, 400);
     const o = await db.prepare('SELECT * FROM p WHERE id = ?').bind(id).first(); if (o && now() - o.at < 2) return J({ err: 'slow' }, 429); if (!o && await busy(db, 'join')) return J({ err: 'busy' }, 429);
     const r = { id, name, stage: 0, sec: 0, sh: '', score: 0, wave: 0, et: 0, eh: '', ...o, name };
