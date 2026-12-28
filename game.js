@@ -24,6 +24,7 @@ const SFX = {
   hit: () => tone('triangle', 210, 70, .08, .16), gem: () => tone('sine', 900 + rand(0, 300), 1500, .06, .07), hurt: () => tone('sawtooth', 170, 60, .2, .22),
   lv: () => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .18, .2, i * .07)), boom: () => { tone('sine', 130, 32, .45, .6); tone('square', 80, 30, .22, .1); },
   bolt: () => tone('sawtooth', 1200, 90, .14, .07), ult: () => { tone('sawtooth', 200, 880, .35, .16); tone('sine', 90, 40, .6, .5, .2); }, chest: () => [784, 988, 1175, 1568].forEach((f, i) => tone('square', f, f, .12, .07, i * .08)),
+  bang: () => { for (let i = 0; i < 6; i++) tone('square', 260 + rand(-60, 200), 50, .07, .13, i * .06); tone('sine', 120, 30, .5, .5); }, frost: () => [2093, 1760, 1397, 1175].forEach((f, i) => tone('sine', f, f * .97, .3, .15, i * .06)), chili: () => { tone('sawtooth', 180, 720, .3, .13); tone('triangle', 360, 1440, .3, .12, .06); },
   tick: () => tone('square', 1100, 1100, .05, .08), off: () => tone('triangle', 620, 160, .28, .22),
   win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, .3, .22, i * .13)), lose: () => [392, 349, 311, 262].forEach((f, i) => tone('triangle', f, f, .35, .2, i * .2)),
 };
@@ -164,7 +165,7 @@ function drawPool() {
 }
 const allyId = k => W.crew[1 + TRIO.indexOf(k)], nameOf = k => UPS[k].ally ? who(allyId(k)).name : UPS[k].name;
 const evo = k => W.evo[k], evoReady = k => !evo(k) && lvl(k) >= UPS[k].max && lvl(EVO[k].need) > 0;
-const lvl = k => W.up[k] || 0, more = k => W.more[k] || 0, power = () => (1 + lvl('pow') * .14) * (1 + perm('atk')) * (1 + more('might') * .2), haste = () => (1 - lvl('haste') * .08) * (1 - perm('haste')) * (1 - more('swift') * .03);
+const lvl = k => W.up[k] || 0, more = k => W.more[k] || 0, power = () => (W.chili > 0 ? 1.5 : 1) * (1 + lvl('pow') * .14) * (1 + perm('atk')) * (1 + more('might') * .2), haste = () => (1 - lvl('haste') * .08) * (1 - perm('haste')) * (1 - more('swift') * .03);
 const inR = (e, x, y, r) => { const dx = e.x - x, dy = (e.y - y) * KY; return dx * dx + dy * dy < (r + e.r) ** 2; };
 const near = (x, y, max, skip) => { let b = null, d = max * max; for (const e of W.foes) { if (e.gone || e.act === 'morph' || (skip && skip.has(e))) continue; const q = (e.x - x) ** 2 + ((e.y - y) * KY) ** 2; if (q < d) { d = q; b = e; } } return b; };
 const fx = (n, x, y, s, o = {}) => { if (o.must || W.fx.length < 70) W.fx.push({ n, x, y, s, sy: o.sy || s, rot: o.rot || 0, sp: o.sp || 1, foot: !!o.foot, t: 0, i: 0 }); };
@@ -239,7 +240,7 @@ function kill(e) {
     else { if (e.wait > 0) { heal(W.max * .15); say(e.x, e.y - e.d.h, '速殺！', '#ffe066', true); } W.items.push({ k: 'chest', x: e.x, y: e.y }); if (e.d.xp) for (let i = 0; i < 10; i++) gem(e.x + rand(-50, 50), e.y + rand(-35, 35), e.d.xp / 10); }
     if (W.boss === e) W.boss = W.foes.find(f => f.boss && !f.gone) || null;
   } else {
-    gem(e.x, e.y, e.d.xp * (W.T.xp || 1)); const q = Math.random(); if (W.H.candy && Math.random() < W.H.candy && W.items.length < 40) W.items.push({ k: 'candy', x: e.x, y: e.y }); else if (q < .006) W.items.push({ k: 'meat', x: e.x, y: e.y }); else if (q < .0085) W.items.push({ k: 'magnet', x: e.x, y: e.y });
+    gem(e.x, e.y, e.d.xp * (W.T.xp || 1)); const q = Math.random(); if (W.H.candy && Math.random() < W.H.candy && W.items.length < 40) W.items.push({ k: 'candy', x: e.x, y: e.y }); else if (q < .006) W.items.push({ k: 'meat', x: e.x, y: e.y }); else if (q < .0085) W.items.push({ k: 'magnet', x: e.x, y: e.y }); else if (q < .0085 + TOY.p) dropToy(e.x, e.y);
   }
   if (!e.boss && W.fx.length < 28 && Math.random() < .16) fxR('poof', e.x, e.y, 24, .5);
   if (W.dead.length < 60) W.dead.push(ghost(e));
@@ -281,6 +282,22 @@ const crowded = r => { const L = W.foes.filter(e => !e.gone && Math.abs(e.x - W.
 const ringOf = (n, R, d) => Array.from({ length: n }, (_, i) => { const a = W.wheelA * d + i / n * TAU; return [W.x + Math.cos(a) * R, W.y - 14 + Math.sin(a) * R / KY]; });
 const wheels = l => evo('wheel') ? [...ringOf(6, 82, 1), ...ringOf(8, 150, -.8)] : ringOf(l + 1, 92, 1);
 const fireR = () => evo('fire') ? 150 : 62 + lvl('fire') * 11;
+// 地上的四種道具
+function dropToy(x, y) {
+  if (W.over || W.t < (W.toyAt ?? TOY.first) || W.items.filter(i => i.T).length >= TOY.max) return; const L = Object.keys(TOYS).filter(k => k !== W.toyK); let s = L.reduce((a, k) => a + TOYS[k].w, 0) * Math.random(), k; for (k of L) if ((s -= TOYS[k].w) <= 0) break;   // 不會連續兩個一樣
+  W.toyK = k; W.toyAt = W.t + TOY.gap; W.items.push({ k, x, y, t: 0, T: TOY.life });
+}
+function useToy(k) {
+  const f = W.endless ? 1 / (1 + W.t / ENDLESS.slowUlt) : 1, c = TOYS[k].c; say(W.x, W.y - W.H.size - 20, `${TOYS[k].name}！`, c, true);
+  if (k === 'bang') {
+    const u = W.ult; fxR('bigboom', W.x, W.y + 20, 170, .9); for (const [x, y] of [[-105, -120], [110, -90], [-90, 130], [105, 140]]) fxR('firework', W.x + x, W.y + y, 95, .9);
+    for (const e of inView()) { if (e.act === 'morph') continue; const dx = e.x - W.x, dy = e.y - W.y, l = Math.hypot(dx, dy) || 1; e.flash = .12; e.hp -= e.max * (e.boss ? .03 : 1) * f; if (e.boss) e.hp = Math.max(1, e.hp); else { e.vx += dx / l * 420; e.vy += dy / l * 420; if (e.hp < 1) kill(e); } }
+    if (!W.ultOn) W.ult = Math.min(W.ult, u + .15); shake(16); W.stop = .06; sfx('bang');   // 一次炸掉一堆，大招不會跟著瞬間集滿
+  }
+  if (k === 'frost') { for (const e of W.foes) if (!e.gone && e.act !== 'morph') { const t = TOY.ice * f; if (e.boss) e.slow = Math.max(e.slow, t); else { e.stun = Math.max(e.stun, t); e.ice = W.t + t; } } fxR('freeze', W.x, W.y, Math.max(VW, VH) * .5, 1.6, 1); shake(4); sfx('frost'); }
+  if (k === 'chili') { W.chili = TOY.chili; fxR('sunburst', W.x, W.y + 20, 90, .7); sfx('chili'); }
+  if (k === 'red') { W.loot += TOY.coin; say(W.x, W.y - W.H.size - 44, `銅錢 +${Math.round(TOY.coin * W.ST.coin * (1 + perm('coin')))}`, '#ffe066', true); fxR('collect', W.x, W.y - 10, 80, .7); sfx('chest'); }
+}
 const inView = () => W.foes.filter(e => !e.gone && Math.abs(e.x - W.x) < VW * .5 && Math.abs(e.y - W.y) < VH * .45);
 const moves = () => Object.keys(UPS).filter(k => UPS[k].kind === '招式' && lvl(k)).length;
 const BEAM = 340, rayA = q => q.a + (q.E ? q.t / q.T * TAU : 0);
@@ -521,7 +538,7 @@ function step(dt, mx, my) {
   if (W.stop > 0) { W.stop -= dt; return; }
   if (W.over) { W.overT -= dt; ageing(dt); if (W.overT <= 0) finish(); return; }
   W.t += dt; W.inv -= dt; W.flash -= dt; const m = Math.hypot(mx, my); W.moving = m > .1;
-  if (W.moving && W.ultOn !== 'dash') { const s = W.H.spd * (1 + perm('spd')) * (1 + lvl('boots') * .09) * (W.ultOn === 'ram' ? 1.9 : W.web > 0 ? .6 : 1) * Math.min(1, m) / m; W.x += mx * s * dt; W.y += my * s * dt; W.walk += dt * 10; if (W.atkT >= W.atkD && Math.abs(mx) > .12) W.face = mx > 0 ? 1 : -1; }
+  if (W.moving && W.ultOn !== 'dash') { const s = W.H.spd * (1 + perm('spd')) * (1 + lvl('boots') * .09) * (W.chili > 0 ? 1.25 : 1) * (W.ultOn === 'ram' ? 1.9 : W.web > 0 ? .6 : 1) * Math.min(1, m) / m; W.x += mx * s * dt; W.y += my * s * dt; W.walk += dt * 10; if (W.atkT >= W.atkD && Math.abs(mx) > .12) W.face = mx > 0 ? 1 : -1; }
   W.atkT += dt; if (W.skillT != null && (W.skillT += dt) > .8) W.skillT = null;
   if (W.later && (W.later.t -= dt) <= 0) { const f = W.later.f; W.later = null; f(); }
   attack(dt); skills(dt); ultStep(dt); godStep(dt);
@@ -540,9 +557,10 @@ function step(dt, mx, my) {
   for (const z of W.burn) { z.t += dt; z.k -= dt; if (z.k <= 0 && inR({ x: W.x, y: W.y, r: 4 }, z.x, z.y, z.r)) { z.k = .6; if (W.inv <= 0) hurt(z.d); } } W.burn = W.burn.filter(z => z.t < z.T);
   for (const z of W.zones) { z.t += dt; if ((z.tick -= dt) <= 0) { z.tick = .3; blast(z.x, z.y, z.r, z.d, 0, { stun: .4, slow: .8, quiet: true }); } } W.zones = W.zones.filter(z => z.t < z.T);
   // 撿東西
+  if (W.chili > 0 && (W.chili -= dt) <= 0) sfx('off'); for (const i of W.items) if (i.T && (i.t += dt) > i.T) i.got = 1;
   const pr = 58 * (1 + lvl('boots') * .3) * (1 + perm('mag'));
   for (const g of W.gems) { const dx = W.x - g.x, dy = W.y - 14 - g.y, d = Math.hypot(dx, dy); if (d < pr) g.f ||= 1; if (g.f) { g.f += dt * 900; const v = Math.min(d, (180 + g.f) * dt); g.x += dx / (d || 1) * v; g.y += dy / (d || 1) * v; if (d < 16) { g.v2 = 1; gain(g.v); } } } W.gems = W.gems.filter(g => !g.v2);
-  for (const i of W.items) if (Math.abs(i.x - W.x) < 34 && Math.abs(i.y - W.y) < 28) { i.got = 1; if (i.k === 'meat') heal(W.max * .28); if (i.k === 'candy') heal(W.max * .06); if (i.k === 'magnet') { W.gems.forEach(g => g.f ||= 1); fxR('collect', W.x, W.y - 10, 90, .7); sfx('lv'); } if (i.k === 'chest') openChest(); } W.items = W.items.filter(i => !i.got);
+  for (const i of W.items) if (!i.got && Math.abs(i.x - W.x) < 34 && Math.abs(i.y - W.y) < 28) { i.got = 1; if (i.k === 'meat') heal(W.max * .28); if (i.k === 'candy') heal(W.max * .06); if (i.k === 'magnet') { W.gems.forEach(g => g.f ||= 1); fxR('collect', W.x, W.y - 10, 90, .7); sfx('lv'); } if (i.k === 'chest') openChest(); if (i.T) useToy(i.k); } W.items = W.items.filter(i => !i.got);
   W.foes = F.filter(e => !e.gone); ageing(dt);
   if (pend > 0 && mode === 'play' && !W.over && !/dash|ram/.test(W.ultOn)) levelUp();
 }
@@ -932,13 +950,13 @@ function draw() {
   if (W.morph) { const k = Math.min(1, (MORPH - W.morph.at) * 3); g.globalAlpha = .5 * k; g.fillStyle = '#1a0510'; g.fillRect(cx - 20, cy - 20, VW + 40, VH + 40); g.globalAlpha = 1; }
   // 依前後排序
   const C = 230; for (let i = Math.floor(cx / C) - 1; i * C < cx + VW + C; i++) for (let j = Math.floor(cy / C) - 1; j * C < cy + VH + C; j++) { const h = hash(i, j); if (h > .42) continue; const d = ART.deco[[0, 1, 1, 3, 0, 1, 2][h * 1000 % 7 | 0]], x = (i + hash(j, i + 9)) * C, y = (j + hash(i + 5, j)) * C; L.push([y, () => { shadow(x, y, d.w * .5); g.drawImage(d.c, x - d.w / 2, y - d.h + 6, d.w, d.h); }]); }
-  for (const e of W.foes) if (on(e.x, e.y, 90)) { shadow(e.x, e.y, e.boss ? e.r * 1.5 : e.r * 1.35); L.push([e.y, () => drawFoe(e)]); }
+  for (const e of W.foes) if (on(e.x, e.y, 90)) { shadow(e.x, e.y, e.boss ? e.r * 1.5 : e.r * 1.35); L.push([e.y, e.ice > W.t ? () => { drawFoe(e); const h = e.d.h * 1.12, w = h * .86; g.drawImage(ART.iceb, e.x - w / 2, e.y - h + 5, w, h); } : () => drawFoe(e)]); }
   for (const d of W.dead) L.push([d.e.y, () => drawFoe(d.e, d)]);
   for (const q of W.born) if (q.k) L.push([q.y, () => { const A = ART.foe[q.type], z = q.t < .45 ? 1 - q.t / .45 : 0; shadow(q.x, q.y, 14); g.save(); g.translate(q.x + (z ? rand(-2, 2) : 0), q.y); g.rotate((1 - z) * 1.45 * q.face); g.drawImage(A.n[0], -44, -79, 88, 88); g.restore(); }]);   // 倒在地上的骷髏兵
-  for (const i of W.items) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
+  for (const i of W.items) if (!i.T || i.T - i.t > 4 || (i.t * 6 | 0) % 2) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.T) { const z = 1 + Math.sin(W.t * 5) * .08; g.globalAlpha = .3; g.fillStyle = TOYS[i.k].c; ell(i.x, i.y, 26 * z); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = TOYS[i.k].c; g.stroke(); } if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
   for (const A of W.allies) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   L.push([W.y, () => {
-    shadow(W.x, W.y, W.H.size * .42); const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st || wear(W.id) ? -1 : 0; if (wear(W.id) && W.still > .8) { act = 'idle'; i = (W.still - .8) * 1.9; } else if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * (META.art[W.id].skill?.n || 2); } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
+    shadow(W.x, W.y, W.H.size * .42); if (W.chili > 0 && (W.chili > 1.5 || (W.chili * 8 | 0) % 2)) { const r = W.H.size * .58, z = W.H.size * 1.5; g.globalAlpha = .75; g.drawImage(ART.orb, W.x - z / 2, W.y - W.H.size * .45 - z / 2, z, z); g.globalAlpha = .3; g.fillStyle = '#ff5a1f'; ell(W.x, W.y, r); g.fill(); g.globalAlpha = 1; g.lineWidth = 5; g.strokeStyle = '#ff7a1f'; g.beginPath(); g.ellipse(W.x, W.y, r, r / KY, 0, -TAU / 4, -TAU / 4 + TAU * W.chili / TOY.chili); g.stroke(); } const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st || wear(W.id) ? -1 : 0; if (wear(W.id) && W.still > .8) { act = 'idle'; i = (W.still - .8) * 1.9; } else if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * (META.art[W.id].skill?.n || 2); } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
     const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
     drawHero(g, W.id, act, i, W.x, y, W.H.size * (!W.moving && act === 'walk' ? 1 + Math.sin(performance.now() / 260) * .012 : 1), W.face, W.flash > 0); g.restore();
   }]);
