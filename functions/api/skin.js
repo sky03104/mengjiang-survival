@@ -7,7 +7,7 @@
 // 發碼：INSERT INTO skc (id, pack, dev, at) VALUES (<idOf('skin:' + 碼)>, 'ny', '[]', <秒>)。玩家弄丟時，用兌換碼找到那一列，把 pass 改成 NULL、dev 改成 '[]' 就能重新兌換；退款就刪掉那一列。鑰匙放 skkey，不可以寫進程式庫。
 import { J, now, idOf, busy } from './rank.js';
 const MAX = 2; let ready;   // 兩台：iPhone 的 Safari 和主畫面 App 會算成兩台
-export const ITEM = { ny: { name: '新年造型包', price: 69 } };   // 收費用的價錢，要跟 data.js 的 SKINS 一樣
+export const ITEM = { ny: { name: '新春造型包', price: 69 } };   // 收費用的價錢，要跟 data.js 的 SKINS 一樣
 export const init = db => ready ||= db.batch([
   'CREATE TABLE IF NOT EXISTS skc (id TEXT PRIMARY KEY, pack TEXT NOT NULL, pass TEXT, dev TEXT NOT NULL, at INTEGER NOT NULL)', 'CREATE UNIQUE INDEX IF NOT EXISTS skc_pass ON skc (pass)', 'CREATE TABLE IF NOT EXISTS skkey (pack TEXT PRIMARY KEY, key TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS sko (no TEXT PRIMARY KEY, pack TEXT NOT NULL, pass TEXT NOT NULL, at INTEGER NOT NULL, paid INTEGER, price INTEGER, off INTEGER)',

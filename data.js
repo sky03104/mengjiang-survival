@@ -478,7 +478,7 @@ const GUIDE = {
 // ── 首頁「贊助」：贊助網址，和購買自創角色的聯絡信箱（價錢寫在 index.html） ──
 // 造型包：只換外觀。of 是每位主角的造型名稱；圖在 assets/skin/<包>_<主角>。open 開賣後改 true 並填 url（付款網址）
 const SKINS = {
-  ny: { name: '新年造型包', price: 69, open: false, when: '1／1 開賣', url: 'https://p.ecpay.com.tw/22F02D8', txt: '14 位主角一次換上新年裝。只換外觀，能力和原本一樣。', ult: { yuge: '燈籠重擊' },
+  ny: { name: '新春造型包', price: 69, open: false, when: '1／1 開賣', url: 'https://p.ecpay.com.tw/22F02D8', txt: '14 位主角一次換上新年裝。只換外觀，能力和原本一樣。', ult: { yuge: '燈籠重擊' },
     of: { dabao: '財神爺', joy: '舞獅', shark: '紅西裝大老闆', nekomeow: '牡丹貴妃', michelin: '年獸', mantou: '福氣小當家', pudding: '年菜大管家', yam: '黑金門神', hamster: '糖葫蘆小販', yuge: '新春小燈籠', xiaoni: '鞭炮大槌手', xuejie: '福氣手搖飲', heart: '糖畫小師傅', bian: '紅金爆竹魔' } },
 };
 const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com', site: 'https://mengjiang-survival.pages.dev/', say: '一隻柴犬打一百個！來玩《萌將生存》，免費、不用下載，點開就能玩' };
