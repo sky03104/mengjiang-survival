@@ -17,9 +17,11 @@ const init = db => ready ||= db.batch([
   'CREATE TABLE IF NOT EXISTS snap (k TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
 ].map(s => db.prepare(s))).catch(e => { ready = null; throw e; });
 
+// 每小時的 00、10、20、30、40、50 分換新名單，大家看到的倒數才會一樣
+const slot = t => Math.floor(t / FRESH);
 // 名單先算好存一列，大家都讀這一列，讀取量就跟人數無關
 async function board(db) {
-  const s = await db.prepare("SELECT at, body FROM snap WHERE k = 'top'").first(), t = now(); if (s && t - s.at < FRESH) return { at: s.at, ...JSON.parse(s.body) };
+  const s = await db.prepare("SELECT at, body FROM snap WHERE k = 'top'").first(), t = now(); if (s && slot(s.at) === slot(t)) return { at: s.at, ...JSON.parse(s.body) };
   const [a, b, n] = await db.batch([
     db.prepare('SELECT id, name, stage, sec, sh FROM p WHERE stage > 0 ORDER BY stage DESC, sec LIMIT ?').bind(TOP),
     db.prepare('SELECT id, name, score, wave, et, eh FROM p WHERE score > 0 ORDER BY score DESC LIMIT ?').bind(TOP),
@@ -50,7 +52,7 @@ export async function onRequest({ request, env }) {
   try {
     await init(db);
     if (request.method === 'GET') {
-      const me = new URL(request.url).searchParams.get('me') || '', o = await board(db); o.left = Math.max(0, FRESH - (now() - o.at)); if (!/^[0-9a-f]{16}$/.test(me)) return J(o);   // left：再幾秒會重算名單，給畫面倒數用
+      const me = new URL(request.url).searchParams.get('me') || '', o = await board(db); o.left = FRESH - now() % FRESH; if (!/^[0-9a-f]{16}$/.test(me)) return J(o);   // left：再幾秒會重算名單，給畫面倒數用
       const r = await db.prepare('SELECT * FROM p WHERE id = ?').bind(me).first(); return J({ ...o, me: r ? { ...r, rank: await ranks(db, r) } : null });
     }
     if (request.method !== 'POST' && request.method !== 'DELETE') return J({ err: 'method' }, 405);
