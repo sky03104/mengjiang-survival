@@ -1,6 +1,7 @@
 // 造型兌換。兌換碼用一次就失效，之後憑「通行碼」pass 使用；pass 是手機自己產生的，只跟著雲端存檔走，不會顯示給玩家。
 //   redeem { code, pass, dev }  兌換。同一個 pass 重送會成功（剛好斷線時可以再按一次），別人再用就回 used
 //   use { pass, dev, join? }    開遊戲時確認這台還能用。join＝換到這台來用；同時最多 MAX 台，超過就停用最早的那台，被停用的回 moved
+//   take { pass, next, dev }     用離線存檔碼搬家：整份移到這台、通行碼換成 next，原本的手機和那串存檔碼都失效
 // 都成功回 { pack, key }，key 是解開 assets/skin/*.bin 的鑰匙。資料庫只存兌換碼和 pass 的雜湊；dev 是手機隨機產生的編號，不是個人資料。
 // 發碼：INSERT INTO skc (id, pack, dev, at) VALUES (<idOf('skin:' + 碼)>, 'ny', '[]', <秒>)。玩家弄丟時，用兌換碼找到那一列，把 pass 改成 NULL、dev 改成 '[]' 就能重新兌換；退款就刪掉那一列。鑰匙放 skkey，不可以寫進程式庫。
 import { J, now, idOf } from './rank.js';
@@ -12,13 +13,17 @@ export async function onRequest({ request, env }) {
   const db = env.DB; if (!db) return J({ err: 'off' }, 503); if (request.method !== 'POST') return J({ err: 'method' }, 405);
   const from = request.headers.get('origin'); if (from && from !== new URL(request.url).origin) return J({ err: 'origin' }, 403);
   let q; try { const t = await request.text(); q = t.length < 400 ? JSON.parse(t) : null; } catch {}
-  if (!q || !/^[2-9a-hjkmnp-z]{24}$/.test(q.pass) || !/^[0-9a-f]{16}$/.test(q.dev) || !(q.op === 'use' || (q.op === 'redeem' && /^[2-9a-hjkmnp-z]{12}$/.test(q.code)))) return J({ err: 'bad' }, 400);
+  if (!q || !/^[2-9a-hjkmnp-z]{24}$/.test(q.pass) || !/^[0-9a-f]{16}$/.test(q.dev) || !(q.op === 'use' || (q.op === 'take' && /^[2-9a-hjkmnp-z]{24}$/.test(q.next)) || (q.op === 'redeem' && /^[2-9a-hjkmnp-z]{12}$/.test(q.code)))) return J({ err: 'bad' }, 400);
   try {
     await init(db); const pass = await idOf('pass:' + q.pass); let c;
     const give = async p => { const k = await db.prepare('SELECT key FROM skkey WHERE pack = ?').bind(p).first(); return k ? J({ pack: p, key: k.key }) : J({ err: 'off' }, 503); };
     if (q.op === 'redeem') {
       const id = await idOf('skin:' + q.code); c = await db.prepare('UPDATE skc SET pass = ?1, dev = ?2, at = ?3 WHERE id = ?4 AND pass IS NULL RETURNING pack').bind(pass, JSON.stringify([q.dev]), now(), id).first(); if (c) return give(c.pack);   // 一句話完成，兩個人同時輸入也只有一個會成功
       c = await db.prepare('SELECT pack, pass FROM skc WHERE id = ?').bind(id).first(); return !c ? J({ err: 'none' }, 404) : c.pass === pass ? give(c.pack) : J({ err: 'used' }, 409);
+    }
+    if (q.op === 'take') {
+      const next = await idOf('pass:' + q.next); c = await db.prepare('UPDATE skc SET pass = ?1, dev = ?2, at = ?3 WHERE pass = ?4 RETURNING pack').bind(next, JSON.stringify([q.dev]), now(), pass).first() || await db.prepare('SELECT pack FROM skc WHERE pass = ?').bind(next).first();   // 斷線重送時，已經換成 next 了也算成功
+      return c ? give(c.pack) : J({ err: 'none' }, 404);
     }
     for (let i = 0; i < 4; i++) {   // 兩台同時搶時，比對沒過就重讀再試
       c = await db.prepare('SELECT pack, dev FROM skc WHERE pass = ?').bind(pass).first(); if (!c) return J({ err: 'none' }, 404);
