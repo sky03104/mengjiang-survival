@@ -11,7 +11,7 @@ const init = db => ready ||= db.batch([
   'CREATE TABLE IF NOT EXISTS s (id TEXT PRIMARY KEY, data TEXT NOT NULL, rev INTEGER NOT NULL, at INTEGER NOT NULL)', 'CREATE TABLE IF NOT EXISTS snap (k TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)',
 ].map(s => db.prepare(s))).catch(e => { ready = null; throw e; });
 // 只收遊戲自己產生的格式，免得被拿來放別的東西
-function okData(t) { if (typeof t !== 'string' || t.length > 6000) return false; try { const d = JSON.parse(t); return /^mj\d(-[0-9a-z.]+){5,12}$/.test(d.save) && Object.keys(d).every(k => k === 'save' || k === 'rk') && (!d.rk || (/^[0-9a-z]{20,40}$/.test(d.rk.token) && String(d.rk.name).length <= 20 && String(d.rk.id).length <= 20 && Object.keys(d.rk).length <= 3)); } catch { return false; } }
+function okData(t) { if (typeof t !== 'string' || t.length > 6000) return false; try { const d = JSON.parse(t); return /^mj\d(-[0-9a-z.]+){5,12}$/.test(d.save) && Object.keys(d).every(k => k === 'save' || k === 'rk' || k === 'sk') && (!d.sk || (Object.keys(d.sk).length < 30 && Object.entries(d.sk).every(([k, v]) => /^[a-z0-9]{1,12}$/.test(k) && /^[2-9a-hjkmnp-z]{24}$/.test(v)))) && (!d.rk || (/^[0-9a-z]{20,40}$/.test(d.rk.token) && String(d.rk.name).length <= 20 && String(d.rk.id).length <= 20 && Object.keys(d.rk).length <= 3)); } catch { return false; } }
 
 export async function onRequest({ request, env }) {
   const db = env.DB; if (!db) return J({ err: 'off' }, 503); if (request.method !== 'POST') return J({ err: 'method' }, 405);

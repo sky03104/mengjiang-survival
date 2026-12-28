@@ -783,8 +783,8 @@ const clShow = c => 'mjc-' + c.match(/.{4}/g).join('-');
 const clCode = t => { const m = /mjc((?:-?[2-9a-hjkmnp-z]){16})(?![0-9a-z])/.exec(t.normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[‐-―−]/g, '-')); return m && m[1].replaceAll('-', ''); };
 const when = t => new Date(t * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 // 排行榜的身分跟著存檔走，換手機才不會變成兩個人
-const pack = () => JSON.stringify({ save: saveCode(), ...(RK.token && { rk: { token: RK.token, name: RK.name, id: RK.id } }) });
-const unpack = t => { try { const d = JSON.parse(t), s = readCode(d.save); return s && { ...s, rk: d.rk }; } catch { return null; } };
+const pack = () => JSON.stringify({ save: saveCode(), ...(RK.token && { rk: { token: RK.token, name: RK.name, id: RK.id } }), ...(Object.keys(SK.pass).length && { sk: SK.pass }) });
+const unpack = t => { try { const d = JSON.parse(t), s = readCode(d.save); return s && { ...s, rk: d.rk, sk: d.sk }; } catch { return null; } };
 async function cloudSync() {
   if (!CL.code) return; if (CL.clash) return clashUI(); if (clBusy) { clAgain = true; return; }
   const mine = pack(), dirty = mine !== CL.last; if (!dirty && (mode !== 'title' || Date.now() - clAsk < 6e4)) return;
@@ -795,7 +795,7 @@ async function cloudSync() {
     if (!d.data || d.data === mine) { CL.rev = d.rev; CL.at = d.at; CL.last = mine; }
     else if (!s) clMsg = '雲端有新版遊戲存的進度，請重新整理頁面';
     else if (dirty || pack() !== CL.last) { CL.clash = { data: d.data, rev: d.rev, at: d.at }; saveCl(); clashUI(); }   // 兩邊都有新進度，不能自己決定蓋掉哪邊
-    else if (mode === 'title') { useSave(s); CL.rev = d.rev; CL.at = d.at; CL.last = pack(); tip('已同步雲端的進度'); } else clAsk = 0;
+    else if (mode === 'title') { useSave(s); CL.rev = d.rev; CL.at = d.at; CL.last = lastOf(s); tip('已同步雲端的進度'); } else clAsk = 0;
   }
   saveCl(); cloudUI(); if (clAgain) { clAgain = false; cloudSync(); }
 }
@@ -804,9 +804,10 @@ function cloudUI() {
   $('clMsg').textContent = clMsg || (!on ? '' : clBusy ? '正在同步' : CL.at ? `上次存到雲端：${when(CL.at)}` : ''); $('clMsg').classList.toggle('bad', !!clMsg); $('clMsg').hidden = !$('clMsg').textContent;
 }
 function clashUI() { const s = mode === 'title' && CL.clash && unpack(CL.clash.data); if (!s) return; $('clA').textContent = sumUp(s); $('clAt').textContent = `存檔時間 ${when(CL.clash.at)}`; $('clB').textContent = sumUp(SAVE); $('clash').hidden = false; }
-$('clUseA').onclick = () => { const c = CL.clash, s = unpack(c.data); $('clash').hidden = true; CL.clash = null; useSave(s, true); CL.rev = c.rev; CL.at = c.at; CL.last = pack(); saveCl(); clAsk = Date.now(); $('code').hidden = true; showGot('已改用雲端的進度', '這支手機換成雲端那份了'); };
-$('clUseB').onclick = () => { CL.rev = CL.clash.rev; CL.clash = null; CL.last = ''; saveCl(); $('clash').hidden = true; tip('保留這支手機的進度'); cloudSync(); };
-$('clGo').onclick = async () => {
+$('clUseA').onclick = () => { const c = CL.clash, s = unpack(c.data); $('clash').hidden = true; CL.clash = null; useSave(s, true); CL.rev = c.rev; CL.at = c.at; CL.last = lastOf(s); saveCl(); clAsk = Date.now(); $('code').hidden = true; showGot('已改用雲端的進度', '這支手機換成雲端那份了'); };
+$('clUseB').onclick = () => { takeSk(unpack(CL.clash.data)?.sk); CL.rev = CL.clash.rev; CL.clash = null; CL.last = ''; saveCl(); $('clash').hidden = true; tip('保留這支手機的進度'); cloudSync(); };
+const lastOf = f => Object.keys(SK.pass).some(p => f.sk?.[p] !== SK.pass[p]) ? '' : pack();   // 這台有雲端沒有的造型，就當作還沒同步，下次補傳上去
+const newCloud = $('clGo').onclick = async () => {
   const code = [...crypto.getRandomValues(new Uint8Array(16))].map(x => CABC[x % 31]).join(''), data = pack(); clBusy = true; clMsg = ''; cloudUI(); const d = await api('POST', { op: 'new', code, data }, 'api/save'); clBusy = false;
   if (d.err) clMsg = clErr(d.err); else { CL = { code, rev: d.rev, last: data, at: d.at }; if (!saveCl()) { api('POST', { op: 'del', code }, 'api/save'); CL = {}; clMsg = '這個瀏覽器不能存檔，沒辦法開啟'; } else { clAsk = Date.now(); sfx('chest'); $('clCopy').textContent = '複製雲端碼'; } } cloudUI();
 };
@@ -814,8 +815,8 @@ $('clCopy').onclick = async () => { $('clCopy').textContent = await copy(clShow(
 $('clDel').onclick = async () => { if (!clSure) { clSure = 1; return cloudUI(); } clSure = 0; const d = await api('POST', { op: 'del', code: CL.code }, 'api/save'); if (d.err) clMsg = clErr(d.err); else { CL = {}; saveCl(); clMsg = ''; tip('雲端存檔已刪除，手機裡的進度還在'); } cloudUI(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'title') cloudSync(); });
 // 把找到的存檔換成目前進度
-function useSave(found) { const back = CL; CL = {}; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; SAVE.runs = found.runs; SAVE.endless = found.endless; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} if (found.rk) { RK = { ...found.rk, data: RK.data, at: RK.at }; saveRk(); } title(); CL = back; }   // 換到一半先不同步
-$('codeLoad').onclick = () => { if (!found) return; const c = found.cloud; useSave(found); if (c) { CL = { ...c, last: pack() }; saveCl(); clAsk = Date.now(); } else cloudSync(); sfx('chest'); openCode(); showGot('已讀取存檔', '進度已經換成這份存檔'); };
+function useSave(found) { const back = CL; CL = {}; SAVE.coin = found.coin; SAVE.open = found.open; SAVE.clear = found.clear; SAVE.runs = found.runs; SAVE.endless = found.endless; catchUp(); SAVE.stage = opened() - 1; Object.assign(SAVE.up, found.up); SAVE.peak = { ...found.up }; SAVE.fail = { s: 0, n: 0 }; save(); try { localStorage.setItem('musou-best', JSON.stringify(found.best)); } catch {} if (found.rk) { RK = { ...found.rk, data: RK.data, at: RK.at }; saveRk(); } takeSk(found.sk); title(); CL = back; }   // 換到一半先不同步
+$('codeLoad').onclick = () => { if (!found) return; const c = found.cloud; useSave(found); if (c) { CL = { ...c, last: lastOf(found) }; saveCl(); clAsk = Date.now(); } else cloudSync(); sfx('chest'); openCode(); showGot('已讀取存檔', '進度已經換成這份存檔'); };
 const SCREENS = ['title', 'pick', 'chest', 'pause', 'end']; function show(id) { SCREENS.forEach(s => { $(s).hidden = s !== id; }); $('hud').hidden = id === 'title'; }
 
 /* ── 畫面 ── */
@@ -833,8 +834,8 @@ function drawFx(f) {
 const loopFx = (n, t, x, y, w, rot = 0, mid) => { const L = META.fx[n].f, q = L[0], s = w / q[2]; frameFx(n, t * 1000 / q[6] * 1.6 | 0, x + (mid ? (q[4] - q[2] / 2) * s : 0), y + (mid ? (q[5] - q[3] / 2) * s : 0), s, s, rot); };
 const frameFx = (n, i, x, y, sx, sy, rot = 0) => { if (!IMG['fx_' + n]) return; const L = META.fx[n].f, n1 = L.length, q = L[(i % n1 + n1) % n1]; g.save(); g.translate(x, y); g.rotate(rot); g.scale(sx, sy); g.imageSmoothingEnabled = false; g.drawImage(IMG['fx_' + n], q[0], q[1], q[2], q[3], -q[4], -q[5], q[2], q[3]); g.restore(); };
 /* 造型：一張十六格（攻擊 4、走路 4、待機 6、技能 2），格子位置在 META.skin。沒載到就照原本的樣子畫 */
-const SK = { own: {}, on: {}, dev: '' };
-try { const d = JSON.parse(localStorage.getItem('musou-skin') || '{}') || {}; for (const p in SKINS) { const o = d.own?.[p]; if (typeof o?.key === 'string' && typeof o.code === 'string') SK.own[p] = { code: o.code, key: o.key }; } for (const id in HEROES) if (SK.own[d.on?.[id]] && SKINS[d.on[id]].of[id]) SK.on[id] = d.on[id]; SK.dev = /^[0-9a-f]{16}$/.test(d.dev) ? d.dev : ''; } catch {}
+const SK = { own: {}, pass: {}, off: {}, on: {}, pend: null, dev: '' }, okPass = t => typeof t === 'string' && /^[2-9a-hjkmnp-z]{24}$/.test(t);
+try { const d = JSON.parse(localStorage.getItem('musou-skin') || '{}') || {}; for (const p in SKINS) if (okPass(d.pass?.[p])) { SK.pass[p] = d.pass[p]; if (typeof d.own?.[p]?.key === 'string') SK.own[p] = { key: d.own[p].key }; else if (d.off?.[p]) SK.off[p] = 1; } for (const id in HEROES) if (SK.own[d.on?.[id]] && SKINS[d.on[id]].of[id]) SK.on[id] = d.on[id]; if (okPass(d.pend?.pass)) SK.pend = d.pend; SK.dev = /^[0-9a-f]{16}$/.test(d.dev) ? d.dev : ''; } catch {}
 SK.dev ||= [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
 const wear = id => { const p = SK.on[id]; return p && SK.own[p] && IMG[`${id}_${p}`] ? p : ''; };
 function skinF(id, act, i) {
@@ -1012,7 +1013,7 @@ function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，
   $('hName').textContent = H.name; $('hRole').textContent = H.role; $('hDesc').textContent = H.desc; $('hUlt').textContent = mystery ? '' : `大招「${H.ult}」：${H.ultDesc}`; for (const b of $('roster').children) b.setAttribute('aria-pressed', mystery ? !b.dataset.id : b.dataset.id === id); stageT = 0;
 }
 /* ── 造型頁、商城頁 ── */
-// SK = { own: { 包: { code 兌換碼, key 鑰匙 } }, on: { 主角: 包 }, dev 這台裝置的隨機編號 }，跟遊戲存檔分開放
+// SK = { pass: { 包: 通行碼，跟著雲端存檔走 }, own: { 包: { key 鑰匙 } } 這台能用的, off: { 包: 1 } 被別台取代的, on: { 主角: 包 }, pend 兌換到一半的, dev 這台裝置的隨機編號 }
 const SKEY = 'musou-skin', PACKS = Object.keys(SKINS); let skId = '', skP = '', skT0 = 0, mallT = 'pack', skMsg = '', skBusy = false;
 const saveSk = () => { try { localStorage.setItem(SKEY, JSON.stringify(SK)); return true; } catch { return false; } }, worn = id => SK.own[SK.on[id]] ? SK.on[id] : '';
 const lookSrc = (id, p, x = '') => `assets/${p ? `skin/${p}_${id}` : id}${x}.webp`, portrait = id => lookSrc(id, worn(id));
@@ -1054,15 +1055,25 @@ function mallUI() {
     const G = el('div', 'fcs'); G.append(...all.map(id => { const b = document.createElement('button'), i = new Image(); i.src = lookSrc(id, p, '_face'); i.alt = ''; b.append(i); b.setAttribute('aria-label', `試看${HEROES[id].name}的${S.of[id]}`); b.onclick = () => { $('mall').hidden = true; openSkins(id, p); }; return b; })); box.append(G, el('p', 'hint', '點頭像可以看會動的樣子'));
     if (own) { const b = el('button', 'sub', every ? '全部換回原本' : '全部換上'); b.onclick = () => { sfx('lv'); setSkin(all, every ? '' : p); mallUI(); }; box.append(b); } else if (S.open && S.url) { const a = el('a', 'big', `購買 NT$${S.price}`); a.href = S.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; box.append(a, el('p', 'hint', '付款後會拿到兌換碼，到「活動兌換」輸入就解鎖')); } else box.append(el('p', 'when', S.when)); if (S.wip) box.append(el('p', 'hint', S.wip)); return box; }));
   $('skM').textContent = skMsg; $('skM').hidden = !skMsg; $('skGo').disabled = skBusy; $('skGo').textContent = skBusy ? '兌換中' : '兌換';
-  const mine = PACKS.filter(p => SK.own[p]); $('maO').hidden = !mine.length; $('maOL').replaceChildren(...mine.map(p => { const b = el('button', 'sub', '複製'), c = fmtSk(SK.own[p].code); b.onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch {} b.textContent = ok ? '已複製' : '請抄下來'; setTimeout(() => { b.textContent = '複製'; }, 2000); }; return el('div', 'ownC', '', el('span', '', '', el('b', '', SKINS[p].name), el('small', '', c)), b); }));
+  const mine = PACKS.filter(p => SK.pass[p]); $('maO').hidden = !mine.length; $('maOL').replaceChildren(...mine.map(p => { const own = SK.own[p], b = own ? el('em', 'ok', '已解鎖') : el('button', 'sub', '改在這台用'); if (!own) b.onclick = async () => { b.disabled = true; if (await useSk(p, true)) { b.textContent = '等一下再試'; b.disabled = false; } }; return el('div', 'ownC', '', el('span', '', '', el('b', '', SKINS[p].name), el('small', '', own ? '這台可以用' : '在別台使用中')), b); }));
+  $('maCl').textContent = CL.code ? clShow(CL.code) : ''; $('maCl').hidden = $('maCp').hidden = !CL.code; $('maOn').hidden = !!CL.code; $('maOn').disabled = clBusy; $('maH').textContent = CL.code ? '這是你的雲端碼，請截圖留好。在新手機的「存檔」貼上，進度和造型會一起過去。同時最多 2 台能用，再多一台，最早那台就會停用。' : '還沒開啟雲端存檔！清掉瀏覽器資料或換手機，造型會不見。';
 }
-const fmtSk = c => c.toUpperCase().replace(/(.{4})(?=.)/g, '$1-'), SKERR = { bad: '兌換碼是 12 個英文和數字，再檢查一次', none: '找不到這組兌換碼，再檢查一次', full: '這組兌換碼已經在 3 台裝置用過了，請聯絡咖哩', off: '兌換還沒開放', net: '網路不通，等一下再試' };
+const SKERR = { bad: '兌換碼是 12 個英文和數字，再檢查一次', none: '找不到這組兌換碼，再檢查一次', used: '這組兌換碼已經用過了', off: '兌換還沒開放', net: '網路不通，等一下再試' }, rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => CABC[x % 31]).join('');
+const giveSk = (p, key) => { SK.own[p] = { key }; delete SK.off[p]; return setSkin(LINEUP.filter(id => SKINS[p].of[id]), p); };
 $('skF').onsubmit = async e => {
   e.preventDefault(); const code = $('skIn').value.normalize('NFKC').toLowerCase().replace(/[^0-9a-z]/g, ''); if (skBusy) return; if (!/^[2-9a-hjkmnp-z]{12}$/.test(code)) { skMsg = SKERR.bad; return mallUI(); }
-  skBusy = true; skMsg = ''; mallUI(); const d = await api('POST', { op: 'redeem', code, dev: SK.dev }, 'api/skin'); skBusy = false;
-  if (d.err || !SKINS[d.pack]) skMsg = SKERR[d.err] || '兌換沒有成功，等一下再試'; else { SK.own[d.pack] = { code, key: d.key }; $('skIn').value = ''; sfx('ult'); const ok = setSkin(LINEUP.filter(id => SKINS[d.pack].of[id]), d.pack); skMsg = ok ? `「${SKINS[d.pack].name}」解鎖成功，已經幫全部主角換上` : '解鎖成功，但這個瀏覽器不能存檔，關掉就會不見'; } mallUI();
+  if (SK.pend?.code !== code) SK.pend = { code, pass: rnd(24) }; if (!saveSk()) { skMsg = '這個瀏覽器不能存檔，換一個瀏覽器再兌換，兌換碼還沒用掉'; return mallUI(); }   // 先存好再送出，斷線時重按一次還能拿到
+  skBusy = true; skMsg = ''; mallUI(); const { pass } = SK.pend, d = await api('POST', { op: 'redeem', code, pass, dev: SK.dev }, 'api/skin'); skBusy = false;
+  if (d.err || !SKINS[d.pack]) skMsg = SKERR[d.err] || '兌換沒有成功，等一下再按一次'; else { SK.pend = null; SK.pass[d.pack] = pass; $('skIn').value = ''; sfx('ult'); giveSk(d.pack, d.key); skMsg = `「${SKINS[d.pack].name}」解鎖成功，已經幫全部主角換上`; mallUI(); if (CL.code) cloudSync(); else await newCloud(); } mallUI();
 };
-$('skinB').onclick = () => openSkins(); $('mallB').onclick = () => openMall(); $('maX').onclick = () => { $('mall').hidden = true; }; for (const b of $('maT').children) b.onclick = () => { mallT = b.dataset.t; skMsg = ''; mallUI(); $('maSc').scrollTop = 0; };
+async function useSk(p, join) {   // 確認這台還能不能用；join＝換到這台
+  const pass = SK.pass[p], d = await api('POST', { op: 'use', pass, dev: SK.dev, ...(join && { join: 1 }) }, 'api/skin'); if (SK.pass[p] !== pass) return;
+  if (d.key) { if (!SK.own[p]) giveSk(p, d.key); else if (SK.own[p].key !== d.key) { SK.own[p].key = d.key; saveSk(); } } else if (d.err === 'moved' || d.err === 'none') { const had = SK.own[p]; delete SK.own[p]; if (d.err === 'none') delete SK.pass[p]; else SK.off[p] = 1; saveSk(); facesUI(); if (had && mode === 'title') tip(d.err === 'moved' ? `「${SKINS[p].name}」已經換到別台使用` : `「${SKINS[p].name}」已經停用`); } else return d.err;   // 沒網路就照舊，下次再問
+  if (!$('mall').hidden) mallUI(); if (!$('skins').hidden) look(worn(skId));
+}
+function takeSk(sk) { for (const p in sk || {}) if (SKINS[p] && okPass(sk[p]) && !SK.pass[p]) { SK.pass[p] = sk[p]; saveSk(); useSk(p, true); } }   // 讀到的雲端存檔裡有造型
+setTimeout(() => { for (const p in SK.pass) if (!SK.off[p]) useSk(p, !SK.own[p]); }, 1500);
+$('maOn').onclick = async () => { await newCloud(); mallUI(); }; $('maCp').onclick = async () => { $('maCp').textContent = await copy(clShow(CL.code)) ? '已複製' : '請長按複製'; }; $('skinB').onclick = () => openSkins(); $('mallB').onclick = () => openMall(); $('maX').onclick = () => { $('mall').hidden = true; }; for (const b of $('maT').children) b.onclick = () => { mallT = b.dataset.t; skMsg = ''; mallUI(); $('maSc').scrollTop = 0; };
 $('skGoM').onclick = () => { $('skins').hidden = true; openMall(); }; $('skX').onclick = () => { $('skins').hidden = true; stageT = 0; if (!mystery && skId !== hero && worn(skId)) choose(skId); };
 const face = (src, label, fn) => { const b = document.createElement('button'), i = new Image(); if (src) { i.src = src; i.alt = ''; b.append(i); } else b.textContent = '？'; b.setAttribute('aria-label', label); b.title = label; b.onclick = fn; return b; };
 $('roster').append(...LINEUP.map((id, i) => { const b = face(`assets/${id}_face.webp`, HEROES[id].name, () => { sfx('pick', i); choose(id); }); b.dataset.id = id; return b; }), face('', '隨機挑一位', () => { sfx('pick', -1); choose(null); })); facesUI();

@@ -1,22 +1,29 @@
-// 造型兌換。POST { op: 'redeem', code, dev }，成功回 { pack, key }；key 是解開 assets/skin/*.bin 的鑰匙。
-// 一組碼最多 3 台裝置，同一台可以重複兌換。資料庫不存兌換碼，只存雜湊；dev 是手機自己隨機產生的編號，不是個人資料。
-// 發碼：INSERT INTO skcode (id, pack, dev, at) VALUES (<idOf('skin:' + 碼)>, 'ny', '[]', <秒>)；停用一組碼就刪掉那一列。鑰匙放 skkey，不可以寫進程式庫。
+// 造型兌換。兌換碼用一次就失效，之後憑「通行碼」pass 使用；pass 是手機自己產生的，只跟著雲端存檔走，不會顯示給玩家。
+//   redeem { code, pass, dev }  兌換。同一個 pass 重送會成功（剛好斷線時可以再按一次），別人再用就回 used
+//   use { pass, dev, join? }    開遊戲時確認這台還能用。join＝換到這台來用；同時最多 MAX 台，超過就停用最早的那台，被停用的回 moved
+// 都成功回 { pack, key }，key 是解開 assets/skin/*.bin 的鑰匙。資料庫只存兌換碼和 pass 的雜湊；dev 是手機隨機產生的編號，不是個人資料。
+// 發碼：INSERT INTO skc (id, pack, dev, at) VALUES (<idOf('skin:' + 碼)>, 'ny', '[]', <秒>)。玩家弄丟時，用兌換碼找到那一列，把 pass 改成 NULL、dev 改成 '[]' 就能重新兌換；退款就刪掉那一列。鑰匙放 skkey，不可以寫進程式庫。
 import { J, now, idOf } from './rank.js';
-const MAX = 3; let ready;
+const MAX = 2; let ready;   // 兩台：iPhone 的 Safari 和主畫面 App 會算成兩台
 const init = db => ready ||= db.batch([
-  'CREATE TABLE IF NOT EXISTS skcode (id TEXT PRIMARY KEY, pack TEXT NOT NULL, dev TEXT NOT NULL, at INTEGER NOT NULL)', 'CREATE TABLE IF NOT EXISTS skkey (pack TEXT PRIMARY KEY, key TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS skc (id TEXT PRIMARY KEY, pack TEXT NOT NULL, pass TEXT, dev TEXT NOT NULL, at INTEGER NOT NULL)', 'CREATE UNIQUE INDEX IF NOT EXISTS skc_pass ON skc (pass)', 'CREATE TABLE IF NOT EXISTS skkey (pack TEXT PRIMARY KEY, key TEXT NOT NULL)',
 ].map(s => db.prepare(s))).catch(e => { ready = null; throw e; });
 export async function onRequest({ request, env }) {
   const db = env.DB; if (!db) return J({ err: 'off' }, 503); if (request.method !== 'POST') return J({ err: 'method' }, 405);
   const from = request.headers.get('origin'); if (from && from !== new URL(request.url).origin) return J({ err: 'origin' }, 403);
   let q; try { const t = await request.text(); q = t.length < 400 ? JSON.parse(t) : null; } catch {}
-  if (!q || q.op !== 'redeem' || !/^[2-9a-hjkmnp-z]{12}$/.test(q.code) || !/^[0-9a-f]{16}$/.test(q.dev)) return J({ err: 'bad' }, 400);
+  if (!q || !/^[2-9a-hjkmnp-z]{24}$/.test(q.pass) || !/^[0-9a-f]{16}$/.test(q.dev) || !(q.op === 'use' || (q.op === 'redeem' && /^[2-9a-hjkmnp-z]{12}$/.test(q.code)))) return J({ err: 'bad' }, 400);
   try {
-    await init(db); const id = await idOf('skin:' + q.code);
-    for (let i = 0; i < 4; i++) {   // 兩台同時兌換時，比對沒過就重讀一次再試，才不會超過台數
-      const c = await db.prepare('SELECT pack, dev FROM skcode WHERE id = ?').bind(id).first(); if (!c) return J({ err: 'none' }, 404);
-      const L = JSON.parse(c.dev); if (!L.includes(q.dev)) { if (L.length >= MAX) return J({ err: 'full' }, 409); const r = await db.prepare('UPDATE skcode SET dev = ?1, at = ?2 WHERE id = ?3 AND dev = ?4').bind(JSON.stringify([...L, q.dev]), now(), id, c.dev).run(); if (!r.meta.changes) continue; }
-      const k = await db.prepare('SELECT key FROM skkey WHERE pack = ?').bind(c.pack).first(); return k ? J({ pack: c.pack, key: k.key }) : J({ err: 'off' }, 503);
+    await init(db); const pass = await idOf('pass:' + q.pass); let c;
+    const give = async p => { const k = await db.prepare('SELECT key FROM skkey WHERE pack = ?').bind(p).first(); return k ? J({ pack: p, key: k.key }) : J({ err: 'off' }, 503); };
+    if (q.op === 'redeem') {
+      const id = await idOf('skin:' + q.code); c = await db.prepare('UPDATE skc SET pass = ?1, dev = ?2, at = ?3 WHERE id = ?4 AND pass IS NULL RETURNING pack').bind(pass, JSON.stringify([q.dev]), now(), id).first(); if (c) return give(c.pack);   // 一句話完成，兩個人同時輸入也只有一個會成功
+      c = await db.prepare('SELECT pack, pass FROM skc WHERE id = ?').bind(id).first(); return !c ? J({ err: 'none' }, 404) : c.pass === pass ? give(c.pack) : J({ err: 'used' }, 409);
+    }
+    for (let i = 0; i < 4; i++) {   // 兩台同時搶時，比對沒過就重讀再試
+      c = await db.prepare('SELECT pack, dev FROM skc WHERE pass = ?').bind(pass).first(); if (!c) return J({ err: 'none' }, 404);
+      const L = JSON.parse(c.dev); if (L.includes(q.dev)) return give(c.pack); if (!q.join) return J({ err: 'moved' }, 409);
+      const r = await db.prepare('UPDATE skc SET dev = ?1, at = ?2 WHERE pass = ?3 AND dev = ?4').bind(JSON.stringify([...L, q.dev].slice(-MAX)), now(), pass, c.dev).run(); if (r.meta.changes) return give(c.pack);
     }
     return J({ err: 'server' }, 500);
   } catch (e) { console.error(e); return J({ err: 'server' }, 500); }
