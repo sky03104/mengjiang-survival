@@ -7,7 +7,7 @@ const IMG = {}, WHITE = {}; let ART, HOME, W = null, mystery = false, hero = LIN
 
 /* ── 聲音（音效即時合成；背景音樂是 assets/bgm 的錄音，載不到才用即時合成的） ── */
 let ac, master, musB, sfxB, out, muted = false, lastS = {};   // musB 音樂、sfxB 音效，各自的音量
-const VOL = { m: 70, s: 70 }, volOf = n => (n / 70) ** 1.5;   // 滑桿 0～100，70＝原本的大小
+const VOL = { m: 60, s: 60 }, volOf = n => (n / 70) ** 1.5;   // 滑桿 0～100，預設 60（咖哩選的），70＝1.66 版以前的大小
 try { const [m, s] = localStorage.getItem('musou-vol').split(',').map(Number); if (m >= 0 && m <= 100) VOL.m = m; if (s >= 0 && s <= 100) VOL.s = s; } catch {}
 try { muted = localStorage.getItem('musou-mute') === '1'; } catch {}
 function audioOn() {
