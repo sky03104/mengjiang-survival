@@ -83,6 +83,7 @@ function beat(G, i, at) {   // 第 i 格的所有聲音
 /* ── 存檔：銅錢、永久升級、解鎖關卡（存在玩家自己的瀏覽器） ── */
 // clear[關卡] = { t: 最快秒數, h: 主角 }；peak 每項強化曾經買到幾級；fail 連輸 { s: 關卡, n: 場數 }
 // open 和 clear 可能比這版的關卡還多（手機開到快取的舊版時），原樣留著不裁掉，用的時候以 opened() 為準
+let newbie = false; try { newbie = !localStorage.getItem('musou-save2') && !localStorage.getItem('musou-save'); } catch {}   // 要在第一次存檔前看，統計新玩家用
 let canSave = true; const SAVE = { coin: 0, up: {}, peak: {}, open: 1, stage: 0, clear: [], fail: { s: 0, n: 0 } };
 const opened = (o = SAVE.open) => Math.min(o, STAGES.length), cleared = n => !n || SAVE.open > n || !!SAVE.clear[n - 1];
 // 之前最後一關已經通關、這版又加了新關卡，就補開下一關
@@ -557,7 +558,7 @@ function resume() { mode = 'play'; W.inv = Math.max(W.inv, .7); show(null); last
 const mmss = t => (t / 60 | 0) + ':' + String(t % 60 | 0).padStart(2, '0');
 function payout() { if (!W || W.paid) return 0; W.paid = true; const c = Math.round(runCoin(W) * W.ST.coin * (1 + perm('coin'))); SAVE.coin += c; save(); return c; }
 function finish() {
-  if (mode === 'end') return; mode = 'end'; const win = W.over === 'win', was = W.si, fresh = win && was === SAVE.open - 1 && SAVE.open < STAGES.length, first = win && !cleared(was + 1), caps = first ? GATES.find(([n]) => n === was + 1) : 0, got = payout();
+  if (mode === 'end') return; mode = 'end'; statGame(W.over === 'win'); const win = W.over === 'win', was = W.si, fresh = win && was === SAVE.open - 1 && SAVE.open < STAGES.length, first = win && !cleared(was + 1), caps = first ? GATES.find(([n]) => n === was + 1) : 0, got = payout();
   SAVE.fail = { s: was, n: win ? 0 : (SAVE.fail.s === was ? SAVE.fail.n : 0) + 1 }; save();
   const sec = Math.max(1, Math.floor(W.t)), old = SAVE.clear[was], fast = win && (!old || sec < old.t); if (fast) { SAVE.clear[was] = { t: sec, h: W.id }; save(); }
   if (fresh) { SAVE.open++; SAVE.stage = was + 1; save(); }
@@ -847,7 +848,12 @@ function tidy() {
   for (const k in stWait) if (+k !== i) delete stWait[k];
 }
 const start = id => { audioOn(); tidy(); newGame(id); loadFx(stageFxs(W.si)); Object.assign(ART, W.si ? buildStage(W.ST.art, W.ST.mob) : HOME); mode = 'play'; last = 0; show(null); $('ultN').textContent = HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); note(W.ez ? `敵軍疲憊：血量和傷害 −${Math.round(W.ez * 100)}%` : W.T.tip || '按住畫面拖曳移動，攻擊會自動打'); };
-const title = () => { Object.assign(ART, HOME); payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(mystery ? null : hero); };
+/* 匿名統計：只送次數，給後台看哪一關太難、今天有沒有人玩。只有正式網站會送，自動測試不送 */
+const STAT = (/\.pages\.dev$/.test(location.hostname) && !navigator.webdriver) || location.port === '8130';
+const stat = o => { if (STAT) fetch('api/stat', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }).catch(() => {}); };
+function statGame(win) { const w = W; if (!w || w.stat || w.t < 20) return; w.stat = 1; stat({ t: 'g', h: w.id, s: Math.round(w.t), ...(w.endless ? { m: 'e', w: w.endless.w } : { m: 's', i: w.si + 1, r: win ? 'w' : 'l' }) }); }   // 20 秒內就離開的不算
+try { const d = new Date(Date.now() + 288e5).toISOString().slice(0, 10), o = localStorage.getItem('musou-day'); if (o !== d) { stat({ t: 'u', fresh: !o && newbie }); localStorage.setItem('musou-day', d); } } catch {}
+const title = () => { statGame(false); Object.assign(ART, HOME); payout(); W = null; shopUI(); stageUI(); mode = 'title'; show('title'); choose(mystery ? null : hero); };
 $('start').onclick = () => { start(hero); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id); for (const b of document.querySelectorAll('.home')) b.onclick = title;
 const muteUI = () => { for (const b of document.querySelectorAll('.mute')) { if (b.classList.contains('ico')) { b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? '開啟聲音' : '關閉聲音'); } else b.textContent = muted ? '聲音：關' : '聲音：開'; } if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
 function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，進場才揭曉
