@@ -5,7 +5,7 @@ const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => v < a ?
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const IMG = {}, WHITE = {}; let ART, HOME, W = null, mystery = false, hero = LINEUP[0], mode = 'load', pend = 0;
 
-/* ── 聲音（全部即時合成，沒有音檔） ── */
+/* ── 聲音（音效即時合成；背景音樂是 assets/bgm 的錄音，載不到才用即時合成的） ── */
 let ac, master, out, muted = false, lastS = {};
 try { muted = localStorage.getItem('musou-mute') === '1'; } catch {}
 function audioOn() {
@@ -38,13 +38,18 @@ const MAJ = [0, 2, 4, 7, 9], MIN = [0, 3, 5, 7, 10], SONGS = {
   march: { name: '大漠行軍', base: 293.66, sc: MIN, min: [0, 5], dt: [.155, .155], v: .62, drum: 3, lead: 'reed', m: '5.55.6.5 8...7.6. 5.55.6.8 7...4... 8.88.9.8 a...a.b. 9.97.6.4 5...5... a.aa.b.a 9...8... b.ba.6.a 9...7... a.a8.6.8 9...8.6. 7.76.4.6 5.5.5...', c: [0, 0, 0, 0, 0, 0, 10, 10, 3, 3, 8, 8, 10, 10, 0, 0, 0, 0, 3, 3, 8, 8, 10, 10, 0, 0, 3, 3, 10, 10, 0, 0] },
   night: { name: '月下夜襲', base: 277.18, sc: MIN, min: [0, 5], dt: [.2, .17], v: .8, drum: 4, lead: 'bell', m: '5..6..5. 4..3.... 5..6..a. 9..7.... 8..9..8. 6..5.... 4..7..4. 5..55... a..b..a. 9..8.... a..b..a. 7..9.... 8..6..5. 6..5.... 4..7..9. a..5....', c: [0, 0, 0, 0, 8, 8, 10, 10, 3, 3, 8, 8, 10, 10, 0, 0, 0, 0, 3, 3, 8, 8, 10, 10, 0, 0, 8, 8, 10, 10, 0, 0] },
   glory: { name: '龍旗高揚', base: 392, sc: MAJ, min: [9, 2], dt: [.16, .16], v: .6, drum: 2, lead: 'flute', m: '5.5.5678 a...8... 9.9.9a9a 8...6... 7.7.7898 9...7... 6.6.7.6. 5...3... a.a.abca c...a... b.b.ba98 9...a... c.b.a.9. a.9.a.8. 6.9.8.6. 5.5.5...', c: [0, 0, 0, 0, 5, 5, 7, 7, 0, 0, 9, 9, 2, 7, 0, 0, 0, 0, 9, 9, 7, 7, 5, 5, 9, 9, 5, 0, 2, 7, 0, 0] },
+  snow: { name: '雪夜孤城', base: 293.66, sc: MIN, min: [0, 5], dt: [.225, .195], v: .8, drum: 4, lead: 'flute', m: '8...6.5. 7...5... 4...7.9. 8....... a...9.8. 7...5.6. 4.5.7.4. 5....... b...a.8. 9...8.6. a...b.a. 9...7... b.a.8.6. 7.a.7.5. 4...7.4. 5.......', c: [0, 0, 5, 5, 10, 10, 3, 3, 0, 0, 5, 5, 10, 10, 0, 0, 8, 8, 3, 3, 8, 8, 10, 10, 3, 3, 5, 5, 10, 10, 0, 0] },
+  bamboo: { name: '竹林疾風', base: 329.63, sc: MAJ, min: [9, 2], dt: [.152, .152], v: .62, drum: 1, lead: 'flute', m: '8.a.98.7 5.7.8... 9.a.9.87 6...6.7. 8.a.98.7 a.c.b.a. 9.8.6.7. 5...5... c.c.ba.c d...c.a. 9.9.a9.8 7...8... c.ba.c.a 9.a9.5.4 6.7.8.6. 5.55.5..', c: [0, 0, 0, 0, 5, 5, 7, 7, 0, 0, 0, 7, 2, 7, 0, 0, 9, 7, 0, 0, 5, 5, 0, 7, 9, 9, 5, 5, 7, 7, 0, 0] },
+  feast: { name: '慶功酒宴', base: 293.66, sc: MAJ, min: [9, 2], dt: [.185, .135], v: .62, drum: 2, lead: 'reed', m: '5.5.7.8. a...8... 9.9.a.9. 8...7... 6.6.7.8. 9...7.5. 6.7.6.4. 5.5.5... a.a.c.b. a...8... 9.9.b.a. 8...7.8. a.c.b.a. 9.a.9.7. 8.7.6.8. 5.5.5...', c: [0, 0, 0, 0, 5, 5, 0, 0, 7, 9, 9, 9, 2, 7, 0, 0, 0, 0, 0, 0, 5, 2, 0, 0, 0, 7, 5, 9, 7, 7, 0, 0] },
+  fleet: { name: '東風戰船', base: 261.63, sc: MIN, min: [0, 5], dt: [.18, .18], v: .7, drum: 3, lead: 'zheng', m: '5...8... 9.8.6.8. a...b.a. 9...7... 8...a... b.a.8.6. 7.5.4.7. 5....... d...c.b. a...8... b...a.8. 9...9.a. d.c.b.a. c.b.a.8. 9.7.4.7. 5...5...', c: [0, 0, 3, 3, 8, 8, 10, 10, 0, 0, 3, 3, 10, 10, 0, 0, 3, 10, 0, 0, 8, 8, 3, 10, 0, 3, 5, 5, 10, 10, 0, 0] },
+  iron: { name: '鐵騎衝陣', base: 246.94, sc: MIN, min: [0, 5], dt: [.14, .14], v: .66, drum: 3, lead: 'reed', m: '5.55.5.6 5.55.8.. 7.77.7.9 7.6.5.4. 5.55.5.6 8.88.a.. 9.87.6.4 5.5.5... a.a8.a.b a.8.6.8. c.cb.a.9 a.9.8.6. b.ba.b.a 9.98.9.7 6.5.4.6. 5.55.5..', c: [0, 0, 0, 0, 10, 10, 5, 5, 0, 0, 0, 0, 10, 10, 0, 0, 8, 8, 0, 0, 5, 10, 0, 0, 3, 3, 10, 10, 3, 10, 0, 0] },
   endless: { name: '無盡之戰', base: 329.63, sc: [0, 2, 5, 7, 10], min: [0], dt: [.162, .162], v: .64, drum: 2, lead: 'zheng', m: '5.8.a.8. 5.8.b.a. 4.7.9.7. 4.7.b.9. 5.7.a.7. 5.7.c.a. 6.7.9.7. 9.7.6.4. a.a8a.b. a.b.a.8. 9.979.b. b.c.9.7. a.a7a.c. c.b.a.7. 9.b.9.7. 6.4.5.5.', c: [0, 0, 0, 0, 10, 10, 10, 10, 5, 5, 5, 5, 10, 10, 10, 10, 0, 0, 0, 0, 10, 10, 10, 10, 5, 5, 5, 5, 10, 10, 10, 0] },
   boss: { name: '魔王來了', base: 329.63, sc: MIN, min: [0], dt: [.148, .148], v: .68, drum: 2, m: '5.565.3. 5.568... 5.565.3. 4.247... 8.878.6. a.a86... 9.979.7. 8.6.5.55', c: [0, 0, 0, 0, 8, 8, 10, 10, 0, 0, 8, 8, 10, 10, 0, 0] },
   last: { name: '最終決戰', base: 311.13, sc: MIN, min: [0, 5], dt: [.142, .142], v: .62, drum: 3, lead: 'reed', m: '5.5.6.5. 8.7.6.5. a.a.b.a. 7.9.7.4. 5.5.6.5. 9.8.9.b. b.9.9.7. 8.8.8... a.5.a.5. b.6.b.6. 9.4.9.4. a.8.6.5. c.a.c.a. b.9.b.8. 7.7.9.7. a.a.a...', c: [0, 0, 0, 0, 8, 8, 10, 10, 0, 0, 3, 3, 10, 10, 0, 0, 0, 0, 8, 8, 10, 10, 0, 0, 5, 5, 3, 3, 10, 10, 0, 0] },
   awake: { name: '覺醒', base: 293.66, sc: [0, 2, 3, 7, 8], min: [0], dt: [.136, .136], v: .66, drum: 3, lead: 'bell', m: '5.7.8.7. 9.7.8.6. 5.7.8.a. 9.c.b.8. a.a.c.a. a.9.a.7. 6.6.8.6. 5.5.5... c.7.c.7. b.6.b.6. a.8.a.8. 9.9.a.9. c.a.c.9. 8.a.c.a. b.b.8.6. a.5.5...', c: [0, 0, 8, 7, 0, 0, 8, 7, 0, 0, 8, 8, 7, 7, 0, 0, 8, 8, 7, 7, 0, 0, 8, 8, 8, 8, 0, 0, 7, 7, 0, 0] },
 };
 for (const k in SONGS) { SONGS[k].m = SONGS[k].m.replaceAll(' ', ''); SONGS[k].i = 0; }
-const ROAD = ['fight', 'river', 'march', 'night', 'glory'];   // 通關模式每關換一首，輪流播
+const ROAD = ['fight', 'river', 'march', 'night', 'glory', 'snow', 'bamboo', 'feast', 'fleet', 'iron'];   // 通關模式每關換一首，一章 10 關剛好輪完
 function pickSong() {
   if (muted || ac.state !== 'running') return null; if (mode === 'title') return 'home'; if (!/^(play|pick|chest)$/.test(mode)) return null;   // 選升級時音樂不停，暫停和結算才停
   const b = W.boss; if (b) return b.woke ? 'awake' : b.d.last ? 'last' : 'boss'; return W.endless ? 'endless' : ROAD[W.si % ROAD.length];
@@ -56,11 +61,37 @@ const LEAD = {   // f 頻率、v 音量、at 幾秒後、L 這個音唱多久
   reed(f, v, at, L) { tone('square', f * .97, f, L * .9, .05 * v, at); tone('sawtooth', f, f, L * .9, .04 * v, at); tone('triangle', f, f, L * 1.2, .11 * v, at); },
   box(f, v, at) { tone('sine', f, f, .3, .2 * v, at); tone('triangle', f, f, .13, .07 * v, at); tone('sine', f * 4, f * 4, .05, .035 * v, at); },   // 木琴：短短的主音＋很快消失的高音
 };
-let song = null, nextT = 0;
+// 錄音版背景音樂：[循環起點, 循環終點] 幾秒。手機記憶體有限，只留現在這首和接下來會用到的
+const BGM = { home: [.1, 53.86], fight: [.1, 43.62], river: [.1, 46.18], march: [.1, 39.78], night: [.1, 47.46], glory: [.1, 41.06], snow: [.1, 53.86], bamboo: [.1, 39.012], feast: [.1, 41.06], fleet: [.1, 46.18], iron: [.1, 35.94], endless: [.1, 41.572], boss: [.1, 49.511], last: [.1, 54.1], awake: [30.507, 67.155] };
+const TAPE = {}, POS = {}, bgmUrl = k => `assets/bgm/${k}.mp3?v=1`; let deck = null;   // POS 每首播到哪；deck 正在播的 { k, src, g, t 開始時間, o 從第幾秒 }
+function getTape(k) {
+  const T = TAPE[k]; if (T && (T.b || !T.bad || performance.now() - T.bad < 2e4)) return; const N = TAPE[k] = {};
+  fetch(bgmUrl(k)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(d => new Promise((ok, no) => ac.decodeAudioData(d, ok, no))).then(b => { N.b = b; }, () => { N.bad = performance.now(); });
+}
+function soon(k) {   // 接下來會用到的：下一位魔王的曲子；打到會覺醒的大魔王時先備好覺醒曲
+  if (mode === 'title' || !W) return ['home']; const b = W.boss;
+  return [k, W.endless ? 'endless' : ROAD[W.si % ROAD.length], b ? !b.woke && (b.d.wake || b.d.last && W.ST.type === 'awake') ? 'awake' : '' : !W.endless && W.bossI > 2 ? 'last' : 'boss'].filter(Boolean);
+}
+function stopTape(d) {
+  if (!deck) return; const { k, src, g, t, o } = deck, [a, b] = BGM[k]; let p = o + ac.currentTime - t; if (p > b) p = a + (p - a) % (b - a); POS[k] = p; deck = null;
+  g.gain.setTargetAtTime(0, ac.currentTime, d); src.stop(ac.currentTime + d * 6);
+}
+function playTape(k) {
+  const src = ac.createBufferSource(), g = ac.createGain(), o = POS[k] || 0; src.buffer = TAPE[k].b; src.loop = true; [src.loopStart, src.loopEnd] = BGM[k];
+  g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(.5, ac.currentTime + (o ? .35 : .03)); src.connect(g).connect(master); src.start(0, o); deck = { k, src, g, t: ac.currentTime, o };
+}
+let song = null, was = null, nextT = 0, since = 0, synth = false;   // was 上一首，暫停回來才知道要接著播； since 這首從何時開始等；synth 這次改用即時合成的
 function music() {
   const k = pickSong();
-  if (k !== song) { for (const n in SONGS) { SONGS[n].bus.gain.setTargetAtTime(n === k ? 1 : 0, ac.currentTime, n === k ? .02 : .06); if (k === 'home' ? n !== 'home' : k && (n === 'home' || n === k && /boss|last|awake/.test(k))) SONGS[n].i = 0; } song = k; nextT = 0; }   // 魔王曲每次從頭，打完魔王接著播原本那首
-  if (!k) return; const G = SONGS[k]; if (nextT < ac.currentTime) nextT = ac.currentTime + .08; out = G.bus;
+  if (k !== song) {   // 魔王曲每次從頭，打完魔王接著播原本那首
+    stopTape(k ? .09 : .04);
+    for (const n in SONGS) { SONGS[n].bus.gain.setTargetAtTime(n === k ? 1 : 0, ac.currentTime, n === k ? .02 : .06); if (k === 'home' ? n !== 'home' : k && (n === 'home' || n === k && k !== was && /boss|last|awake/.test(k))) SONGS[n].i = POS[n] = 0; }
+    song = k; if (k) was = k; nextT = 0; since = ac.currentTime; synth = false;
+  }
+  if (!k) return;
+  const L = soon(k); for (const n of L) getTape(n); for (const n in TAPE) if (!L.includes(n) && (TAPE[n].b || TAPE[n].bad)) delete TAPE[n];
+  if (!synth) { if (TAPE[k].b) { if (!deck) playTape(k); return; } if (!TAPE[k].bad && ac.currentTime - since < 3) return; synth = true; }
+  const G = SONGS[k]; if (nextT < ac.currentTime) nextT = ac.currentTime + .08; out = G.bus;
   while (nextT < ac.currentTime + (G.drum ? .4 : .6)) { beat(G, G.i % G.m.length, nextT - ac.currentTime); nextT += G.dt[G.i++ % 2]; }   // 首頁多排一點，切換主角載圖時才不會斷
   out = null;
 }
@@ -1210,7 +1241,7 @@ let againT = '再來一場'; const stWait = {}, stageOk = i => needs(i).every(k 
 const loadStage = i => stWait[i] ||= (async () => { await 0; loadFx(stageFxs(i)); while (!stageOk(i)) { try { await Promise.all(needs(i).map(loadImg)); } catch { await new Promise(r => setTimeout(r, 3000)); } } startUI(); for (const f of extras(i)) loadImg(f).catch(() => {}); })();
 function startUI() { loadStage(SAVE.stage); const st = stageOk(SAVE.stage), ok = st && loaded(hero); $('fight').disabled = $('start').disabled = $('startE').disabled = !ok; $('goT').textContent = ok ? '出陣' : '準備中'; $('startT').textContent = ok ? '通關模式' : '準備中'; $('startN').textContent = ok ? '無限模式' : '準備中'; $('startS').textContent = SAVE.endless ? `最高 ${num(SAVE.endless.s)} 分` : '能撐多久？'; $('again').disabled = !st; $('again').textContent = st ? againT : '準備中'; }
 const files = [...sheets(hero), ...needs(SAVE.stage), ...'spin bolt fire ice arrow cleave quake smite claw crit dark heal lvup boom tornado fireball double'.split(' ').map(k => 'fx_' + k)]; let done = 0;   // 開場只載共用圖和第一位主角，其他人選到才載
-Promise.all(files.map(f => loadImg(f).then(() => { $('bar').style.transform = `scaleX(${++done / files.length})`; }))).then(() => { ART = Object.assign(buildArt(), HOME = buildStage(STAGES[0].art)); $('load').remove(); title(); loadFx(COMMON); requestAnimationFrame(loop); }, () => { $('loadT').textContent = '圖片載入失敗，請重新整理頁面'; });
+Promise.all(files.map(f => loadImg(f).then(() => { $('bar').style.transform = `scaleX(${++done / files.length})`; }))).then(() => { ART = Object.assign(buildArt(), HOME = buildStage(STAGES[0].art)); $('load').remove(); title(); loadFx(COMMON); fetch(bgmUrl('home')).then(r => r.arrayBuffer()).catch(() => {}); requestAnimationFrame(loop); }, () => { $('loadT').textContent = '圖片載入失敗，請重新整理頁面'; });
 // 自動更新：從主畫面開的遊戲不會自己換新版，所以開啟、切回來、每 5 分鐘各問一次網站上的 index.html。
 // 版本號就是 index.html 裡 game.js 的 ?v=。只在讀取中或首頁沒開其他頁時才重新整理，不打斷戰鬥；同一版只試一次，避免一直重整。
 const verOf = s => +(/game\.js\?v=(\d+)/.exec(s)?.[1] || 0), VER = verOf(document.querySelector('script[src*="game.js"]')?.getAttribute('src') || ''), UPD = 'musou-upd';
@@ -1231,5 +1262,5 @@ if (VER) {
   document.addEventListener('visibilitychange', checkVer); addEventListener('pageshow', checkVer); setInterval(checkVer, 3e5); checkVer();
   if (tried() === VER) { try { sessionStorage.setItem(UPD, VER + .5); } catch {} tip('已更新到最新版'); }
 }
-window.__musou = { SK, setSkin, loadSkin, wear, openSkins, openMall, openMall, cloud: () => CL, cloudSync, rank: () => RK, openRank, sendRank, scoreOf, deal, addBoss, hurt, kill, IMG, loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
+window.__musou = { bgm: () => ({ song, synth, deck: deck?.k, tape: Object.keys(TAPE).filter(k => TAPE[k].b), pos: POS, ac }), SK, setSkin, loadSkin, wear, openSkins, openMall, openMall, cloud: () => CL, cloudSync, rank: () => RK, openRank, sendRank, scoreOf, deal, addBoss, hurt, kill, IMG, loadHero, loadStage, saveCode, readCode, SAVE, save, shopUI, stageUI, get W() { return W; }, get mode() { return mode; }, get err() { return errs; }, step, start, pick, levelUp, apply, castUlt, resume, draw, hud, view: () => [VW, VH], set mode(m) { mode = m; } };   // 給自動測試用
 }
