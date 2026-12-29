@@ -27,7 +27,8 @@ h1 small{display:block;width:max-content;margin-bottom:4px;padding:1px 11px;bord
 <section><h2>產生兌換碼</h2><p class="s">辦活動送人用。每組只能用一次，<b>只會顯示這一次</b>，請先存好。</p><form id="mkF"><label>造型包<select id="mkP"></select></label><label>幾組（最多 30）<input id="mkN" type="number" min="1" max="30" value="1" inputmode="numeric"></label><button class="b">產生</button></form><p id="mkM" class="m" role="status"></p><output id="mkO" hidden></output><button id="mkC" class="c" hidden>全部複製</button></section></div>
 <div id="pg3" class="pg" hidden><section class="w"><h2>排行榜管理</h2><div class="seg" id="rt"><button data-t="stage">通關模式</button><button data-t="endless">無限模式</button></div><form id="rkF" style="grid-template-columns:1fr auto"><input id="rkI" maxlength="8" placeholder="用暱稱找" aria-label="用暱稱找" autocomplete="off"><button class="b">找</button></form><p id="rkM" class="m" role="status"></p><ul id="rk" class="rk"></ul></section>
 <section class="w"><h2>處理過的</h2><ul id="bn" class="rk"></ul></section></div>
-<div id="pg4" class="pg" hidden><section><h2>鑰匙</h2><p class="s">換新鑰匙後，舊的馬上失效，別台要重新輸入。</p><div class="r"><button id="kN" class="c">換新鑰匙</button><button id="kX" class="c">這台登出</button></div><p id="kM" class="m" role="status"></p><output id="kO" hidden></output></section>
+<div id="pg4" class="pg" hidden><section class="w"><h2>目前的鑰匙</h2><p class="s">換手機或開另一個後台時用。不要傳給別人。</p><button id="kC">複製目前的鑰匙</button><button id="kG" class="c">打開正式版後台</button><p id="kCm" class="m" role="status"></p></section>
+<section><h2>鑰匙</h2><p class="s">換新鑰匙後，舊的馬上失效，別台要重新輸入。正式版和試玩版的鑰匙是分開的，要換就兩邊各換一次。</p><div class="r"><button id="kN" class="c">換新鑰匙</button><button id="kX" class="c">這台登出</button></div><p id="kM" class="m" role="status"></p><output id="kO" hidden></output></section>
 <section><h2>數字怎麼算的</h2><p class="s">玩家：同一台裝置一天只算一次，換手機或清掉瀏覽器資料會重算。</p><p class="s">場數：玩超過 20 秒才算。直接關掉網頁的那一場不會記到。</p><p class="s">收入：開通的訂單加起來，還沒扣綠界手續費，停用（退款）的不算。</p></section></div>
 </div></main><nav id="nv" role="tablist" hidden><button role="tab">總覽</button><button role="tab">遊戲</button><button role="tab">訂單</button><button role="tab">排行</button><button role="tab">設定</button></nav>
 <script src="data.js?v=104"></script><script>{
@@ -79,6 +80,8 @@ $('rk').replaceChildren(...(d.list.length?d.list.map((p,i)=>el('li','',null,el('
 $('bn').replaceChildren(...(d.ban.length?d.ban.map(p=>el('li','',null,el('span','n',null,el('b','',p.name),el('small','',`${p.kind==='out'?'已移除':'暱稱被改掉'}・${day(p.at)}`)),act(p.id,'undo','復原','確定復原','c'))):[none('沒有')]))}
 $('rt').onclick=e=>{if(e.target.dataset.t){rt=e.target.dataset.t;$('rkM').textContent='';ranks()}};form('rkF',()=>{$('rkM').textContent='';return ranks()});
 // ── 設定、切換、登入 ──
+$('kG').textContent=LIVE?'打開試玩版後台':'打開正式版後台';$('kG').onclick=()=>{location.href=`https://${LIVE?'next.':''}mengjiang-survival.pages.dev/boss#k=${key}`};   // 井字號後面的東西不會送到伺服器，登入後會馬上從網址清掉
+$('kC').onclick=async()=>{try{await navigator.clipboard.writeText(key);say('kCm','已複製，貼到記事本存好',true)}catch{say('kCm',key,true)}};
 let kn=0;$('kN').onclick=async()=>{if(!kn){kn=1;$('kN').textContent='確定換掉';return}kn=0;$('kN').textContent='換新鑰匙';const A='23456789abcdefghjkmnpqrstuvwxyz';let n='';while(n.length<32)for(const x of crypto.getRandomValues(new Uint8Array(64)))if(x<248&&n.length<32)n+=A[x%31];$('kO').textContent=n;$('kO').hidden=false;const d=await call({op:'rekey',next:n});if(d.err){$('kO').hidden=true;return say('kM',er(d))}key=n;put(n);say('kM','換好了，這台已經記住。請把下面這串存到安全的地方，不要給別人：',1)};
 $('kX').onclick=()=>out('已經登出');
 let pg=0;const load=()=>pg<2?dash():pg===2?list():pg===3?ranks():null;function go(i,skip){pg=i;[...$('nv').children].forEach((b,n)=>{b.setAttribute('aria-selected',n===i);$('pg'+n).hidden=n!==i});scrollTo(0,0);if(!skip)load()}
