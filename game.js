@@ -6,16 +6,18 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const IMG = {}, WHITE = {}; let ART, HOME, W = null, mystery = false, hero = LINEUP[0], mode = 'load', pend = 0;
 
 /* ── 聲音（音效即時合成；背景音樂是 assets/bgm 的錄音，載不到才用即時合成的） ── */
-let ac, master, out, muted = false, lastS = {};
+let ac, master, musB, sfxB, out, muted = false, lastS = {};   // musB 音樂、sfxB 音效，各自的音量
+const VOL = { m: 70, s: 70 }, volOf = n => (n / 70) ** 1.5;   // 滑桿 0～100，70＝原本的大小
+try { const [m, s] = localStorage.getItem('musou-vol').split(',').map(Number); if (m >= 0 && m <= 100) VOL.m = m; if (s >= 0 && s <= 100) VOL.s = s; } catch {}
 try { muted = localStorage.getItem('musou-mute') === '1'; } catch {}
 function audioOn() {
-  if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); master = ac.createGain(); master.gain.value = muted ? 0 : .5; master.connect(ac.destination); for (const k in SONGS) (SONGS[k].bus = ac.createGain()).connect(master); setInterval(music, 120); }
+  if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); master = ac.createGain(); master.gain.value = muted ? 0 : .5; master.connect(ac.destination); [musB, sfxB] = [VOL.m, VOL.s].map(n => { const g = ac.createGain(); g.gain.value = volOf(n); g.connect(master); return g; }); for (const k in SONGS) (SONGS[k].bus = ac.createGain()).connect(musB); setInterval(music, 120); }
   if (ac.state !== 'running') ac.resume().catch(() => {});
 }
 function tone(type, a, b, d, v, at = 0) {
   if (!ac || muted) return; const t = Math.max(0, ac.currentTime + at), o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, b), t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(out || master); o.start(t); o.stop(t + d + .02);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(out || sfxB); o.start(t); o.stop(t + d + .02);
 }
 const SFX = {
   // 選角：木琴「叮咚」加一聲「啾」，音階跟首頁音樂同一個調，每位主角音高不同；x 是第幾位，-1＝隨機，改成一串往上爬的音
@@ -51,7 +53,7 @@ const MAJ = [0, 2, 4, 7, 9], MIN = [0, 3, 5, 7, 10], SONGS = {
 for (const k in SONGS) { SONGS[k].m = SONGS[k].m.replaceAll(' ', ''); SONGS[k].i = 0; }
 const ROAD = ['fight', 'river', 'march', 'night', 'glory', 'snow', 'bamboo', 'feast', 'fleet', 'iron'];   // 通關模式每關換一首，一章 10 關剛好輪完
 function pickSong() {
-  if (muted || ac.state !== 'running') return null; if (mode === 'title') return 'home'; if (!/^(play|pick|chest)$/.test(mode)) return null;   // 選升級時音樂不停，暫停和結算才停
+  if (muted || !VOL.m || ac.state !== 'running') return null; if (mode === 'title') return 'home'; if (!/^(play|pick|chest)$/.test(mode) && (mode !== 'pause' || $('snd').hidden)) return null;   // 選升級時音樂不停，暫停和結算才停
   const b = W.boss; if (b) return b.woke ? 'awake' : b.d.last ? 'last' : 'boss'; return W.endless ? 'endless' : ROAD[W.si % ROAD.length];
 }
 const LEAD = {   // f 頻率、v 音量、at 幾秒後、L 這個音唱多久
@@ -78,7 +80,7 @@ function stopTape(d) {
 }
 function playTape(k) {
   const src = ac.createBufferSource(), g = ac.createGain(), o = POS[k] || 0; src.buffer = TAPE[k].b; src.loop = true; [src.loopStart, src.loopEnd] = BGM[k];
-  g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(.5, ac.currentTime + (o ? .35 : .03)); src.connect(g).connect(master); src.start(0, o); deck = { k, src, g, t: ac.currentTime, o };
+  g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(.5, ac.currentTime + (o ? .35 : .03)); src.connect(g).connect(musB); src.start(0, o); deck = { k, src, g, t: ac.currentTime, o };
 }
 let song = null, was = null, nextT = 0, since = 0, synth = false;   // was 上一首，暫停回來才知道要接著播； since 這首從何時開始等；synth 這次改用即時合成的
 function music() {
@@ -1049,7 +1051,7 @@ const stick = { on: false, id: 0, x: 0, y: 0, mx: 0, my: 0 }, keys = {};
 cv.addEventListener('pointerdown', e => { if (mode !== 'play' || stick.on) return; audioOn(); stick.on = true; stick.id = e.pointerId; stick.x = e.clientX; stick.y = e.clientY; stick.mx = stick.my = 0; try { cv.setPointerCapture(e.pointerId); } catch {} });
 addEventListener('pointermove', e => { if (!stick.on || e.pointerId !== stick.id) return; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const d = Math.hypot(dx, dy); if (d > 62) { stick.x += dx / d * (d - 62); stick.y += dy / d * (d - 62); dx = dx / d * 62; dy = dy / d * 62; } stick.mx = clamp(dx / 44, -1, 1); stick.my = clamp(dy / 44, -1, 1); });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === stick.id) stick.on = false; });
-addEventListener('keydown', e => { keys[e.code] = true; if (mode === 'play') { if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'Space') castUlt(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); } else if (mode === 'pick' && /^Digit[123]$/.test(e.code)) $('cards').children[e.code[5] - 1]?.click(); else if (mode === 'pause' && e.code === 'Escape') resume(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (mode === 'play') { if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'Space') castUlt(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); } else if (mode === 'pick' && /^Digit[123]$/.test(e.code)) $('cards').children[e.code[5] - 1]?.click(); else if (mode === 'pause' && e.code === 'Escape') { if ($('snd').hidden) resume(); else $('snd').hidden = true; } });
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; stick.on = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); ac?.suspend().catch(() => {}); } else if (ac) audioOn(); });
 document.addEventListener('click', audioOn, true);   // 瀏覽器規定要先點一下畫面才能出聲，所以首頁音樂從第一次點擊開始；從 LINE 切回來沒聲音時也靠這個接回 document.addEventListener('contextmenu', e => { if (!e.target.closest?.('textarea,input')) e.preventDefault(); });
@@ -1080,7 +1082,14 @@ $('startE').onclick = () => {   // 先問一次，避免誤觸
 };
 $('eqN').onclick = () => { $('eq').hidden = true; };
 for (const [k, e] of [['fight', false], ['eqY', true]]) $(k).onclick = () => { $('eq').hidden = true; start(hero, e); if (mystery) banner(`抽到${HEROES[hero].name}！`, hero); }; $('again').onclick = () => start(W.id, !!W.endless); for (const b of document.querySelectorAll('.home')) b.onclick = title;
-const muteUI = () => { for (const b of document.querySelectorAll('.mute')) { if (b.classList.contains('ico')) { b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? '開啟聲音' : '關閉聲音'); } else b.textContent = muted ? '聲音：關' : '聲音：開'; } if (master) master.gain.value = muted ? 0 : .5; }; for (const b of document.querySelectorAll('.mute')) b.onclick = () => { muted = !muted; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} audioOn(); muteUI(); }; muteUI();
+const muteUI = () => {   // 首頁的喇叭圖示和暫停頁的按鈕都打開同一個「聲音」視窗
+  const off = muted || !VOL.m && !VOL.s; for (const b of document.querySelectorAll('.mute')) { b.classList.toggle('off', off); if (b.classList.contains('ico')) b.setAttribute('aria-label', off ? '聲音設定，目前靜音' : '聲音設定'); }
+  for (const k of 'ms') { $('vol' + k).value = VOL[k]; $('vol' + k).style.setProperty('--p', VOL[k] + '%'); $('vol' + k + 'N').textContent = VOL[k] || '關'; } $('sndM').textContent = muted ? '打開聲音' : '全部靜音'; $('snd').classList.toggle('off', muted);
+  if (ac) { master.gain.value = muted ? 0 : .5; musB.gain.setTargetAtTime(volOf(VOL.m), ac.currentTime, .03); sfxB.gain.setTargetAtTime(volOf(VOL.s), ac.currentTime, .03); }
+}, setMute = v => { muted = v; try { localStorage.setItem('musou-mute', muted ? '1' : '0'); } catch {} };
+for (const b of document.querySelectorAll('.mute')) b.onclick = () => { $('snd').hidden = false; audioOn(); muteUI(); };
+for (const k of 'ms') { const e = $('vol' + k); e.oninput = () => { VOL[k] = +e.value; if (muted) setMute(false); audioOn(); muteUI(); }; e.onchange = () => { try { localStorage.setItem('musou-vol', VOL.m + ',' + VOL.s); } catch {} if (k === 's') sfx('chest'); }; }   // 放開音效滑桿就響一聲，聽得到大小
+$('sndM').onclick = () => { setMute(!muted); audioOn(); muteUI(); }; $('sndX').onclick = () => { $('snd').hidden = true; }; muteUI();
 function choose(id) {   // id 是 null＝隨機：先偷偷抽好、載好圖，進場才揭曉
   mystery = !id; if (mystery) { const L = Object.keys(HEROES).filter(k => k !== hero); id = L[Math.random() * L.length | 0]; }
   hero = id; const H = mystery ? { name: '？？？', role: '隨機主角', desc: '到底是誰？按下出陣才會揭曉' } : HEROES[id]; startUI(); loadSkin(id); loadHero(id).then(() => { startUI(); return META.idle[id] && !IMG[id + '_idle'] && loadImg(id + '_idle').then(() => { if (hero === id) stageT = 0; }); }).catch(() => {});   // 待機圖只有首頁用，最後才載，沒載到也能出陣
