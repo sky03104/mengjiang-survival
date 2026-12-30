@@ -1114,8 +1114,10 @@ function draw() {
   drawAllyHp();
   if (W.allyT > 0) for (const A of W.allies) if (alive(A)) g.drawImage(ART.heart, A.x - 9, A.y - 92 + Math.sin(W.t * 7 + A.x) * 3, 18, 18);
   for (const f of W.fx) if (!f.foot) drawFx(f);
-  // 攻擊提示的邊框畫在招式上面：白邊包紅線，滿場特效也看得到危險範圍
-  for (const q of W.tele) { if (q.T - q.t > (q.late || 99)) continue; g.save(); g.lineJoin = 'round'; if (q.k === 'ring') ell(q.x, q.y, q.r); else { g.translate(q.x, q.y); g.rotate(q.a); g.beginPath(); g.rect(0, -q.w / 2, q.len, q.w); } g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 3; g.strokeStyle = '#d93c28'; g.stroke(); g.restore(); }
+  // 攻擊提示的邊框畫在招式上面；壓到火海或風火輪的那一段換成深紫，紅框才不會融進火裡
+  const edge = (c, w, f) => { for (const q of W.tele) { if (q.T - q.t > (q.late || 99)) continue; g.save(); g.lineJoin = 'round'; if (q.k === 'ring') ell(q.x, q.y, q.r); else { g.translate(q.x, q.y); g.rotate(q.a); g.beginPath(); g.rect(0, -q.w / 2, q.len, q.w); } if (f) { g.fillStyle = f; g.fill(); } g.lineWidth = w; g.strokeStyle = c; g.stroke(); g.restore(); } };
+  const hot = Math.max(lvl('fire') ? fireR() * 1.12 : 0, evo('wheel') ? 184 : 0);
+  if (W.tele.length) { edge('#d93c28', 3); if (hot) { g.save(); ell(W.x, W.y, hot); g.clip(); edge('#6a0f4a', 4, 'rgba(90,10,70,.22)'); g.restore(); } }
   for (const z of W.zones) { const a = Math.min(1, z.t * 4, (z.T - z.t) * 2); for (let i = 0; i < 26; i++) { const q = i * 2.4 + z.t * .25, r = z.r * Math.sqrt((i + .5) / 26) * Math.min(1, z.t * 3), R = 48 + (i % 4) * 9; g.globalAlpha = a * .5; g.drawImage(ART.smoke, z.x + Math.cos(q) * r - R, z.y - 16 + Math.sin(q) * r / KY + Math.sin(z.t * 2 + i) * 5 - R, R * 2, R * 2); } g.globalAlpha = 1; }
   drawBonds(); drawGod();
   g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of W.nums) if (!n.cs) { const k = n.t / .7, z = n.big ? 21 : 15; g.globalAlpha = k > .6 ? (1 - k) / .4 : 1; g.font = `900 ${z * (n.t < .08 ? 1.35 : 1)}px "Noto Sans TC",system-ui,sans-serif`; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(n.v, n.x, n.y - k * 26); g.fillStyle = n.c; g.fillText(n.v, n.x, n.y - k * 26); } g.globalAlpha = 1; for (const n of W.nums) if (n.cs) drawCrit(n.cs, n, n.t);
