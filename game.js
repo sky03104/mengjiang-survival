@@ -179,12 +179,52 @@ function banner(text, ...pics) {
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
 }
 
+/* ── 爆擊數字 ── */
+// 近戰普攻 ro 紅色尖刺、遠攻普攻 comic 漫畫框、招式和大招 volt 紫電。0～9 和爆炸底先畫好存成小圖，打的時候只貼圖；move 的 p 是 0～1 的進度
+const CRITS = {
+  ro: { font: '900 {}px "Noto Sans TC",system-ui,sans-serif', skew: -.12, fill: ['#fffef0', '#ffe94a', '#ffb300'], line: [['#5a0808', 13], ['#fff', 0]], life: .85,
+    burst(g, w, h) { star(g, w, h, 13, .62, 7, '#6d0606'); star(g, w * .93, h * .91, 13, .62, 7, '#e3170f'); star(g, w * .72, h * .7, 13, .66, 7, '#ff6a1f'); },
+    move(n, p) { return { x: n.dir * 34 * p, y: -58 * 4 * p * (1 - p) * .9 - 6 + 22 * p * p, z: p < .1 ? 2.1 - 11 * p : 1 - .28 * Math.max(0, p - .35), a: p > .78 ? (1 - p) / .22 : 1, b: p < .1 ? .6 + 5 * p : 1.1 }; } },
+  comic: { font: '900 {}px "Noto Sans TC",system-ui,sans-serif', skew: -.18, fill: ['#ff3b2f', '#d40f0f'], line: [['#160a08', 15], ['#fff', 8]], life: .8, tail: '!',
+    burst(g, w, h) { star(g, w, h, 11, .68, 3, '#160a08'); star(g, w * .92, h * .89, 11, .68, 3, '#ffd91f'); star(g, w * .7, h * .66, 11, .72, 3, '#fff6b8'); },
+    move(n, p) { const q = Math.max(0, 1 - p / .3); return { x: Math.sin(p * 70) * 5 * q, y: -26 - 10 * p, z: p < .1 ? .4 + 9 * p : 1.3 - .3 * Math.min(1, (p - .1) / .12), a: p > .8 ? (1 - p) / .2 : 1, b: 1, r: n.dir * .1 }; } },
+  volt: { font: '900 {}px "Noto Sans TC",system-ui,sans-serif', skew: -.14, fill: ['#fff', '#d9f3ff', '#7fd4ff'], line: [['#2a0d6e', 13], ['#b57bff', 5]], life: .8,
+    burst(g, w, h) { glow(g, w, h, '#7a35ff'); bolts(g, w, h); },
+    move(n, p) { return { x: n.dir * 14 * p, y: -44 * (1 - (1 - p) ** 2), z: p < .1 ? 2 - 10 * p : 1, a: (p > .75 ? (1 - p) / .25 : 1) * (p < .3 && (p * 40 | 0) % 2 ? .65 : 1), b: 1 }; } },
+};
+const critR = s => { const x = Math.sin(s * 91.7) * 43758.5; return x - Math.floor(x); };
+function star(g, w, h, n, inr, seed, c) { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i / n / 2 * Math.PI * 2 - Math.PI / 2, k = i % 2 ? inr : .84 + critR(seed + i) * .3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * w / 2 * k, Math.sin(a) * h / 2 * k); } g.closePath(); g.fillStyle = c; g.fill(); }
+function glow(g, w, h, c) { g.save(); g.scale(w / 2, h / 2); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, c + 'e6'); q.addColorStop(.45, c + '80'); q.addColorStop(1, c + '00'); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); }
+function bolts(g, w, h) { for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + .3; let x = 0, y = 0; g.beginPath(); g.moveTo(0, 0); for (let k = 1; k < 6; k++) { const r = k / 5 * .5, o = (critR(i * 9 + k) - .5) * .5; x = Math.cos(a + o) * w * r; y = Math.sin(a + o) * h * r; g.lineTo(x, y); } g.lineJoin = 'miter'; for (const [c, l] of [['#8a4bff', 7], ['#e9dcff', 2.6]]) { g.strokeStyle = c; g.lineWidth = l; g.stroke(); } } }
+const CZ = 2.5, CS = 34;   // CZ 小圖放大幾倍畫（清楚）、CS 字高
+function critArt(k) {
+  const C = CRITS[k], box = (w, h, f) => { const c = document.createElement('canvas'); c.width = w * CZ; c.height = h * CZ; const g = c.getContext('2d'); g.scale(CZ, CZ); g.translate(w / 2, h / 2); f(g); return c; }, m = document.createElement('canvas').getContext('2d'); m.font = C.font.replace('{}', CS); const D = {};
+  for (const ch of '0123456789' + (C.tail || '')) { const w = m.measureText(ch).width; const mk = f => box(w + 26, CS * 1.7, g => { g.transform(1, 0, C.skew, 1, 0, 0); g.font = C.font.replace('{}', CS); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; f(g); });
+    D[ch] = { w, L: C.line.filter(q => q[1]).map(([c, l], i) => mk(g => { g.strokeStyle = c; g.lineWidth = l; g.strokeText(ch, 0, i ? 0 : 1.5); })), c: mk(g => { const q = g.createLinearGradient(0, -CS * .42, 0, CS * .42); C.fill.forEach((x, i) => q.addColorStop(i / (C.fill.length - 1), x)); g.fillStyle = q; g.fillText(ch, 0, 0); }) }; }
+  return { C, D, B: box(150, 110, g => C.burst(g, 146, 106)) };
+}
+const critArts = {}, critReady = () => { for (const k in CRITS) critArts[k] = critArt(k); };   // 字型到了、開打前先畫好，第一次爆擊才不會頓一下
+(document.fonts ? document.fonts.load('900 34px "Noto Sans TC"', '0123456789!') : Promise.resolve()).then(critReady, critReady);
+function drawCrit(k, n, t) {   // n { x, y, v 數字, dir 往左或右, z 大小 }；t 出現幾秒了
+  const A = critArts[k] ||= critArt(k), { C, D } = A, p = t / C.life; if (p >= 1) return; const s = String(n.v) + (C.tail || ''), M = C.move(n, p), W = [...s].reduce((a, c) => a + D[c].w * .86, 0);
+  g.save(); g.translate(n.x + M.x * n.z, n.y + M.y * n.z); g.rotate(M.r || 0); g.scale(M.z * n.z, M.z * n.z); g.globalAlpha = Math.max(0, M.a);
+  const bw = (W + 62) * M.b, bh = 78 * M.b; g.drawImage(A.B, -bw / 2, -bh / 2, bw, bh);
+  for (let y = 0; y <= D[0].L.length; y++) { let x = -W / 2; for (const c of s) { const d = D[c], w = d.w * .86; g.drawImage(d.L[y] || d.c, x + w / 2 - (d.w + 26) / 2, -CS * .85, d.w + 26, CS * 1.7); x += w; } }   // 先畫完所有數字的邊再畫字，邊才不會蓋到隔壁
+  g.restore();
+}
+
 /* ── 傷害 ── */
+let hitBy = 'volt';   // 這一下是誰打的：普攻時改成 ro 或 comic，其他都算招式
+const byAtk = (k, f) => { hitBy = k; try { f(); } finally { hitBy = 'volt'; } };
+function critNum(e, v, quiet) {   // 毒、火這種連續傷害的比較小；同時超過 12 個就改用小字，才不會洗滿畫面
+  const y = e.y - (e.boss ? e.d.h * .7 : 40); if (W.nums.filter(n => n.cs).length >= 12) return say(e.x, y, v, '#ffd34d', true);
+  if (W.nums.length > 36) W.nums.shift(); W.critD = -(W.critD || 1); W.nums.push({ x: e.x + rand(-12, 12), y: y + rand(-8, 8), v, cs: hitBy, dir: W.critD, z: (quiet ? .55 : e.boss ? 1 : .8), t: 0 });
+}
 function hit(e, dmg, kx = 0, ky = 0, o = {}) {
   if (e.gone || e.act === 'morph') return; let d = dmg * power() * rand(.92, 1.08), crit = Math.random() < W.H.crit + lvl('keen') * .08; if (crit) d *= 1.9;
   if (e.charm > 0) d *= e.boss ? 1.4 : 2; if (e.ef === 'guard') d *= .7; if (e.tuck > 0) d *= .25; e.hp -= d; if (e.d.shell && !e.shd && e.hp > 0 && e.hp < e.max * .6) { e.shd = 1; e.tuck = e.d.shell; } W.dealt += d; e.flash = .09; const m = e.boss ? .06 : e.type === 'shield' ? .5 : 1; e.vx += kx * m; e.vy += ky * m;
   if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun); if (o.slow) e.slow = Math.max(e.slow, e.boss ? o.slow * .3 : o.slow);
-  if (!o.quiet || crit) say(e.x, e.y - (e.boss ? e.d.h * .8 : 44), Math.round(d), crit ? '#ffd34d' : '#fff', crit);
+  if (crit) critNum(e, Math.round(d), o.quiet); else if (!o.quiet) say(e.x, e.y - (e.boss ? e.d.h * .8 : 44), Math.round(d), '#fff');
   sfx('hit'); if (e.d.last && W.ST.type === 'awake' && !e.woke && e.hp < e.max * .6) return morph(e); if (e.hp <= 0) kill(e);
 }
 // 變身：血剩六成時停下，這段時間魔王和主角都不受傷；時間到換覺醒的圖、名字和招式
@@ -237,12 +277,12 @@ function attack(dt) {
     const d = H.dmg * g, o = { stun: A.stun, slow: A.slow };
     if (A.k === 'shot') { const n = A.n || 1; for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * .7; shot({ k: A.art, x: W.x + W.face * 34, y: W.y - 8, vx: Math.cos(q) * A.v, vy: Math.sin(q) * A.v, r: A.r, d, pierce: A.pierce, push: A.push, homing: A.homing, hfx: 1, burst: A.burst, slow: A.slow, life: A.life || 1.6 }); } return; }
     const tx = e.gone ? W.x + Math.cos(a) * 80 : e.x, ty = e.gone ? W.y + Math.sin(a) * 60 : e.y, up = 1 + W.lv * .006;
-    if (A.k === 'lob') { drop({ art: A.art, size: 40, x0: W.x, y0: W.y - 30, x: tx, y: ty, h: 90, T: .34, r: A.r * up, d, push: A.push, stun: A.stun, fx: 'hero' }); return; }
-    if (A.k === 'slam') { const r = A.r * up; fxR('quake', tx, ty, r, .8); heroFx(tx, ty, r * .8); blast(tx, ty, r, d, A.push, o); if (r > 90) shake(4); return; }
-    if (A.k === 'spin') { const r = H.range * up; fx('spin', W.x, W.y - 6, r / 78, { sy: r / 48, sp: 1.9 }); heroFx(W.x + W.face * r * .6, W.y - 10, 44); blast(W.x, W.y, r, d, A.push); return; }
+    if (A.k === 'lob') { drop({ art: A.art, size: 40, x0: W.x, y0: W.y - 30, x: tx, y: ty, h: 90, T: .34, r: A.r * up, d, push: A.push, stun: A.stun, fx: 'hero', atk: 1 }); return; }
+    if (A.k === 'slam') { const r = A.r * up; fxR('quake', tx, ty, r, .8); heroFx(tx, ty, r * .8); byAtk('ro', () => blast(tx, ty, r, d, A.push, o)); if (r > 90) shake(4); return; }
+    if (A.k === 'spin') { const r = H.range * up; fx('spin', W.x, W.y - 6, r / 78, { sy: r / 48, sp: 1.9 }); heroFx(W.x + W.face * r * .6, W.y - 10, 44); byAtk('ro', () => blast(W.x, W.y, r, d, A.push)); return; }
     const R = H.range * up, cx = W.x + Math.cos(a) * R * .5, cy = W.y + Math.sin(a) * R * .5, push = A.push || 130;
     if (A.fx === 'bite') W.fx.push({ bite: 1, x: cx, y: cy - 22, r: R * .56, t: 0, face: W.face }); else fx(A.fx, cx, cy - (A.fx === 'crit' ? 20 : 0), 1.15 * W.face, { sy: 1.15, sp: 1.7 });
-    heroFx(cx, cy + 6, R * .5, .4); for (const f of W.foes) if (!f.gone && inR(f, cx, cy, R * .62)) { if (A.lily) f.lily = W.t + A.lily; hit(f, d, Math.cos(a) * push, Math.sin(a) * push * .7, o); if (f.gone) { if (A.leech) W.hp = Math.min(W.max, W.hp + A.leech); if (A.chain) W.cd.main = Math.min(W.cd.main, H.cd * A.chain * haste()); } }
+    heroFx(cx, cy + 6, R * .5, .4); for (const f of W.foes) if (!f.gone && inR(f, cx, cy, R * .62)) { if (A.lily) f.lily = W.t + A.lily; byAtk('ro', () => hit(f, d, Math.cos(a) * push, Math.sin(a) * push * .7, o)); if (f.gone) { if (A.leech) W.hp = Math.min(W.max, W.hp + A.leech); if (A.chain) W.cd.main = Math.min(W.cd.main, H.cd * A.chain * haste()); } }
   } };
 }
 // 畫面內敵人最密的一隻，黑洞和隕石用
@@ -502,8 +542,8 @@ function step(dt, mx, my) {
   const F = W.foes; for (const e of F) if (!e.gone) foeStep(e, dt);
   for (let i = 0; i < F.length; i++) { const a = F[i]; if (a.gone) continue; for (let j = i + 1; j < F.length; j++) { const b = F[j], dx = b.x - a.x, dy = (b.y - a.y) * 1.3, r = (a.r + b.r) * .92; if (dx > r || dx < -r || dy > r || dy < -r || b.gone) continue; const q = dx * dx + dy * dy; if (q < r * r && q > .01) { const l = Math.sqrt(q), p = (r - l) / l * .25; if (!a.boss) { a.x -= dx * p; a.y -= dy * p; } if (!b.boss) { b.x += dx * p; b.y += dy * p; } } } }
   // 飛行物
-  lilyStep(dt); W.still = W.moving ? 0 : (W.still || 0) + dt; W.web -= dt; for (const q of W.heals) q.t += dt; W.heals = W.heals.filter(q => q.t < .7); bornStep(dt); for (const q of W.drops) { q.t += dt; if (q.t < q.T) continue; q.end = 1; if (q.ofx) { fxR(q.ofx, q.x, q.y + 6, q.r * .7, .7); shake(3); } else if (q.star) fxR('star', q.x, q.y + 4, q.r, .5); else if (q.hide) { fxR('quake', q.x, q.y, q.r, .9); shake(5); } else if (q.fx === 'hero') heroFx(q.x, q.y + 4, q.r, .8); else if (q.big) { fxR('quake', q.x, q.y, q.r, 1.1); ultFx(q.x, q.y + 20); } else { fxR('quake', q.x, q.y, q.r, 1.1); fx('boom', q.x, q.y - 20, 2.6); } blast(q.x, q.y, q.r, q.d, q.push, { stun: q.stun }); if (q.big) { shake(18); W.stop = .1; } if (!q.star) sfx('boom'); } W.drops = W.drops.filter(q => !q.end);
-  for (const s of W.shots) { s.t += dt; if (s.back && s.t > s.back) { if (!s.rt) { s.rt = 1; s.seen.clear(); } const X = W.x - s.x, Y = W.y - 10 - s.y, D = Math.hypot(X, Y) || 1; s.vx = X / D * 380; s.vy = Y / D * 380; if (D < 24) s.life = 0; } if (s.homing) { if (!s.tg || s.tg.gone || s.seen.has(s.tg)) s.tg = near(s.x, s.y, 320, s.seen); if (s.tg) { const v = Math.hypot(s.vx, s.vy), dx = s.tg.x - s.x, dy = s.tg.y - 12 - s.y, l = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 7); s.vx += (dx / l * v - s.vx) * k; s.vy += (dy / l * v - s.vy) * k; const n = v / (Math.hypot(s.vx, s.vy) || 1); s.vx *= n; s.vy *= n; } } s.x += s.vx * dt; s.y += s.vy * dt; if (s.k === 'tornado' && s.t % .4 < dt) { s.seen.clear(); if (s.ofx && W.fx.length < 45) fxR(s.ofx, s.x, s.y + 14, 36, .55); } for (const e of F) { if (e.gone || s.pierce <= 0 || s.seen.has(e)) continue; const dx = e.x - s.x, dy = e.y - 12 - s.y, r = s.r + e.r; if (dx * dx + dy * dy < r * r) { s.seen.add(e); s.pierce--; if (s.hfx && !s.burst) heroFx(s.x, s.y + 12, 26, .35); if (s.burst) { fxR('splash', s.x, s.y + 14, s.burst, .5); blast(s.x, s.y + 12, s.burst, s.d, s.push, { slow: s.slow }); break; } const v = Math.hypot(s.vx, s.vy); hit(e, s.d, s.vx / v * s.push, s.vy / v * s.push); } } }
+  lilyStep(dt); W.still = W.moving ? 0 : (W.still || 0) + dt; W.web -= dt; for (const q of W.heals) q.t += dt; W.heals = W.heals.filter(q => q.t < .7); bornStep(dt); for (const q of W.drops) { q.t += dt; if (q.t < q.T) continue; q.end = 1; if (q.ofx) { fxR(q.ofx, q.x, q.y + 6, q.r * .7, .7); shake(3); } else if (q.star) fxR('star', q.x, q.y + 4, q.r, .5); else if (q.hide) { fxR('quake', q.x, q.y, q.r, .9); shake(5); } else if (q.fx === 'hero') heroFx(q.x, q.y + 4, q.r, .8); else if (q.big) { fxR('quake', q.x, q.y, q.r, 1.1); ultFx(q.x, q.y + 20); } else { fxR('quake', q.x, q.y, q.r, 1.1); fx('boom', q.x, q.y - 20, 2.6); } byAtk(q.atk ? 'comic' : 'volt', () => blast(q.x, q.y, q.r, q.d, q.push, { stun: q.stun })); if (q.big) { shake(18); W.stop = .1; } if (!q.star) sfx('boom'); } W.drops = W.drops.filter(q => !q.end);
+  for (const s of W.shots) { s.t += dt; if (s.back && s.t > s.back) { if (!s.rt) { s.rt = 1; s.seen.clear(); } const X = W.x - s.x, Y = W.y - 10 - s.y, D = Math.hypot(X, Y) || 1; s.vx = X / D * 380; s.vy = Y / D * 380; if (D < 24) s.life = 0; } if (s.homing) { if (!s.tg || s.tg.gone || s.seen.has(s.tg)) s.tg = near(s.x, s.y, 320, s.seen); if (s.tg) { const v = Math.hypot(s.vx, s.vy), dx = s.tg.x - s.x, dy = s.tg.y - 12 - s.y, l = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 7); s.vx += (dx / l * v - s.vx) * k; s.vy += (dy / l * v - s.vy) * k; const n = v / (Math.hypot(s.vx, s.vy) || 1); s.vx *= n; s.vy *= n; } } s.x += s.vx * dt; s.y += s.vy * dt; if (s.k === 'tornado' && s.t % .4 < dt) { s.seen.clear(); if (s.ofx && W.fx.length < 45) fxR(s.ofx, s.x, s.y + 14, 36, .55); } for (const e of F) { if (e.gone || s.pierce <= 0 || s.seen.has(e)) continue; const dx = e.x - s.x, dy = e.y - 12 - s.y, r = s.r + e.r; if (dx * dx + dy * dy < r * r) { s.seen.add(e); s.pierce--; if (s.hfx && !s.burst) heroFx(s.x, s.y + 12, 26, .35); if (s.burst) { fxR('splash', s.x, s.y + 14, s.burst, .5); byAtk(s.hfx ? 'comic' : 'volt', () => blast(s.x, s.y + 12, s.burst, s.d, s.push, { slow: s.slow })); break; } const v = Math.hypot(s.vx, s.vy); byAtk(s.hfx ? 'comic' : 'volt', () => hit(e, s.d, s.vx / v * s.push, s.vy / v * s.push)); } } }
   W.shots = W.shots.filter(s => s.t < s.life && s.pierce > 0);
   for (const s of W.bad) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; if (Math.abs(s.x - W.x) < s.r + 9 && Math.abs(s.y - (W.y - 18)) < s.r + 13) { if (s.k === 'web' && !W.over) W.web = 1.3; if (W.inv <= 0) hurt(s.d); s.t = 99; } } W.bad = W.bad.filter(s => s.t < 5);
   for (const z of W.burn) { z.t += dt; z.k -= dt; if (z.k <= 0 && inR({ x: W.x, y: W.y, r: 4 }, z.x, z.y, z.r)) { z.k = .6; if (W.inv <= 0) hurt(z.d); } } W.burn = W.burn.filter(z => z.t < z.T);
@@ -517,7 +557,7 @@ function step(dt, mx, my) {
 }
 function ageing(dt) {
   W.hearts -= dt;
-  for (const a of ['nums', 'dead', 'puffs']) for (const n of W[a]) n.t += dt; W.nums = W.nums.filter(n => n.t < .7); W.dead = W.dead.filter(n => n.t < .45); W.puffs = W.puffs.filter(n => n.t < n.T).slice(-60);
+  for (const a of ['nums', 'dead', 'puffs']) for (const n of W[a]) n.t += dt; W.nums = W.nums.filter(n => n.t < (n.cs ? CRITS[n.cs].life : .7)); W.dead = W.dead.filter(n => n.t < .45); W.puffs = W.puffs.filter(n => n.t < n.T).slice(-60);
   for (const T of W.tele) { T.t += dt; if (T.pull && !W.over) { const dx = T.x - W.x, dy = T.y - W.y, l = Math.hypot(dx, dy); if (l > 4 && l < T.r * 1.5) { W.x += dx / l * T.pull * dt; W.y += dy / l * T.pull * dt; } } if (T.go && T.t >= T.T && !W.over) T.go(T); } W.tele = W.tele.filter(T => T.t < T.T);
   for (const f of W.fx) { if (f.bite) { f.t += dt; f.end = f.t > .3; continue; } f.t += dt * 1000 * f.sp; const q = META.fx[f.n].f; while (f.i < q.length && f.t > q[f.i][6]) f.t -= q[f.i++][6]; f.end = f.i >= q.length; } W.fx = W.fx.filter(f => !f.end);
   W.shake = Math.max(0, W.shake - dt * 28);
@@ -801,7 +841,7 @@ function draw() {
   for (const f of W.fx) if (!f.foot) drawFx(f);
   for (const z of W.zones) { const a = Math.min(1, z.t * 4, (z.T - z.t) * 2); for (let i = 0; i < 26; i++) { const q = i * 2.4 + z.t * .25, r = z.r * Math.sqrt((i + .5) / 26) * Math.min(1, z.t * 3), R = 48 + (i % 4) * 9; g.globalAlpha = a * .5; g.drawImage(ART.smoke, z.x + Math.cos(q) * r - R, z.y - 16 + Math.sin(q) * r / KY + Math.sin(z.t * 2 + i) * 5 - R, R * 2, R * 2); } g.globalAlpha = 1; }
   drawBonds(); drawGod();
-  g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of W.nums) { const k = n.t / .7, z = n.big ? 21 : 15; g.globalAlpha = k > .6 ? (1 - k) / .4 : 1; g.font = `900 ${z * (n.t < .08 ? 1.35 : 1)}px "Noto Sans TC",system-ui,sans-serif`; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(n.v, n.x, n.y - k * 26); g.fillStyle = n.c; g.fillText(n.v, n.x, n.y - k * 26); } g.globalAlpha = 1;
+  g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of W.nums) if (!n.cs) { const k = n.t / .7, z = n.big ? 21 : 15; g.globalAlpha = k > .6 ? (1 - k) / .4 : 1; g.font = `900 ${z * (n.t < .08 ? 1.35 : 1)}px "Noto Sans TC",system-ui,sans-serif`; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(n.v, n.x, n.y - k * 26); g.fillStyle = n.c; g.fillText(n.v, n.x, n.y - k * 26); } g.globalAlpha = 1; for (const n of W.nums) if (n.cs) drawCrit(n.cs, n, n.t);
   g.setTransform(Q, 0, 0, Q, 0, 0); if (stick.on) { g.globalAlpha = .35; g.fillStyle = '#2f1d14'; g.beginPath(); g.arc(stick.x, stick.y, 50, 0, 7); g.fill(); g.globalAlpha = .85; g.fillStyle = '#f7f1e3'; g.beginPath(); g.arc(stick.x + stick.mx * 44, stick.y + stick.my * 44, 22, 0, 7); g.fill(); g.globalAlpha = 1; }
   if (W.hp < W.max * .3 && !W.over) { const w = innerWidth, h = innerHeight, q = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .42, w / 2, h / 2, Math.hypot(w, h) * .55); q.addColorStop(0, 'rgba(190,30,20,0)'); q.addColorStop(1, `rgba(190,30,20,${.38 + Math.sin(W.t * 6) * .1})`); g.fillStyle = q; g.fillRect(0, 0, w, h); }
 }
