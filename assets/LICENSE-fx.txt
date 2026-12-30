@@ -29,7 +29,7 @@ px_*.png 是 pixelfx（https://github.com/patch-gg/pixelfx）輸出的連續圖�
 Sprite Fusion 的特效方法與程式 Copyright (c) 2026 Hugo Duprez，MIT。
 
 ---
-fx_v_*.webp 由 00GameDevs VFX Library（https://github.com/00vchannel/00gamedevs-vfx-library）的 3D 特效拍成連續圖，條款如下。
+fx_v_*.webp 和 lib_*.webp 由 00GameDevs VFX Library（https://github.com/00vchannel/00gamedevs-vfx-library）的 3D 特效拍成連續圖，條款如下。
 
 MIT License
 
