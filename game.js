@@ -170,7 +170,8 @@ function newGame(id, endless) {
 }
 /* 無限模式：排隊的魔王先在背景載圖。一輪內不重複，第 every 位從覺醒魔王裡挑；這關的四位已經載好，排最前面 */
 const shuffle = L => { for (let i = L.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; };
-const bossFiles = (id, wake) => [id, ...['_act', '_atk'].map(k => id + k).filter(k => META.art[k]).slice(0, 1), ...(wake ? ['_awake', '_morph', '_awake_atk', '_awake_calm'].map(k => id + k).filter(k => META.art[k] || k.endsWith('_awake')) : [])];
+const koOf = L => L.map(k => k + '_ko').filter(k => META.art[k]);   // 有戰敗圖的才載
+const bossFiles = (id, wake) => [id, ...['_act', '_atk'].map(k => id + k).filter(k => META.art[k]).slice(0, 1), ...koOf([id, ...(wake ? [id + '_awake'] : [])]), ...(wake ? ['_awake', '_morph', '_awake_atk', '_awake_calm'].map(k => id + k).filter(k => META.art[k] || k.endsWith('_awake')) : [])];
 function queueBoss() {
   const E = W.endless, wake = (E.n + E.q.length + 1) % ENDLESS.every === 0;
   if (wake && !E.wakes?.length) E.wakes = shuffle(Object.keys(AWAKE)); if (!wake && !E.pool?.length) { const first = E.pool ? [] : shuffle([...STAGES[W.si].boss]); E.pool = [...first, ...shuffle(Object.keys(BOSSES).filter(k => !first.includes(k)))]; }
@@ -334,7 +335,7 @@ function kill(e) {
     W.loot += e.d.coin; if (W.endless && !e.help) endlessKill(); fxR('bigboom', e.x, e.y + 8, 150, 1.5); fx('crit', e.x, e.y - 40, 1.6); shake(14); W.stop = .12; sfx('boom');
     if (e.d.last || e.d.duo ? W.bossI > 3 && !W.foes.some(f => !f.gone && (f.d.last || f.d.duo)) : false) { W.over = 'win'; W.overT = 2; W.fx.length = Math.min(W.fx.length, 30); fxR('confetti', W.x, W.y + 60, 170, 1.9); for (const [x, y] of [[-95, -130], [90, -175], [0, -240]]) fxR('firework', W.x + x, W.y + y, 105, 1.4 + Math.random() * .4); W.foes.forEach(f => { if (!f.gone) { f.gone = true; W.dead.push(ghost(f)); } }); W.bad.length = W.tele.length = W.burn.length = W.born.length = 0; }
     else if (e.help) W.items.push({ k: 'candy', x: e.x, y: e.y });
-    else { if (e.wait > 0) { heal(W.max * .15); say(e.x, e.y - e.d.h, '速殺！', '#ffe066', true); } W.items.push({ k: 'chest', x: e.x, y: e.y }); if (e.d.xp) for (let i = 0; i < 10; i++) gem(e.x + rand(-50, 50), e.y + rand(-35, 35), e.d.xp / 10); }
+    else { if (e.wait > 0) { heal(W.max * .15); say(e.x, e.y - e.d.h, '速殺！', '#ffe066', true); } W.items.push({ k: 'chest', x: e.x, y: e.y + (koId(e.img || e.boss) ? 44 : 0) }); if (e.d.xp) for (let i = 0; i < 10; i++) gem(e.x + rand(-50, 50), e.y + rand(-35, 35), e.d.xp / 10); }
     if (W.boss === e) W.boss = W.foes.find(f => f.boss && !f.gone) || null;
   } else {
     gem(e.x, e.y, e.d.xp * (W.T.xp || 1)); const q = Math.random(); if (W.H.candy && Math.random() < W.H.candy && W.items.length < 40) W.items.push({ k: 'candy', x: e.x, y: e.y }); else if (q < .006) W.items.push({ k: 'meat', x: e.x, y: e.y }); else if (q < .0085) W.items.push({ k: 'magnet', x: e.x, y: e.y }); else if (q < .0085 + TOY.p) dropToy(e.x, e.y);
@@ -342,11 +343,18 @@ function kill(e) {
   if (!e.boss && W.fx.length < 28 && Math.random() < .16) fxR('poof', e.x, e.y, 24, .5);
   if (W.dead.length < 60) W.dead.push(ghost(e));
 }
-const ghost = e => ({ e, t: 0, dx: clamp(e.vx, -160, 160), dir: e.vx >= 0 ? 1 : -1 });
+// 戰敗動畫（assets/<id>_ko.webp 四格）：被打中、倒地、搞笑反應、停住。KO＝每格開始的秒數，KOT 秒後淡掉；圖還沒好就用原本的飛出去
+const KO = [0, .22, .55, 1.15], KOT = 2.6, koF = t => t < KO[1] ? 0 : t < KO[2] ? 1 : t < KO[3] ? 2 : 3, koId = id => IMG[id + '_ko'] ? id : null;
+const koBody = (id, x, y, h, face) => W.dead.push({ ko: id, x, y, h, face, t: 0, T: KOT });
+function drawKo(id, t, x, y, h, face, end = 1) {   // 第一格往後彈、落地壓扁一下，停住之後慢慢呼吸
+  if (!IMG[id + '_ko']) return; const i = koF(t), u = Math.min(1, t / KO[1]), sq = t > KO[1] ? .16 * Math.exp(-(t - KO[1]) * 11) : 0, br = i > 2 ? Math.sin(t * 5) * .012 : 0; g.save(); g.globalAlpha = end; g.translate(x + face * -16 * u, y - Math.sin(u * 3.14) * 15); g.scale(-face * (1 + sq), 1 - sq + br); drawAct(id, i, h, t < .1, '_ko'); g.restore();
+}
+const ghost = e => e.boss && koId(e.img || e.boss) ? { ko: e.img || e.boss, x: e.x, y: e.y, h: e.d.h, face: e.face, t: 0, T: KOT } : ({ e, t: 0, dx: clamp(e.vx, -160, 160), dir: e.vx >= 0 ? 1 : -1 });
 function gem(x, y, v) { if (W.gems.length > 170) { const g = W.gems[Math.random() * W.gems.length | 0]; g.v += v; return; } W.gems.push({ x, y, v, f: 0 }); }
+const koHero = () => !wear(W.id) && koId(W.id);   // 穿造型時還沒有對應的圖，用原本的倒下
 function hurt(d) {
   if (W.inv > 0 || W.over || W.morph) return; d *= (1 - more('guard') * .04) * (1 - lvl('thorn') * .03) * (W.H.armor || 1) * (1 - perm('armor')) * W.ST.dmg; W.hp -= d; W.inv = .35; W.flash = .15; shake(5); sfx('hurt'); say(W.x, W.y - 80, '-' + Math.round(d), '#ff8a70', true);
-  if (W.hp <= 0) { W.hp = 0; W.over = 'lose'; W.overT = 1.1; return; }
+  if (W.hp <= 0) { W.hp = 0; W.over = 'lose'; W.overT = W.overK = koHero() ? 2.3 : 1.1; return; }
   // 荊棘甲：一定在判斷主角倒下之後才反刺，勝負才不會被蓋掉
   const l = lvl('thorn'); if (l && !(W.t < W.thornT)) { const E = evo('thorn'), r = E ? 165 : 90 + l * 12; W.thornT = W.t + .8; if (E && MFX.has('thorn')) W.rose ||= { x: W.x, y: W.y, t: 0 }; else { mine = true; fxR('thorns', W.x, W.y, r, .9); mine = false; } blast(W.x, W.y, r, E ? 195 : 60 + l * 35, 150); }
 }
@@ -354,7 +362,7 @@ function hurt(d) {
 const aMax = A => ALLY.hp[A.k] * (1 + ALLY.up * (lvl(A.k) - 1)) * W.ST.dmg / (1 - W.ez), alive = A => !(A.down > 0);
 function hurtA(A, d) {
   if (!alive(A) || A.inv > 0 || W.over || W.morph) return; d *= W.ST.dmg; A.hp -= d / aMax(A); A.inv = .5; A.flash = .15; say(A.x, A.y - 78, '-' + Math.round(d), '#ffb59a');
-  if (A.hp <= 0) { A.hp = 0; A.down = ALLY.back; A.tg = null; A.act = 0; A.go = false; W.puffs.push({ x: A.x, y: A.y - 20, r: 24, t: 0, T: .6 }); say(A.x, A.y - 92, `${who(A.id).name}倒下了`, '#ff8a70', true); }
+  if (A.hp <= 0) { if (koId(A.id)) koBody(A.id, A.x, A.y, 72, A.face); A.hp = 0; A.down = ALLY.back; A.tg = null; A.act = 0; A.go = false; W.puffs.push({ x: A.x, y: A.y - 20, r: 24, t: 0, T: .6 }); say(A.x, A.y - 92, `${who(A.id).name}倒下了`, '#ff8a70', true); }
 }
 function wakeA(A) { A.hp = 1; A.inv = 1; if (!alive(A)) { A.down = 0; A.x = W.x; A.y = W.y; } fx('heal', A.x, A.y, .8, { sp: 1.6, foot: true }); }
 const hurtAll = (d, at) => { if (at(W)) hurt(d); for (const A of W.allies) if (at(A)) hurtA(A, d); };   // 範圍攻擊：主角和援軍都算
@@ -703,7 +711,7 @@ function step(dt, mx, my) {
 }
 function ageing(dt) {
   W.hearts -= dt;
-  for (const a of ['nums', 'dead', 'puffs']) for (const n of W[a]) n.t += dt; W.nums = W.nums.filter(n => n.t < (n.cs ? CRITS[n.cs].life : .7)); W.dead = W.dead.filter(n => n.t < .45); W.puffs = W.puffs.filter(n => n.t < n.T).slice(-60);
+  for (const a of ['nums', 'dead', 'puffs']) for (const n of W[a]) n.t += dt; W.nums = W.nums.filter(n => n.t < (n.cs ? CRITS[n.cs].life : .7)); W.dead = W.dead.filter(n => n.t < (n.T || .45)); W.puffs = W.puffs.filter(n => n.t < n.T).slice(-60);
   for (const T of W.tele) { T.t += dt; if (T.pull && !W.over) { const dx = T.x - W.x, dy = T.y - W.y, l = Math.hypot(dx, dy); if (l > 4 && l < T.r * 1.5) { W.x += dx / l * T.pull * dt; W.y += dy / l * T.pull * dt; } } if (T.go && T.t >= T.T && !W.over) T.go(T); } W.tele = W.tele.filter(T => T.t < T.T);
   for (const f of W.fx) { if (f.bite) { f.t += dt; f.end = f.t > .3; continue; } f.t += dt * 1000 * f.sp; const q = META.fx[f.n].f; while (f.i < q.length && f.t > q[f.i][6]) f.t -= q[f.i++][6]; f.end = f.i >= q.length; } W.fx = W.fx.filter(f => !f.end);
   W.shake = Math.max(0, W.shake - dt * 28);
@@ -1127,13 +1135,13 @@ function draw() {
   // 依前後排序
   const C = 230; for (let i = Math.floor(cx / C) - 1; i * C < cx + VW + C; i++) for (let j = Math.floor(cy / C) - 1; j * C < cy + VH + C; j++) { const h = hash(i, j); if (h > .42) continue; const d = ART.deco[[0, 1, 1, 3, 0, 1, 2][h * 1000 % 7 | 0]], x = (i + hash(j, i + 9)) * C, y = (j + hash(i + 5, j)) * C; L.push([y, () => { shadow(x, y, d.w * .5); g.drawImage(d.c, x - d.w / 2, y - d.h + 6, d.w, d.h); }]); }
   for (const e of W.foes) if (on(e.x, e.y, 90)) { shadow(e.x, e.y, e.boss ? e.r * 1.5 : e.r * 1.35); (e.boss ? TOP : L).push([e.y, e.ice > W.t ? () => { drawFoe(e); const h = e.d.h * 1.12, w = h * .86; g.drawImage(ART.iceb, e.x - w / 2, e.y - h + 5, w, h); } : () => drawFoe(e)]); }
-  for (const d of W.dead) L.push([d.e.y, () => drawFoe(d.e, d)]);
+  for (const d of W.dead) if (d.ko) { if (on(d.x, d.y, 120)) { shadow(d.x, d.y, d.h * .3); TOP.push([d.y - 2e6, () => drawKo(d.ko, d.t, d.x, d.y, d.h, d.face, W.over === 'win' ? 1 : Math.min(1, (d.T - d.t) * 2.5))]); } } else L.push([d.e.y, () => drawFoe(d.e, d)]);
   for (const q of W.born) if (q.k) L.push([q.y, () => { const A = ART.foe[q.type], z = q.t < .45 ? 1 - q.t / .45 : 0; shadow(q.x, q.y, 14); g.save(); g.translate(q.x + (z ? rand(-2, 2) : 0), q.y); g.rotate((1 - z) * 1.45 * q.face); g.drawImage(A.n[0], -44, -79, 88, 88); g.restore(); }]);   // 倒在地上的骷髏兵
   for (const i of W.items) if (!i.T || i.T - i.t > 4 || (i.t * 6 | 0) % 2) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.T) { const z = 1 + Math.sin(W.t * 5) * .08; g.globalAlpha = .3; g.fillStyle = TOYS[i.k].c; ell(i.x, i.y, 26 * z); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = TOYS[i.k].c; g.stroke(); } if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
   for (const A of W.allies) if (alive(A)) { shadow(A.x, A.y, 19); TOP.push([A.y - 1e6, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); if (A.inv > 0 && A.inv < .5 && A.flash > 0) g.globalAlpha = .5; g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   TOP.push([W.y, () => {
     shadow(W.x, W.y, W.H.size * .42); if (W.chili > 0 && (W.chili > 1.5 || (W.chili * 8 | 0) % 2)) { const r = W.H.size * .58, z = W.H.size * 1.5; g.globalAlpha = .75; g.drawImage(ART.orb, W.x - z / 2, W.y - W.H.size * .45 - z / 2, z, z); g.globalAlpha = .3; g.fillStyle = '#ff5a1f'; ell(W.x, W.y, r); g.fill(); g.globalAlpha = 1; g.lineWidth = 5; g.strokeStyle = '#ff7a1f'; g.beginPath(); g.ellipse(W.x, W.y, r, r / KY, 0, -TAU / 4, -TAU / 4 + TAU * W.chili / TOY.chili); g.stroke(); } const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st || wear(W.id) ? -1 : 0; if (wear(W.id) && W.still > .8) { act = 'idle'; i = (W.still - .8) * 1.9; } else if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * (META.art[W.id].skill?.n || 2); } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
-    const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
+    const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); if (W.over === 'lose' && W.overK > 2) { drawKo(W.id, W.overK - W.overT, W.x, y, W.H.size, W.face); return; } g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
     drawHero(g, W.id, act, i, W.x, y, W.H.size * (!W.moving && act === 'walk' ? 1 + Math.sin(performance.now() / 260) * .012 : 1), W.face, W.flash > 0); g.restore();
   }]);
   L.sort((a, b) => a[0] - b[0]); for (const q of L) q[1]();   // 小兵、道具、草木先畫；援軍、魔王、主角等招式特效畫完才畫（TOP），才不會被蓋住
@@ -1211,9 +1219,9 @@ function drawUlt(id) {
 let noteT = 0; const note = t => { clearTimeout(noteT); $('tip').textContent = t; $('tip').hidden = false; noteT = setTimeout(() => { $('tip').hidden = true; }, 4500); };   // 戰鬥中的一行提示
 // 出陣時把別關魔王的動作圖和閃白圖丟掉，不然越玩越吃記憶體；回到那關會再從手機暫存拿。無限模式每派一位就丟掉已經退場的
 function tidy(files) {
-  const i = SAVE.stage, crew = CHAPTERS[chOf(i)].crew.slice(1, 4), keep = new Set(files ? [...files, ...crew.flatMap(k => bossFiles(k))] : [...needs(i), ...extras(i)]);   // 無限模式也要留著援軍的動作圖
+  const i = SAVE.stage, crew = CHAPTERS[chOf(i)].crew.slice(1, 4), keep = new Set(files ? [...files, ...crew.flatMap(k => bossFiles(k)), ...(W?.dead || []).filter(d => d.ko).map(d => d.ko + '_ko')] : [...needs(i), ...extras(i)]);   // 無限模式也要留著援軍的動作圖
   for (const k in WHITE) if (!HEROES[k.split('_')[0]] && !(files && keep.has(k.replace(/\d+$/, '')))) delete WHITE[k];
-  for (const k in IMG) if (/_(act|atk|awake|morph|calm)/.test(k) && !HEROES[k.split('_')[0]] && !keep.has(k)) { IMG[k].close?.(); delete IMG[k]; delete getting[k]; }
+  for (const k in IMG) if (/_(act|atk|awake|morph|calm|ko)/.test(k) && !HEROES[k.split('_')[0]] && !keep.has(k)) { IMG[k].close?.(); delete IMG[k]; delete getting[k]; }
   for (const k in stWait) if (files || +k !== i) delete stWait[k];
 }
 const start = (id, endless) => { audioOn(); tidy(); newGame(id, endless); ART.gourd ||= ART.pumpkin; ART.pumpkin = id === 'yuge' && SK.own[SK.on[id]] ? ART.lantern : ART.gourd; $('killT').textContent = endless ? '' : '擊敗 '; loadFx(stageFxs(W.si)); Object.assign(ART, endless ? buildStage(W.ST.art, ENDLESS.mobs) : W.si ? buildStage(W.ST.art, W.ST.mob) : HOME); mode = 'play'; last = 0; show(null); $('ultN').textContent = SKINS[SK.own[SK.on[id]] && SK.on[id]]?.ult?.[id] || HEROES[id].ult; drawUlt(id); for (let i = 0; i < 9; i++) addFoe('grunt', ...edge(.62)); hud(true); note(W.ez ? `敵軍疲憊：血量和傷害 −${Math.round(W.ez * 100)}%` : W.T.tip || '按住畫面拖曳移動，攻擊會自動打'); };
@@ -1379,16 +1387,16 @@ function loop(now) {
   } catch (e) { if (errs++ < 5) console.error(e); }
 }
 // 動作大圖先在背景整張解開，不然第一次畫到會頓一下
-const getting = {}, loadImg = f => IMG[f] ? Promise.resolve() : getting[f] ||= new Promise((res, rej) => { const i = new Image(); let tries = 0; i.onload = () => { const ok = q => { IMG[f] = q || i; res(); }; /_act$/.test(f) && window.createImageBitmap ? createImageBitmap(i).then(ok, () => ok()) : ok(); }; i.onerror = () => { if (++tries < 4) setTimeout(() => { i.src = `assets/${f}.webp?${tries}`; }, 600 * tries); else { delete getting[f]; rej(new Error(f)); } }; i.src = `assets/${f}.webp`; });
+const getting = {}, loadImg = f => IMG[f] ? Promise.resolve() : getting[f] ||= new Promise((res, rej) => { const i = new Image(); let tries = 0; i.onload = () => { const ok = q => { IMG[f] = q || i; res(); }; /_(act|ko)$/.test(f) && window.createImageBitmap ? createImageBitmap(i).then(ok, () => ok()) : ok(); }; i.onerror = () => { if (++tries < 4) setTimeout(() => { i.src = `assets/${f}.webp?${tries}`; }, 600 * tries); else { delete getting[f]; rej(new Error(f)); } }; i.src = `assets/${f}.webp`; });
 // 特效圖：開場只等基本的，其他選到主角、關卡才在背景載；沒載到就不畫，不會卡住遊戲
 const loadFx = L => { for (const n of new Set(L.flatMap(n => [n, FLAT[n]]))) if (META.fx[n]) loadImg('fx_' + n).catch(() => {}); };
 // 一關會用到的圖：四位魔王和當章援軍一定要載好才能出陣；助陣魔王和覺醒圖在背景載，沒載到會等或用原圖代替
 const needs = i => [...STAGES[i].boss, ...CHAPTERS[chOf(i)].crew.slice(1, 4)];
-const extras = i => { const s = STAGES[i], b = s.boss[3]; return [...(s.ally || []).filter(Boolean), ...(s.type === 'awake' ? [b + '_awake', b + '_morph', ...['_awake_atk', '_awake_calm'].map(k => b + k).filter(k => META.art[k])] : []), ...[...needs(i), ...(s.ally || [])].map(k => META.art[k + '_act'] ? k + '_act' : k + '_atk').filter(k => META.art[k])]; };
+const extras = i => { const s = STAGES[i], b = s.boss[3]; return [...(s.ally || []).filter(Boolean), ...(s.type === 'awake' ? [b + '_awake', b + '_morph', ...['_awake_atk', '_awake_calm'].map(k => b + k).filter(k => META.art[k])] : []), ...[...needs(i), ...(s.ally || [])].map(k => META.art[k + '_act'] ? k + '_act' : k + '_atk').filter(k => META.art[k]), ...koOf([...needs(i), ...(s.ally || []).filter(Boolean), ...(s.type === 'awake' ? [b + '_awake'] : [])])]; };
 const heroFxs = id => [HFX[id].hit, HFX[id].ult, HFX[id].loop?.[0]], stageFxs = i => { const s = STAGES[i], c = CHAPTERS[chOf(i)].crew; return [...[...s.boss, ...(s.ally || []).filter(Boolean)].flatMap(b => { const E = EL[BOSSES[b].el]; return [E.b, E.hit, E.big, E.burn, ...BOSSES[b].moves]; }), ...(s.fin?.moves || []), ...c.slice(1, 4).flatMap(a => [EL[who(a).el].hit, EL[who(a).el].big]), c[5], ...(s.type === 'awake' ? ['sflame', 'dark', 'hands', 'gslam', ...AWAKE[s.boss[3]].fx] : []), ...(cleared(10) ? ['wave'] : []), ...(cleared(30) ? ['thorns'] : []), ...(cleared(40) ? ['plasma'] : []), ...(cleared(70) ? ['star'] : [])]; };
 const COMMON = 'ice freeze quake excl stunned poof portal beam chest collect bigboom rune hole meteor puddle espike sunburst acid gslam scythe hpillar leaf thunder pillar snow lance confetti firework charmed'.split(' ');
 const sheets = id => Object.keys(META.art[id]).map(a => `${id}_${a}`), loaded = id => sheets(id).every(f => IMG[f]), waits = {};
-function loadHero(id) { loadFx(heroFxs(id)); return waits[id] ||= Promise.all(sheets(id).map(loadImg)).catch(() => { delete waits[id]; if (hero === id) $('startT').textContent = '載入失敗，再點一次角色'; return new Promise(() => {}); }); }
+function loadHero(id) { loadFx(heroFxs(id)); return waits[id] ||= Promise.all(sheets(id).map(loadImg)).then(() => { for (const f of koOf([id])) loadImg(f).catch(() => {}); }).catch(() => { delete waits[id]; if (hero === id) $('startT').textContent = '載入失敗，再點一次角色'; return new Promise(() => {}); }); }
 // 每關的魔王圖選到那關才載入，沒網路就每 3 秒重試
 let againT = '再來一場'; const stWait = {}, stageOk = i => needs(i).every(k => IMG[k]);
 const loadStage = i => stWait[i] ||= (async () => { await 0; loadFx(stageFxs(i)); while (!stageOk(i)) { try { await Promise.all(needs(i).map(loadImg)); } catch { await new Promise(r => setTimeout(r, 3000)); } } startUI(); for (const f of extras(i)) loadImg(f).catch(() => {}); })();
