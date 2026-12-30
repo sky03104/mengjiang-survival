@@ -327,7 +327,7 @@ function awaken(b) {
 // 骷髏兵再站起來、史萊姆分裂：排進 born 晚一點才出現，同一下攻擊才不會連新的一起打掉
 function bornStep(dt) { for (const q of W.born) if ((q.t -= dt) <= 0 && !W.over && W.foes.length < 170) { const e = addFoe(q.type, q.x, q.y); if (q.k) { e.hp *= q.k; e.max = e.hp; e.up = 1; } } W.born = W.born.filter(q => q.t > 0); }
 function kill(e) {
-  e.gone = true; if (e.lily > W.t && !W.blooming && !W.over && W.lily.length < 24) W.lily.push({ x: e.x, y: e.y, t: 0, r: 64, d: W.H.dmg * (1 + W.lv * .035) * .75 }); if (e.tl) e.tl.t = 99; if (e.d.revive && !e.up && !W.over) { W.born.push({ type: e.type, x: e.x, y: e.y, t: 1.2, k: e.d.revive, face: e.face }); return; }   // 第一次倒下不算擊殺、沒有經驗
+  e.gone = true; if (e.lily > W.t && !W.blooming && !W.over && W.lily.length < 24) W.lily.push({ x: e.x, y: e.y, t: 0, r: 72, d: W.H.dmg * (1 + W.lv * .035) * 1.3 }); if (e.tl) e.tl.t = 99; if (e.d.revive && !e.up && !W.over) { W.born.push({ type: e.type, x: e.x, y: e.y, t: 1.2, k: e.d.revive, face: e.face }); return; }   // 第一次倒下不算擊殺、沒有經驗
   if (e.d.split) for (const s of [-1, 1]) W.born.push({ type: e.d.split, x: e.x + s * 14, y: e.y + s * 3, t: .12 }); W.kills++; if (!W.ultOn && W.allyT <= 0) W.ult = Math.min(1, W.ult + (e.boss ? .35 : .0125) * (1 + perm('ult')) / (W.endless ? 1 + W.t / ENDLESS.slowUlt : 1));
   if (e.boss) {
     W.loot += e.d.coin; if (W.endless && !e.help) endlessKill(); fxR('bigboom', e.x, e.y + 8, 150, 1.5); fx('crit', e.x, e.y - 40, 1.6); shake(14); W.stop = .12; sfx('boom');
