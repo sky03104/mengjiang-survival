@@ -351,10 +351,10 @@ function drawKo(id, t, x, y, h, face, end = 1) {   // 第一格往後彈、落�
 }
 const ghost = e => e.boss && koId(e.img || e.boss) ? { ko: e.img || e.boss, x: e.x, y: e.y, h: e.d.h, face: e.face, t: 0, T: KOT } : ({ e, t: 0, dx: clamp(e.vx, -160, 160), dir: e.vx >= 0 ? 1 : -1 });
 function gem(x, y, v) { if (W.gems.length > 170) { const g = W.gems[Math.random() * W.gems.length | 0]; g.v += v; return; } W.gems.push({ x, y, v, f: 0 }); }
-const koHero = () => !wear(W.id) && koId(W.id);   // 穿造型時還沒有對應的圖，用原本的倒下
+const koHero = () => koId(wear(W.id) ? `${W.id}_${wear(W.id)}` : W.id);   // 穿造型就用那套造型的圖；還沒載到就用原本的倒下
 function hurt(d) {
   if (W.inv > 0 || W.over || W.morph) return; d *= (1 - more('guard') * .04) * (1 - lvl('thorn') * .03) * (W.H.armor || 1) * (1 - perm('armor')) * W.ST.dmg; W.hp -= d; W.inv = .35; W.flash = .15; shake(5); sfx('hurt'); say(W.x, W.y - 80, '-' + Math.round(d), '#ff8a70', true);
-  if (W.hp <= 0) { W.hp = 0; W.over = 'lose'; W.overT = W.overK = koHero() ? 2.3 : 1.1; return; }
+  if (W.hp <= 0) { W.hp = 0; W.over = 'lose'; W.overH = koHero(); W.overT = W.overK = W.overH ? 2.3 : 1.1; return; }
   // 荊棘甲：一定在判斷主角倒下之後才反刺，勝負才不會被蓋掉
   const l = lvl('thorn'); if (l && !(W.t < W.thornT)) { const E = evo('thorn'), r = E ? 165 : 90 + l * 12; W.thornT = W.t + .8; if (E && MFX.has('thorn')) W.rose ||= { x: W.x, y: W.y, t: 0 }; else { mine = true; fxR('thorns', W.x, W.y, r, .9); mine = false; } blast(W.x, W.y, r, E ? 195 : 60 + l * 35, 150); }
 }
@@ -1141,7 +1141,7 @@ function draw() {
   for (const A of W.allies) if (alive(A)) { shadow(A.x, A.y, 19); TOP.push([A.y - 1e6, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); if (A.inv > 0 && A.inv < .5 && A.flash > 0) g.globalAlpha = .5; g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   TOP.push([W.y, () => {
     shadow(W.x, W.y, W.H.size * .42); if (W.chili > 0 && (W.chili > 1.5 || (W.chili * 8 | 0) % 2)) { const r = W.H.size * .58, z = W.H.size * 1.5; g.globalAlpha = .75; g.drawImage(ART.orb, W.x - z / 2, W.y - W.H.size * .45 - z / 2, z, z); g.globalAlpha = .3; g.fillStyle = '#ff5a1f'; ell(W.x, W.y, r); g.fill(); g.globalAlpha = 1; g.lineWidth = 5; g.strokeStyle = '#ff7a1f'; g.beginPath(); g.ellipse(W.x, W.y, r, r / KY, 0, -TAU / 4, -TAU / 4 + TAU * W.chili / TOY.chili); g.stroke(); } const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st || wear(W.id) ? -1 : 0; if (wear(W.id) && W.still > .8) { act = 'idle'; i = (W.still - .8) * 1.9; } else if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * (META.art[W.id].skill?.n || 2); } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
-    const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); if (W.over === 'lose' && W.overK > 2) { drawKo(W.id, W.overK - W.overT, W.x, y, W.H.size, W.face); return; } g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
+    const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); if (W.over === 'lose' && W.overK > 2) { drawKo(W.overH, W.overK - W.overT, W.x, y, W.H.size, W.face); return; } g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
     drawHero(g, W.id, act, i, W.x, y, W.H.size * (!W.moving && act === 'walk' ? 1 + Math.sin(performance.now() / 260) * .012 : 1), W.face, W.flash > 0); g.restore();
   }]);
   L.sort((a, b) => a[0] - b[0]); for (const q of L) q[1]();   // 小兵、道具、草木先畫；援軍、魔王、主角等招式特效畫完才畫（TOP），才不會被蓋住
@@ -1257,7 +1257,7 @@ function loadSkin(id) {   // 造型圖是加密的，用兌換拿到的鑰匙解
   const p = SK.on[id], o = SK.own[p], k = `${id}_${p}`; if (!o || !META.skin?.[k] || IMG[k]) return Promise.resolve(); return skWait[k] ||= (async () => {
     const r = await fetch(`assets/skin/${p}_${id}.bin?v=${VER}`); if (!r.ok) throw r.status; const d = await r.arrayBuffer(), key = await crypto.subtle.importKey('raw', unb64(o.key), 'AES-GCM', false, ['decrypt']);
     const b = new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12))], { type: 'image/webp' }); let im; try { im = await createImageBitmap(b); } catch { im = new Image(); im.src = URL.createObjectURL(b); await im.decode(); }
-    IMG[k] = im; if (hero === id) stageT = 0;
+    IMG[k] = im; for (const f of koOf([k])) loadImg(f).catch(() => {}); if (hero === id) stageT = 0;
   })().catch(e => { console.warn('造型沒載到', k, e); }).finally(() => { delete skWait[k]; });
 }
 const facesUI = () => { for (const b of $('roster').children) if (b.dataset.id) { const id = b.dataset.id, s = lookSrc(id, worn(id), '_face'), i = b.firstChild; if (i.getAttribute('src') !== s) i.src = s; } };
