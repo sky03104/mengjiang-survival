@@ -359,6 +359,9 @@ for (const [name, type, hp, dmg, coin, boss, ally, map, flag, moves, k, combo] o
 const typeOf = i => { const s = STAGES[i], T = TYPES[s.type || 'normal']; return s.unit ? { ...T, name: ARMY[s.unit][0] + '特攻', tip: `${ARMY[s.unit][0]}特攻：${ARMY[s.unit][0]}特別多` } : T; };
 const slotsOf = i => SLOTS.map((q, n) => ({ ...q, ...typeOf(i).slots?.[n] }));
 const lastBoss = i => BOSSES[STAGES[i].boss[3]].name;
+// 銅錢倍率：前 7 關照關卡表；第 8 關起照這條線（第幾關, 倍率），中間平均分。強化才不會第 15 關起一直全滿、錢沒地方花（2026-12-31 咖哩要求調低）
+const COINS = [[7, 5], [10, 7], [25, 7.3], [50, 8.5], [75, 11], [100, 15]];
+STAGES.forEach((s, i) => { const n = i + 1, k = COINS.findIndex(q => q[0] >= n); if (n < 8) return; const [a, x] = COINS[k - 1], [b, y] = COINS[k]; s.coin = Math.round((x + (y - x) * (n - a) / (b - a)) * 100) / 100; });
 const runCoin = W => W.t / 60 * 18 + W.kills * .05 + W.loot;   // 一局的基本銅錢，還沒乘關卡和財運
 
 // ── 特效（圖名就是 assets/fx_<名稱>.webp）──
@@ -460,6 +463,7 @@ const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com',
 
 // ── 首頁「更新」：最新的放最上面 ──
 const NEWS = [
+  ['1.73', '12/31', ['銅錢調整：第 8 關起每場給的銅錢變少，越後面的關卡給越多，強化不會太早全部升滿。已經有的銅錢和強化都不變']],
   ['1.72', '12/31', ['魔王跑出畫面時，邊邊會出現他的頭像：箭頭指方向，外圈是血量，旁邊寫名字和離你幾步', '寶箱、雞腿、磁鐵在畫面外時，邊邊也會出現圖示、箭頭和步數', '招式特效改畫在主角、魔王和援軍的後面，再熱鬧也看得到自己和魔王']],
   ['1.71', '12/31', ['新的戰敗動畫：14 位主角和所有魔王倒下時，都會演一段自己的搞笑小動作']],
   ['1.70', '12/30', ['敵人的紅色攻擊範圍壓到火海或風火輪時會變成深紫色，滿場特效也看得清楚；朱雀火海調淡']],
