@@ -577,6 +577,22 @@ const inLine = (p, x, y, a, len, w) => { const c = Math.cos(a), s = Math.sin(a),
 const strike = (x, y, a, len, w, T, d, then) => W.tele.push({ k: 'line', x, y, a, len, w, t: 0, T, go(q) { then(q); hurtAll(d, p => inLine(p, x, y, a, len, w)); } });
 const late = (n, s) => { for (const q of W.tele.slice(-n)) q.late = s; };
 const vfx = (n, x, y, k, alt, r) => IMG['fx_' + n] ? fx(n, x, y, k, { foot: 1, must: 1 }) : fxR(alt, x, y, r, .8);
+// 魔王看情況出招。招式表裡寫幾次就多想用幾分，再乘 [貼身, 中距離, 遠] 的分數；不連續出同一招
+const FIT = { spin: [3.2, .9, .05], slam: [1.4, 2, 1.5], charge: [.4, 1.8, 3], volley: [.7, 2, 2.6], bolts: [1, 1.5, 1.6], burn: [1, 1.5, 1.3], ring: [2.2, 1.2, .5], spiral: [2, 1.2, .5], trap: [1.5, 2, 1.6], breath: [1, 2.4, 2.2], call: [.8, 1, 1.5] };
+function pickMove(b, D, d) {
+  const n = D.moves.length, ult = b.woke ? D.moves[0] : null; if (ult && b.mv % n === 0) return b.last = ult;   // 覺醒大招照舊固定輪到就放，才有破綻可以抓
+  const i = d < 125 ? 0 : d < 250 ? 1 : 2, foes = W.foes.length, L = {}; let sum = 0;
+  for (const k of D.moves) { if (k === ult) continue; L[k] = (L[k] || 0) + FIT[k][i]; }
+  for (const k in L) {
+    if (k === 'call') L[k] *= foes < 25 ? 2.5 : foes > 110 ? .15 : 1;                                    // 小兵快沒了就叫人，滿場都是就不叫
+    if (W.still > .5 && (k === 'slam' || k === 'bolts' || k === 'burn' || k === 'breath')) L[k] *= 1.8;   // 站著不動：砸腳下
+    if (!W.still && (k === 'volley' || k === 'trap')) L[k] *= 1.4;                                       // 一直跑：扇形彈、包圍陷阱
+    if (k === b.last && Object.keys(L).length > 1) L[k] = 0;
+    sum += L[k];
+  }
+  let x = Math.random() * sum; for (const k in L) if (L[k] > 0 && (x -= L[k]) <= 0) return b.last = k;
+  return b.last = D.moves.find(k => k !== ult);
+}
 const SPELLS = {
   spiral: true,
   volley(b, D, rage, a) { const n = rage ? 7 : 5; for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * .19; W.bad.push({ k: D.el === 'blade' ? 'arrow' : D.el, x: b.x, y: b.y - 22, vx: Math.cos(q) * 235, vy: Math.sin(q) * 235, d: D.dmg * .65, r: 8, t: 0 }); } sfx('hit'); },
@@ -623,7 +639,7 @@ function bossStep(b, dt, dx, dy, d, sp) {
   if (b.act === 'walk') {
     b.face = dx > 0 ? 1 : -1; b.still = d <= 40; if (d > 40 && !(b.show > 0)) { b.x += dx / d * sp * dt * (d > 420 ? 2.6 : 1); b.y += dy / d * sp * dt * (d > 420 ? 2.6 : 1); }
     if (b.at <= 0 && d < 420) {
-      b.act = D.moves[b.mv++ % D.moves.length]; b.show = 0; b.big = b.woke && b.act === D.moves[0]; b.cast = b.act !== 'charge' && b.act !== 'slam' && b.act !== 'spin'; const T = rage ? .62 : .85, a = Math.atan2(dy, dx);
+      b.act = pickMove(b, D, d); b.mv++; b.show = 0; b.big = b.woke && b.act === D.moves[0]; b.cast = b.act !== 'charge' && b.act !== 'slam' && b.act !== 'spin'; const T = rage ? .62 : .85, a = Math.atan2(dy, dx);
       if (b.act === 'breath') tele({ k: 'line', x: b.x, y: b.y - 6, a, len: 420, w: 84, T: T * 1.15 }); else if (SPELLS[b.act]) tele({ k: 'ring', x: b.x, y: b.y, r: 46, T: T * .7 }); if (b.act === 'charge') tele({ k: 'line', x: b.x, y: b.y, a, len: 330, w: D.r * 1.7, T }); if (b.act === 'slam') tele({ k: 'ring', x: W.x, y: W.y, r: 105, T: T + .1 }); if (b.act === 'spin') tele({ k: 'ring', x: b.x, y: b.y, r: 145, T }); if (b.act === 'ring') tele({ k: 'ring', x: b.x, y: b.y, r: 60, T: T * .8 });
     }
   } else if (b.act === 'dash') {
