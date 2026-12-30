@@ -6,16 +6,16 @@ const HEROES = {
     hp: 200, spd: 114, cd: 0.74, dmg: 32, range: 124, crit: 0.08, size: 88, atk: { k: 'melee', fx: 'bite', leech: 1.5 }, ultK: 'smoke' },
   dabao: { name: '大寶', role: '遠攻・穿透', desc: '從嘴裡射出金色光球，打穿一整排', ult: '光球連發', ultDesc: '朝四面八方連射六輪巨大光球',
     hp: 115, spd: 116, cd: 0.72, dmg: 19, range: 330, crit: 0.08, size: 74, scale: { attack: 1.28 }, atk: { k: 'shot', art: 'orb', v: 330, r: 15, pierce: 4, push: 90 }, ultK: 'orbs' },
-  joy: { name: '九億', role: '高速・暴擊', desc: '跑得最快，爪擊又快又容易暴擊', ult: '紅纓突襲', ultDesc: '無敵連續突進九次，結束後掉落大雞腿補血',
-    hp: 155, spd: 138, cd: 0.44, dmg: 19, range: 102, crit: 0.28, size: 70, scale: { attack: 0.87 }, atk: { k: 'melee', fx: 'claw' }, ultK: 'dash', dash: { n: 9, d: 58, r: 92, color: '#ff6a45', meat: 3 } },
+  joy: { name: '九億', role: '高速・暴擊', desc: '跑得最快，爪擊又快又容易暴擊', ult: '紅纓突襲', ultDesc: '無敵連續突進九次，結束後掉落一隻大雞腿補血',
+    hp: 155, spd: 138, cd: 0.44, dmg: 19, range: 102, crit: 0.28, size: 70, scale: { attack: 0.87 }, atk: { k: 'melee', fx: 'claw' }, ultK: 'dash', dash: { n: 9, d: 58, r: 92, color: '#ff6a45', meat: 1 } },
   mantou: { name: '饅頭', role: '近戰・最硬', desc: '肉球巴掌打一片，受到的傷害少兩成', ult: '肉球鎮營', ultDesc: '連蓋五個巨大肉球印，震暈周圍所有敵人',
     hp: 235, spd: 110, cd: 0.74, dmg: 31, range: 120, crit: 0.06, size: 86, armor: 0.8, atk: { k: 'melee', fx: 'claw' }, ultK: 'stomp' },
   michelin: { name: '米大哥', role: '近戰・撞飛', desc: '低頭猛撞，把敵人頂飛還會撞暈', ult: '汪汪衝鋒', ultDesc: '四秒內無敵又跑超快，撞到誰誰就飛出去',
     hp: 225, spd: 114, cd: 0.74, dmg: 35, range: 124, crit: 0.08, size: 74, atk: { k: 'melee', fx: 'crit', push: 420, stun: 0.45 }, ultK: 'ram' },
   nekomeow: { name: '那隻喵', role: '遠攻・追蹤', desc: '丟出兩個貓掌，會自己追著敵人跑', ult: '雲爪妙計', ultDesc: '一口氣放出大量追蹤貓掌',
     hp: 115, spd: 118, cd: 0.76, dmg: 15, range: 340, crit: 0.12, size: 66, atk: { k: 'shot', art: 'paw', n: 2, v: 250, r: 13, pierce: 2, push: 60, homing: true, life: 2.2 }, ultK: 'paws' },
-  pudding: { name: '布丁', role: '輔助・帶援軍', desc: '開場就有一位援軍跟著，援軍傷害多三成五', ult: '暖心號令', ultDesc: '補回四成血、震退敵人，援軍狂攻六秒',
-    hp: 170, spd: 112, cd: 0.72, dmg: 25, range: 116, crit: 0.08, size: 76, ally: 1.35, start: 'aid', atk: { k: 'melee', fx: 'claw' }, ultK: 'warm' },
+  pudding: { name: '布丁', role: '輔助・帶援軍', desc: '開場就有一位援軍跟著，援軍傷害多兩成', ult: '暖心號令', ultDesc: '補回兩成血、震退敵人、叫回倒下的援軍，援軍狂攻六秒（這六秒大招不集氣）',
+    hp: 170, spd: 112, cd: 0.72, dmg: 25, range: 116, crit: 0.08, size: 76, ally: 1.2, start: 'aid', atk: { k: 'melee', fx: 'claw' }, ultK: 'warm' },
   yam: { name: '蕃薯', role: '近戰・獵殺', desc: '咬得又遠又痛，咬倒敵人就能馬上再咬', ult: '黑虎撲殺', ultDesc: '無敵連撲六次，每一撲都是重擊',
     hp: 150, spd: 126, cd: 0.76, dmg: 33, range: 134, crit: 0.18, size: 82, atk: { k: 'melee', fx: 'bite', chain: 0.5 }, ultK: 'dash', dash: { n: 6, d: 105, r: 112, color: '#a66bff', meat: 0 } },
   hamster: { name: '西當普利鼠', role: '中距離・震暈', desc: '跳起來用大錘子砸，砸中就暈', ult: '起司風暴', ultDesc: '一圈起司繞著身體狂轉六秒，靠近就被打飛',
@@ -76,7 +76,7 @@ const BOSSES = {
   xiahoudun: { name: '夏侯惇', el: 'fire', moves: ['charge', 'spin'] },
   xuchu:     { name: '許褚', el: 'earth',   moves: ['slam', 'slam', 'spin'] },
   dianwei:   { name: '典韋', el: 'blade',   moves: ['spin', 'slam'] },
-  caocao:    { name: '曹操', el: 'dark',   moves: ['volley', 'call', 'charge', 'volley', 'spin'] },
+  caocao:    { name: '曹操', el: 'dark',   k: .85, moves: ['volley', 'call', 'charge', 'volley', 'spin'] },
   ganning:   { name: '甘寧', el: 'water',   moves: ['charge', 'volley'] },
   taishici:  { name: '太史慈', el: 'bolt', moves: ['volley', 'charge', 'ring'] },
   luxun:     { name: '陸遜', el: 'fire',   moves: ['burn', 'volley'] },
@@ -92,7 +92,7 @@ const BOSSES = {
   guanping:  { name: '關平', el: 'blade',   moves: ['spin', 'charge'] },
   huangzhong: { name: '黃忠', el: 'holy',  moves: ['volley', 'volley', 'bolts'], k: .85 },
   jiangwei:  { name: '姜維', el: 'wind',   moves: ['charge', 'volley'], combo: 1 },
-  zhaoyun:   { name: '趙雲', el: 'bolt',   moves: ['charge', 'spin', 'charge', 'volley'], combo: 2, k: .88 },
+  zhaoyun:   { name: '趙雲', el: 'bolt',   moves: ['charge', 'spin', 'charge', 'volley'], combo: 2, k: .75 },
   pangtong:  { name: '龐統', el: 'fire',   moves: ['burn', 'bolts'] },
   golemb:    { name: '寒晶石魔', el: 'ice', moves: ['slam', 'ring', 'trap'], h: 122, k: .8 },
   xiaoqiao:  { name: '小喬', el: 'bloom',   moves: ['spiral', 'volley'] },
@@ -111,7 +111,7 @@ const AWAKE = {
   zhugeliang: { name: '星神諸葛亮', h: 205, ult: 'stars',  fx: ['v_star', 'thunder'], k: .75, dmg: 1.2 },
   simayi:     { name: '冥狼司馬懿', h: 215, ult: 'devour', fx: ['v_hole', 'v_venom'], k: 1.2, dmg: 1.2 },
   sunquan:    { name: '海神孫權',   h: 205, ult: 'tides',  fx: ['v_tide', 'splash'], k: .7, dmg: 1.2 },
-  zhaoyun:    { name: '冰龍趙雲',   h: 205, ult: 'seven',  fx: ['v_lance', 'snow'], k: 1.2, dmg: 1.2 },
+  zhaoyun:    { name: '冰龍趙雲',   h: 205, ult: 'seven',  fx: ['v_lance', 'snow'], k: 1, dmg: 1.2 },
   dragon:     { name: '萬龍之王',   h: 215, ult: 'five',   fx: ['v_pillar', 'v_rainbow', 'pillar', 'ice', 'thunder', 'thorns', 'gslam'], k: 1.2, dmg: 1.2 },
 };
 // 魔王羈絆：[名稱, 成員, 效果]。同時在場就連線；EF＝[標記, 線的顏色, 說明]
@@ -145,9 +145,9 @@ const UPS = {
   boots: { name: '神行',   seal: '行', kind: '體質', max: 3, txt: () => '跑速 +9%，撿取範圍 +30%' },
   keen:  { name: '會心',   seal: '會', kind: '體質', max: 5, at: 25, txt: () => '爆擊機率 +8%' },
   spring: { name: '回春',   seal: '春', kind: '體質', max: 5, at: 50, txt: () => '每秒回復 0.15% 血量' },
-  aid:   { ally: true, kind: '援軍', max: 4, txt: l => l ? '補血和攻擊更強' : '跟在身邊，定時幫你補血並攻擊一片敵人' },
-  cut:   { ally: true, kind: '援軍', max: 4, txt: l => l ? '重擊傷害和範圍提高' : '衝出去重擊魔王或最近的敵人' },
-  roar:  { ally: true, kind: '援軍', max: 4, txt: l => l ? '震退傷害和範圍提高' : '衝進敵人最多的地方，震退震暈一圈' },
+  aid:   { ally: true, kind: '援軍', max: 4, txt: l => l ? '血量、補血和攻擊更強' : '跟在身邊，定時幫你補血並攻擊一片敵人' },
+  cut:   { ally: true, kind: '援軍', max: 4, txt: l => l ? '血量、重擊傷害和範圍提高' : '衝出去重擊魔王或最近的敵人' },
+  roar:  { ally: true, kind: '援軍', max: 4, txt: l => l ? '血量、震退傷害和範圍提高' : '衝進敵人最多的地方，震退震暈一圈' },
 };
 // 招式合體：招式練到滿級，又學過 need 那個體質，升級或開寶箱就會出現
 const EVO = {
@@ -168,6 +168,8 @@ const EVO = {
   beam:   { need: 'pow',   name: '天罰', seal: '罰', txt: '光束繞著身邊掃一整圈' },
   star:   { need: 'spring', name: '星河墜落', seal: '河', txt: '流星下滿整個畫面' },
 };
+// 援軍：dmg 傷害倍率；hp 三種援軍自己的血量，跟主角無關，再乘上那一關敵人的傷害倍率（越後面的關卡，來幫忙的武將也越耐打）；up 每升一級多幾成；back 倒下幾秒後回來；mend 補血型每次幫援軍補幾成
+const ALLY = { dmg: .75, hp: { aid: 60, cut: 85, roar: 100 }, up: .2, back: 10, mend: .1 };
 const MOVE_MAX = 5;   // 每場最多帶幾種招式，體質和援軍不算
 const POOL = 10, REROLL = 2;   // 每場從已解鎖的招式抽 10 種；選卡「換一批」每場 2 次
 const TRIO = ['aid', 'cut', 'roar'];
@@ -354,6 +356,8 @@ for (const [name, type, hp, dmg, coin, boss, ally, map, flag, moves, k, combo] o
   const [ty, unit] = type.split(':');
   STAGES.push({ name, type: ty, unit, hp, dmg, coin, boss: boss.split(' '), ally: ally.split(' ').map(x => x.length > 1 ? x : null), mix: unit ? { [unit]: ARMY[unit][1] } : {}, mob: (m => m ? m[STAGES.length % 10 % m.length].split(' ') : [])(CHAPTERS[chOf(STAGES.length)].mob), fin: { h: SLOTS[3].h, ...(ty === 'awake' && { k: AWAKE[boss.split(' ')[3]].k }), ...(ty === 'awake' && STAGES.length > 80 && { plus: 1 }), ...(moves && { moves: moves.split(' '), k, combo: combo || 0 }) }, art: mapArt(map, flag) });
 }
+// 難度（表格裡的數字再乘這些）：前 10 關傷害 +10%、血 +5%；第 11 關起傷害 +20%、血 +10%，再逐關加，第 50 關時另加傷害 35%、血 10%；第 71 關起表格原本就跳升，逐關加的部分減半
+STAGES.forEach((s, i) => { if (i < 10) { s.dmg *= 1.1; s.hp *= 1.05; return; } const a = Math.min(1, (i - 9) / 40), b = i > 69 ? .5 : 1; s.dmg *= 1.2 * (1 + a * .35 * b); s.hp *= 1.1 * (1 + a * .1 * b); });
 const typeOf = i => { const s = STAGES[i], T = TYPES[s.type || 'normal']; return s.unit ? { ...T, name: ARMY[s.unit][0] + '特攻', tip: `${ARMY[s.unit][0]}特攻：${ARMY[s.unit][0]}特別多` } : T; };
 const slotsOf = i => SLOTS.map((q, n) => ({ ...q, ...typeOf(i).slots?.[n] }));
 // ── 無限模式：魔王一位接一位，打倒後 rest 秒來下一位，沒打倒最多等 gap 秒；第 every 位是覺醒魔王 ──
@@ -455,6 +459,7 @@ const GUIDE = {
     ['操作', '按住畫面拖曳就能走動，普攻和招式都會自動打。電腦可以用 WASD 或方向鍵移動、空白鍵放大招、P 鍵暫停。'],
     ['大招', '打倒敵人會集氣，右下角的圖亮起來就能按。每位主角的大招都不同，有些放的時候會無敵，頭上會倒數。'],
     ['升級', '左上角金色方塊是你的等級，旁邊藍色的是經驗條。撿地上的寶石會加經驗，滿了就升級，每次三選一。招式每場最多帶 5 種，體質和援軍不算在內。'],
+    ['援軍', `升級時可以找援軍，最多三位。每位都有自己的血量，腳下和右上角暫停鍵下面都看得到，跟你的血量分開算。被敵人碰到、站在紅圈裡或被飛過來的東西打到都會扣血。\n血扣完會倒下，${ALLY.back} 秒後回到你身邊；升級那位援軍會補滿血，倒下的也會馬上回來。補血型會順便幫其他援軍補血。\n三位都站著才會放合體絕招。`],
     ['換一批', '每場會從解鎖的招式裡隨機抽 10 種出來，最新解鎖的一定在。升級時三張都不喜歡，可以按「換一批」，每場 2 次。'],
     ['閃躲', '地上出現紅圈或紅色長條，就是要被打的地方，快點離開。敵人頭上跳出「！」代表要出招了。飛過來帶紅光的東西也會痛。各種小兵怎麼對付，看「敵人」那頁。'],
     ['撿東西', `雞腿補血，磁鐵把全場寶石吸過來。前三位魔王會掉寶箱，一次拿三樣強化。\n打小兵還會掉四種道具，${TOY.life} 秒沒撿就消失：\n${Object.values(TOYS).map(t => `${t.name}：${t.txt}`).join('\n')}\n無限模式撐越久，爆竹和冰糖的效果越弱。`],
@@ -495,7 +500,7 @@ const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com',
 
 // ── 首頁「更新」：最新的放最上面 ──
 const NEWS = [
-  ['2.0', '1/1', ['新的「商城」和「造型」：主角可以換新年裝', '背景音樂全部重錄：換成真的樂器演奏，魔王也有新的戰鬥曲', '「聲音」可以分開調音樂和音效的大小', '11 個招式換上新特效：雷電箭、銀河黑洞、風火輪、金光大網、紫電天罰、彩虹流星……', '新玩法「無限模式」：魔王一位接一位，看你能撐多久、拿幾分', '新的排行榜：比通關最高關卡，也比無限模式最高分，首頁按「排行」取個暱稱就能加入', '首頁改成兩顆大按鈕：左邊通關模式（先選關卡再出陣）、右邊無限模式', '「紀錄」分成通關和無限兩頁：無限模式會列出每位主角的最高分', '援軍變聰明：會自己衝出去打魔王、震退小兵，打完再回到身邊', '四種新道具：爆竹炸飛小兵、冰糖凍住全場、辣椒讓你變強 8 秒、紅包直接拿銅錢', '新的雲端存檔：在「存檔」開啟後自動備份，換手機輸入雲端碼就能接著玩']],
+  ['2.0', '1/1', ['新的「商城」和「造型」：主角可以換新年裝', '難度調整：第 4 關曹操和第 8 關趙雲血量變少；全部關卡的敵人都變強，第 11 關起更明顯；九億大招改掉一隻雞腿，布丁的補血和援軍加成降低，援軍狂攻的六秒大招不集氣', '援軍會受傷了：每位有自己的血量，腳下和右上角都看得到，扣完會倒下，10 秒後回來；傷害降低', '背景音樂全部重錄：換成真的樂器演奏，魔王也有新的戰鬥曲', '「聲音」可以分開調音樂和音效的大小', '11 個招式換上新特效：雷電箭、銀河黑洞、風火輪、金光大網、紫電天罰、彩虹流星……', '新玩法「無限模式」：魔王一位接一位，看你能撐多久、拿幾分', '新的排行榜：比通關最高關卡，也比無限模式最高分，首頁按「排行」取個暱稱就能加入', '首頁改成兩顆大按鈕：左邊通關模式（先選關卡再出陣）、右邊無限模式', '「紀錄」分成通關和無限兩頁：無限模式會列出每位主角的最高分', '援軍變聰明：會自己衝出去打魔王、震退小兵，打完再回到身邊', '四種新道具：爆竹炸飛小兵、冰糖凍住全場、辣椒讓你變強 8 秒、紅包直接拿銅錢', '新的雲端存檔：在「存檔」開啟後自動備份，換手機輸入雲端碼就能接著玩']],
   ['1.68', '12/30', ['迴旋鐮換新造型：普通的是銀月鐮，升級成死神雙鐮會變成紫光大鐮刀']],
   ['1.67', '12/30', ['爆擊數字重新設計：近戰是紅色爆炸、遠攻是漫畫框、招式和大招是紫色閃電']],
   ['1.66', '12/29', ['新增匿名統計，讓咖哩知道哪一關太難。只有次數，沒有任何能認出你的資料，說明頁有寫']],
