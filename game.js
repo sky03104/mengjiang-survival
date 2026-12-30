@@ -328,7 +328,7 @@ function awaken(b) {
 function bornStep(dt) { for (const q of W.born) if ((q.t -= dt) <= 0 && !W.over && W.foes.length < 170) { const e = addFoe(q.type, q.x, q.y); if (q.k) { e.hp *= q.k; e.max = e.hp; e.up = 1; } } W.born = W.born.filter(q => q.t > 0); }
 function kill(e) {
   e.gone = true; if (e.lily > W.t && !W.blooming && !W.over && W.lily.length < 24) W.lily.push({ x: e.x, y: e.y, t: 0, r: 64, d: W.H.dmg * (1 + W.lv * .035) * .75 }); if (e.tl) e.tl.t = 99; if (e.d.revive && !e.up && !W.over) { W.born.push({ type: e.type, x: e.x, y: e.y, t: 1.2, k: e.d.revive, face: e.face }); return; }   // 第一次倒下不算擊殺、沒有經驗
-  if (e.d.split) for (const s of [-1, 1]) W.born.push({ type: e.d.split, x: e.x + s * 14, y: e.y + s * 3, t: .12 }); W.kills++; if (!W.ultOn) W.ult = Math.min(1, W.ult + (e.boss ? .35 : .0125) * (1 + perm('ult')) / (W.endless ? 1 + W.t / ENDLESS.slowUlt : 1));
+  if (e.d.split) for (const s of [-1, 1]) W.born.push({ type: e.d.split, x: e.x + s * 14, y: e.y + s * 3, t: .12 }); W.kills++; if (!W.ultOn && W.allyT <= 0) W.ult = Math.min(1, W.ult + (e.boss ? .35 : .0125) * (1 + perm('ult')) / (W.endless ? 1 + W.t / ENDLESS.slowUlt : 1));
   if (e.boss) {
     W.loot += e.d.coin; if (W.endless && !e.help) endlessKill(); fxR('bigboom', e.x, e.y + 8, 150, 1.5); fx('crit', e.x, e.y - 40, 1.6); shake(14); W.stop = .12; sfx('boom');
     if (e.d.last || e.d.duo ? W.bossI > 3 && !W.foes.some(f => !f.gone && (f.d.last || f.d.duo)) : false) { W.over = 'win'; W.overT = 2; W.fx.length = Math.min(W.fx.length, 30); fxR('confetti', W.x, W.y + 60, 170, 1.9); for (const [x, y] of [[-95, -130], [90, -175], [0, -240]]) fxR('firework', W.x + x, W.y + y, 105, 1.4 + Math.random() * .4); W.foes.forEach(f => { if (!f.gone) { f.gone = true; W.dead.push(ghost(f)); } }); W.bad.length = W.tele.length = W.burn.length = W.born.length = 0; }
@@ -349,6 +349,14 @@ function hurt(d) {
   // 荊棘甲：一定在判斷主角倒下之後才反刺，勝負才不會被蓋掉
   const l = lvl('thorn'); if (l && !(W.t < W.thornT)) { const E = evo('thorn'), r = E ? 165 : 90 + l * 12; W.thornT = W.t + .8; fxR('thorns', W.x, W.y, r, .9); blast(W.x, W.y, r, E ? 195 : 60 + l * 35, 150); }
 }
+// 援軍受傷：每位自己算，不看主角的血量和護甲。A.hp 存比例（0～1）。倒下後等 ALLY.back 秒回到身邊
+const aMax = A => ALLY.hp[A.k] * (1 + ALLY.up * (lvl(A.k) - 1)) * W.ST.dmg / (1 - W.ez), alive = A => !(A.down > 0);
+function hurtA(A, d) {
+  if (!alive(A) || A.inv > 0 || W.over || W.morph) return; d *= W.ST.dmg; A.hp -= d / aMax(A); A.inv = .5; A.flash = .15; say(A.x, A.y - 78, '-' + Math.round(d), '#ffb59a');
+  if (A.hp <= 0) { A.hp = 0; A.down = ALLY.back; A.tg = null; A.act = 0; A.go = false; W.puffs.push({ x: A.x, y: A.y - 20, r: 24, t: 0, T: .6 }); say(A.x, A.y - 92, `${who(A.id).name}倒下了`, '#ff8a70', true); }
+}
+function wakeA(A) { A.hp = 1; A.inv = 1; if (!alive(A)) { A.down = 0; A.x = W.x; A.y = W.y; } fx('heal', A.x, A.y, .8, { sp: 1.6, foot: true }); }
+const hurtAll = (d, at) => { if (at(W)) hurt(d); for (const A of W.allies) if (at(A)) hurtA(A, d); };   // 範圍攻擊：主角和援軍都算
 const heal = n => { const v = Math.min(n, W.max - W.hp); if (v > .5) { W.hp += v; say(W.x, W.y - 84, '+' + Math.round(v), '#a8f08a', true); } };
 const blast = (x, y, r, d, push = 0, o) => { for (const e of W.foes) if (!e.gone && inR(e, x, y, r)) { const a = Math.atan2(e.y - y, e.x - x); hit(e, d, Math.cos(a) * push, Math.sin(a) * push, o); } };
 const drop = o => W.drops.push(Object.assign({ t: 0, T: .45, h: 260, x0: o.x, y0: o.y }, o));   // 從空中落下，落地才算傷害
@@ -441,11 +449,13 @@ function skills(dt) {
   for (const q of W.rays) { q.t += dt; if (q.E) rayHit(q, rayA(q)); } W.rays = W.rays.filter(q => q.t < q.T);
   if ((l = lvl('star')) && ready('star', (evo('star') ? .36 : .9) * h, dt)) { const E = evo('star'), c = inView(); for (let i = 0; i < (E ? 3 : 1 + (l >> 1)) && c.length; i++) { const e = c.splice(Math.random() * c.length | 0, 1)[0]; W.drops.push({ hide: 1, star: 1, t: 0, T: .35, x: e.x, y: e.y, r: E ? 54 : 36 + l * 3, d: E ? 50 : 14 + l * 6, push: 40 }); } }
   if (evo('thorn') && ready('thorn', 1.9 * h, dt)) { fxR('thorns', W.x, W.y, 165, 1); blast(W.x, W.y, 165, 130, 120); }
-  // 援軍跟在身邊
+  // 援軍跟在身邊。倒下的時候不動也不攻擊，合體絕招要三位都站著
   if (W.allyT > 0) { W.allyT -= dt; for (const k of TRIO) if (W.cd[k] > 0) W.cd[k] -= dt * 1.6; }
-  const n = W.allies.length, oath = TRIO.every(k => lvl(k)), am = (oath ? 1.5 : 1) * (W.H.ally || 1);
+  const oath = TRIO.every(k => lvl(k)) && W.allies.every(alive), am = (oath ? 1.5 : 1) * (W.H.ally || 1), ad = am * ALLY.dmg;
   W.allies.forEach((A, i) => {
     const s = [-1, 1, 0][i], hx = W.x + s * 62 - (s ? 0 : W.face * 20), hy = W.y + (s ? 26 : -44); let tx = hx, ty = hy, out = false;   // hx、hy 是主角身邊的位置
+    A.inv = Math.max(0, A.inv - dt); A.flash = Math.max(0, A.flash - dt); if (!alive(A)) { if ((A.down -= dt) <= 0) { A.x = hx; A.y = hy; wakeA(A); } return; }
+    if (A.inv <= 0) { const e = W.foes.find(e => !e.gone && !(e.stun > 0) && !(e.charm > 0) && !(e.tuck > 0) && !e.d.range && !e.d.fuse && Math.abs(e.x - A.x) < e.r + 13 && Math.abs(e.y - A.y) < e.r + 8); if (e) hurtA(A, e.d.dmg * (e.boss ? e.act === 'dash' ? 1.25 : .8 : 1.2 + W.t / 300)); if (!alive(A)) return; }
     if (A.k !== 'aid' && !(oath && W.cd.oath < .9)) {   // 重擊型去砍魔王或最近的敵人，震退型衝進最多敵人的地方；補血型留在身邊。要放合體絕招前先集合
       if ((A.look = (A.look || 0) - dt) <= 0 || !A.tg || A.tg.gone) { A.look = .4; A.tg = A.k === 'cut' ? allyFoe(A) : (W.cd.roar ?? 0) < 1 ? allyCrowd() : null; }
       const e = A.tg; if (e && !e.gone && Math.hypot(e.x - W.x, e.y - W.y) < LEASH + 40) { const q = e.x > A.x ? -1 : 1; out = true; tx = e.x + (A.k === 'cut' ? q * (e.r + 26) : 0); ty = e.y + 4; const l = Math.hypot(tx - W.x, ty - W.y); if (l > LEASH) { tx = W.x + (tx - W.x) / l * LEASH; ty = W.y + (ty - W.y) / l * LEASH; } }
@@ -454,16 +464,16 @@ function skills(dt) {
     A.go = d > 7 && v > 0; if (d > 1) { A.x += dx / d * v; A.y += dy / d * v; } if (Math.hypot(hx - A.x, hy - A.y) > 400) { A.x = hx; A.y = hy; } if (A.go && Math.abs(dx) > 4) A.face = dx > 0 ? 1 : -1; else if (out && A.act <= 0) A.face = A.tg.x > A.x ? 1 : -1;
     A.ph += dt * (A.go ? 11 : 3); A.act = Math.max(0, A.act - dt); if (A.show > 0) A.show -= dt; A.rest = A.go ? 0 : (A.rest || 0) + dt; const l = lvl(A.k);
     const E = EL[who(A.id).el];
-    if (A.k === 'aid' && ready('aid', 5.5 * h, dt)) { heal(4 + l * 3 * am); fx('heal', W.x, W.y, .8, { sp: 1.6, foot: true }); A.act = .35; const e = near(A.x, A.y, 260); if (e) { fxR(l > 2 ? E.big : E.hit, e.x, e.y, 62, l > 2 ? .9 : .6); blast(e.x, e.y, 62, (32 + l * 15) * am, 80, { stun: .4 }); } }
-    if (A.k === 'cut' && (W.cd.cut = (W.cd.cut ?? .5) - dt) <= 0) { const e = A.tg && !A.tg.gone && inR(A.tg, A.x, A.y, 95) ? A.tg : near(A.x, A.y, 95); if (e) { W.cd.cut = 1.9 * h; A.act = .3; A.face = e.x > A.x ? 1 : -1; const r = 58 + l * 7; fx('cleave', e.x - A.face * 26, e.y, A.face * r / 58, { sy: r / 58, sp: 2 }); if (l > 2) fxR(E.big, e.x, e.y + 8, r, .5); blast(e.x, e.y, r, (30 + l * 16) * am, 150); } }
-    if (A.k === 'roar' && (W.cd.roar = (W.cd.roar ?? .5) - dt) <= 0 && near(A.x, A.y, 110) && (W.cd.roar < -1.2 || !A.tg || inR(A.tg, A.x, A.y, 70))) { A.tg = null; A.look = .6; W.cd.roar = 3.2 * h; A.act = .4; const r = 92 + l * 12; fxR('quake', A.x, A.y, r, .9); if (l > 2) fxR(E.big, A.x, A.y, r, .7); blast(A.x, A.y, r, (22 + l * 12) * am, 260, { stun: .8 }); shake(3); }
+    if (A.k === 'aid' && ready('aid', 5.5 * h, dt)) { heal(4 + l * 3 * am); for (const B of W.allies) if (alive(B)) B.hp = Math.min(1, B.hp + ALLY.mend); fx('heal', W.x, W.y, .8, { sp: 1.6, foot: true }); A.act = .35; const e = near(A.x, A.y, 260); if (e) { fxR(l > 2 ? E.big : E.hit, e.x, e.y, 62, l > 2 ? .9 : .6); blast(e.x, e.y, 62, (32 + l * 15) * ad, 80, { stun: .4 }); } }
+    if (A.k === 'cut' && (W.cd.cut = (W.cd.cut ?? .5) - dt) <= 0) { const e = A.tg && !A.tg.gone && inR(A.tg, A.x, A.y, 95) ? A.tg : near(A.x, A.y, 95); if (e) { W.cd.cut = 1.9 * h; A.act = .3; A.face = e.x > A.x ? 1 : -1; const r = 58 + l * 7; fx('cleave', e.x - A.face * 26, e.y, A.face * r / 58, { sy: r / 58, sp: 2 }); if (l > 2) fxR(E.big, e.x, e.y + 8, r, .5); blast(e.x, e.y, r, (30 + l * 16) * ad, 150); } }
+    if (A.k === 'roar' && (W.cd.roar = (W.cd.roar ?? .5) - dt) <= 0 && near(A.x, A.y, 110) && (W.cd.roar < -1.2 || !A.tg || inR(A.tg, A.x, A.y, 70))) { A.tg = null; A.look = .6; W.cd.roar = 3.2 * h; A.act = .4; const r = 92 + l * 12; fxR('quake', A.x, A.y, r, .9); if (l > 2) fxR(E.big, A.x, A.y, r, .7); blast(A.x, A.y, r, (22 + l * 12) * ad, 260, { stun: .8 }); shake(3); }
   });
   if (oath) {
     if (!W.oath) { W.oath = 1; banner(W.crew[0], ...W.crew.slice(1, 4)); sfx('ult'); W.cd.oath = 1.2; }
     if ((W.cd.oath -= dt) <= 0) { W.cd.oath = 11; for (const A of W.allies) A.show = .9; const [, , , , form, ofx] = W.crew;
-      if (form === 'fall') { const seen = new Set(); for (let i = 0; i < 6; i++) { const e = near(W.x, W.y, 300, seen); if (!e) break; seen.add(e); W.drops.push({ hide: 1, t: 0, T: .3 + i * .12, x: e.x, y: e.y, r: 80, d: 62, push: 90, ofx }); } }
-      else if (form === 'ring') { shake(8); for (let i = 0; i < 3; i++) { const r = 105 + i * 55, n = 3 + i * 2; for (let j = 0; j < n; j++) { const a = j / n * TAU + i * .5; fxR(ofx, W.x + Math.cos(a) * r * .72, W.y + Math.sin(a) * r * .72 / KY, 36 + i * 6, .7 + i * .15); } blast(W.x, W.y, r, 30, 140, { stun: .3 }); } }
-      else for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rand(0, .5); shot({ k: 'tornado', x: W.x, y: W.y, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125 / 1.2, r: 34, d: 46, pierce: 99, push: 60, life: 2.6, ofx: ofx === 'tornado' ? 0 : ofx }); } sfx('ult'); }
+      if (form === 'fall') { const seen = new Set(); for (let i = 0; i < 6; i++) { const e = near(W.x, W.y, 300, seen); if (!e) break; seen.add(e); W.drops.push({ hide: 1, t: 0, T: .3 + i * .12, x: e.x, y: e.y, r: 80, d: 62 * ALLY.dmg, push: 90, ofx }); } }
+      else if (form === 'ring') { shake(8); for (let i = 0; i < 3; i++) { const r = 105 + i * 55, n = 3 + i * 2; for (let j = 0; j < n; j++) { const a = j / n * TAU + i * .5; fxR(ofx, W.x + Math.cos(a) * r * .72, W.y + Math.sin(a) * r * .72 / KY, 36 + i * 6, .7 + i * .15); } blast(W.x, W.y, r, 30 * ALLY.dmg, 140, { stun: .3 }); } }
+      else for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rand(0, .5); shot({ k: 'tornado', x: W.x, y: W.y, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125 / 1.2, r: 34, d: 46 * ALLY.dmg, pierce: 99, push: 60, life: 2.6, ofx: ofx === 'tornado' ? 0 : ofx }); } sfx('ult'); }
   }
 }
 function castUlt() {
@@ -477,7 +487,7 @@ function castUlt() {
   if (K === 'dash') { on('dash', 0, W.H.dash.n); W.seen = new Set(); }
   if (K === 'ram') on('ram', 4); if (K === 'storm') on('storm', 6); if (K === 'shield') on('shield', 6); W.ultTick = 0;
   if (K === 'hammer') { on('hammer', 1); drop({ art: 'hammer', size: 230, x: W.x + W.face * 40, y: W.y, h: 620, T: .6, r: 340, d: 210 * p, push: 380, stun: 2, fx: 'quake', big: 1 }); }
-  if (K === 'warm') { on('warm', 1.2, 3); heal(W.max * .4); W.allyT = 6; fx('heal', W.x, W.y, 1.4, { sp: 1.2, foot: true }); }
+  if (K === 'warm') { on('warm', 1.2, 3); heal(W.max * .2); for (const A of W.allies) if (!alive(A)) wakeA(A); W.allyT = 6; fx('heal', W.x, W.y, 1.4, { sp: 1.2, foot: true }); }
   if (K === 'charm') { on('charm', 5); W.hearts = 5; fx('smite', W.x, W.y, 2, { sp: 1.4 }); blast(W.x, W.y, 270, 30 * p, 0); for (const e of W.foes) if (inR(e, W.x, W.y, 270)) { e.charm = 5; if (e.boss) e.slow = 3; else e.stun = 5; } }
 }
 // 無敵倒數：W.god = { t: 還剩幾秒, T: 總共幾秒 }，只算大招的無敵，挨打後的短暫閃爍不算
@@ -548,7 +558,7 @@ function foeStep(e, dt) {
   }
   if (e.tuck > 0) { e.tuck -= dt; return; }   // 鐵甲龜縮殼
   if (e.d.fuse) {   // 炸彈兵：點火後站著不動，紅圈滿了就爆，自己人也會被炸
-    if (e.lit > 0) { if (!W.tele.includes(e.tl)) W.tele.push(e.tl); e.lit -= dt; e.tl.t = Math.min(e.d.fuse - e.lit, e.d.fuse - .001) - dt; if (e.lit <= 0) { const { x, y } = e; fxR('boom', x, y + 6, BOMB, .6); sfx('boom'); shake(3); if (inR({ x: W.x, y: W.y, r: 5 }, x, y, BOMB)) hurt(e.d.dmg * (1.2 + W.t / 300)); kill(e); for (const f of W.foes) if (!f.boss && inR(f, x, y, BOMB)) hit(f, 40, 0, 0, { quiet: 1 }); } return; }
+    if (e.lit > 0) { if (!W.tele.includes(e.tl)) W.tele.push(e.tl); e.lit -= dt; e.tl.t = Math.min(e.d.fuse - e.lit, e.d.fuse - .001) - dt; if (e.lit <= 0) { const { x, y } = e; fxR('boom', x, y + 6, BOMB, .6); sfx('boom'); shake(3); hurtAll(e.d.dmg * (1.2 + W.t / 300), p => inR({ x: p.x, y: p.y, r: 5 }, x, y, BOMB)); kill(e); for (const f of W.foes) if (!f.boss && inR(f, x, y, BOMB)) hit(f, 40, 0, 0, { quiet: 1 }); } return; }
     if (d < 58) { e.lit = e.d.fuse; e.tl = { k: 'ring', x: e.x, y: e.y, r: BOMB, t: 0, T: e.d.fuse }; return; }
   }
   if (e.d.heal && (e.hc = (e.hc ?? 2) - dt) <= 0) { e.hc = 3.5; let n = 0; for (const f of W.foes) if (!f.boss && !f.gone && f !== e && f.hp < f.max && Math.hypot(f.x - e.x, f.y - e.y) < 120) { f.hp = Math.min(f.max, f.hp + f.max * e.d.heal); if (n++ < 5) say(f.x, f.y - 44, '+', '#7dff9a'); } if (n) W.heals.push({ x: e.x, y: e.y, t: 0 }); }
@@ -560,8 +570,9 @@ function foeStep(e, dt) {
   if (!e.d.range && e.cd <= 0 && Math.abs(dx) < e.r + 13 && Math.abs(dy) < e.r + 8) { e.cd = .8; hurt(e.d.dmg * (1.2 + W.t / 300)); }
 }
 // 法術型招式。mark＝地上先出紅圈，時間到才打下來
-const mark = (x, y, r, T, d, then) => W.tele.push({ k: 'ring', x, y, r, t: 0, T, go(q) { then(q); if (inR({ x: W.x, y: W.y, r: 5 }, q.x, q.y, q.r)) hurt(d); } });
-const strike = (x, y, a, len, w, T, d, then) => W.tele.push({ k: 'line', x, y, a, len, w, t: 0, T, go(q) { then(q); const c = Math.cos(a), s = Math.sin(a), dx = W.x - x, dy = W.y - y, l = dx * c + dy * s; if (l > -20 && l < len && Math.abs(dy * c - dx * s) < w / 2 + 6) hurt(d); } });
+const mark = (x, y, r, T, d, then) => W.tele.push({ k: 'ring', x, y, r, t: 0, T, go(q) { then(q); hurtAll(d, p => inR({ x: p.x, y: p.y, r: 5 }, q.x, q.y, q.r)); } });
+const inLine = (p, x, y, a, len, w) => { const c = Math.cos(a), s = Math.sin(a), dx = p.x - x, dy = p.y - y, l = dx * c + dy * s; return l > -20 && l < len && Math.abs(dy * c - dx * s) < w / 2 + 6; };
+const strike = (x, y, a, len, w, T, d, then) => W.tele.push({ k: 'line', x, y, a, len, w, t: 0, T, go(q) { then(q); hurtAll(d, p => inLine(p, x, y, a, len, w)); } });
 const late = (n, s) => { for (const q of W.tele.slice(-n)) q.late = s; };
 const vfx = (n, x, y, k, alt, r) => IMG['fx_' + n] ? fx(n, x, y, k, { foot: 1, must: 1 }) : fxR(alt, x, y, r, .8);
 const SPELLS = {
@@ -570,7 +581,7 @@ const SPELLS = {
   bolts(b, D, rage) { const n = D.last ? rage ? 8 : 5 : 3; for (let i = 0; i < n; i++) { const a = rand(0, TAU), l = i ? rand(50, 150) : 0; mark(W.x + Math.cos(a) * l, W.y + Math.sin(a) * l / KY, 50, .8 + i * .15, D.dmg, q => { fxR(EL[D.el].hit, q.x, q.y + 6, q.r * 1.1, .7); if (!FLAT[EL[D.el].hit]) fxR('quake', q.x, q.y, q.r, .8); shake(3); sfx('boom'); }); } },
   burn(b, D, rage) { const n = D.last ? rage ? 6 : 4 : 3; for (let i = 0; i < n; i++) { const a = rand(0, TAU), l = i ? rand(60, 165) : 0; mark(W.x + Math.cos(a) * l, W.y + Math.sin(a) * l / KY, 56, .85 + i * .12, D.dmg * .8, q => { fxR(EL[D.el].hit, q.x, q.y + 6, q.r * 1.1, .7); W.burn.push({ el: D.el, x: q.x, y: q.y, r: 50, t: 0, T: 4, k: .5, d: D.dmg * .4 }); sfx('boom'); }); } },
   trap(b, D, rage) { const n = 8, r = rage ? 92 : 104, a0 = rand(0, TAU), x = W.x, y = W.y, gap = Math.random() * n | 0; for (let i = 0; i < n; i++) { if (i === gap) continue; const a = a0 + i / n * TAU; mark(x + Math.cos(a) * r, y + Math.sin(a) * r / KY, 40, .9, D.dmg * .75, q => fxR(EL[D.el].hit, q.x, q.y + 4, q.r, .6)); } mark(x, y, 62, 1.5, D.dmg, q => { fxR(EL[D.el].big, q.x, q.y + 8, 80, .8); if (!FLAT[EL[D.el].big]) fxR('quake', q.x, q.y, q.r, .8); shake(6); sfx('boom'); }); },
-  breath(b, D, rage) { const T = b.tele, c = Math.cos(T.a), s = Math.sin(T.a), dx = W.x - T.x, dy = W.y - T.y, l = dx * c + dy * s; if (l > -20 && l < T.len && Math.abs(dy * c - dx * s) < T.w / 2 + 6) hurt(D.dmg * 1.4); fx('breath', T.x, T.y, 3, { sy: 1.5, rot: T.a, sp: 1.6 }); for (let i = 1; i < 7; i++) { const x = T.x + c * i * 64, y = T.y + s * i * 64; if (i % 2) fx('boom', x, y - 10, 1.1, { sp: 1.3 + i * .1 }); if (i % 2 || rage) W.burn.push({ el: D.el, x, y, r: 44, t: 0, T: rage ? 3.5 : 2.5, k: .5, d: D.dmg * .35 }); } shake(12); sfx('boom'); },
+  breath(b, D, rage) { const T = b.tele, c = Math.cos(T.a), s = Math.sin(T.a); hurtAll(D.dmg * 1.4, p => inLine(p, T.x, T.y, T.a, T.len, T.w)); fx('breath', T.x, T.y, 3, { sy: 1.5, rot: T.a, sp: 1.6 }); for (let i = 1; i < 7; i++) { const x = T.x + c * i * 64, y = T.y + s * i * 64; if (i % 2) fx('boom', x, y - 10, 1.1, { sp: 1.3 + i * .1 }); if (i % 2 || rage) W.burn.push({ el: D.el, x, y, r: 44, t: 0, T: rage ? 3.5 : 2.5, k: .5, d: D.dmg * .35 }); } shake(12); sfx('boom'); },
   // 覺醒大招：回傳要站定幾秒
   arms(b, D) { const a = Math.atan2(W.y - b.y, W.x - b.x), T0 = .75, N = D.plus ? 12 : 6; for (let i = 0; i < N; i++) { const q = a + ([0, 3, 1, 4, 2, 5][i % 6] + (i > 5 ? .5 : 0)) * TAU / 6; strike(b.x, b.y - 6, q, 235, 62, T0 + i * .22 + (i > 5 ? .5 : 0), D.dmg, t => { if (!i) fx('v_slash', b.x, b.y - 60, 1, { must: 1 }); if (IMG.fx_v_claw) fx('v_claw', t.x, t.y, .84, { sy: Math.cos(q) < -.01 ? -.84 : .84, rot: q, foot: 1, must: 1 }); else for (let j = 1; j < 4; j++) fxR(j < 3 ? 'gslam' : 'hands', t.x + Math.cos(q) * j * 68, t.y + Math.sin(q) * j * 68 + 8, 44, .55); b.face = Math.cos(q) > 0 ? 1 : -1; shake(7); sfx('boom'); }); } if (D.plus) late(6, 1.7); return T0 + (D.plus ? 3.1 : 1.25); },   // 第 90 關多一輪，轉半格劈在剛剛的空檔
   swords(b, D) {
@@ -630,7 +641,7 @@ function bossStep(b, dt, dx, dy, d, sp) {
       if (b.act === 'slam') { b.x = T.x; b.y = T.y - 4; if (!FLAT[EL[D.el].big]) fxR('quake', T.x, T.y, 110, 1); fxR(EL[D.el].big, T.x, T.y + 8, 100, .8); }
       if (b.act === 'spin') { fxR(EL[D.el].big, b.x, b.y + 8, 120, .8); fx('spin', b.x, b.y - 6, 1.9, { sy: 3, sp: 1.7 }); }
       if (b.act === 'ring') { fxR(EL[D.el].big, b.x, b.y + 6, 70, .7); const n = rage ? 18 : 12; for (let i = 0; i < n; i++) { const a = (i + (b.mv % 2) * .5) / n * TAU; W.bad.push({ k: D.el, x: b.x, y: b.y - 20, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, d: D.dmg * .7, r: 10, t: 0 }); } }
-      else if (inR({ x: W.x, y: W.y, r: 6 }, T.x, T.y, T.r)) hurt(D.dmg * 1.3);
+      else hurtAll(D.dmg * 1.3, p => inR({ x: p.x, y: p.y, r: 6 }, T.x, T.y, T.r));
       shake(9); sfx('boom'); rest();
     }
   }
@@ -658,8 +669,8 @@ function step(dt, mx, my) {
   lilyStep(dt); W.still = W.moving ? 0 : (W.still || 0) + dt; W.web -= dt; for (const q of W.heals) q.t += dt; W.heals = W.heals.filter(q => q.t < .7); bornStep(dt); for (const q of W.drops) { q.t += dt; if (q.t < q.T) continue; q.end = 1; if (q.ofx) { fxR(q.ofx, q.x, q.y + 6, q.r * .7, .7); shake(3); } else if (q.star) fxR('star', q.x, q.y + 4, q.r, .5); else if (q.hide) { fxR('quake', q.x, q.y, q.r, .9); shake(5); } else if (q.fx === 'hero') heroFx(q.x, q.y + 4, q.r, .8); else if (q.big) { fxR('quake', q.x, q.y, q.r, 1.1); ultFx(q.x, q.y + 20); } else { fxR('quake', q.x, q.y, q.r, 1.1); fx('boom', q.x, q.y - 20, 2.6); } byAtk(q.atk ? 'comic' : 'volt', () => blast(q.x, q.y, q.r, q.d, q.push, { stun: q.stun })); if (q.big) { shake(18); W.stop = .1; } if (!q.star) sfx('boom'); } W.drops = W.drops.filter(q => !q.end);
   for (const s of W.shots) { s.t += dt; if (s.back && s.t > s.back) { if (!s.rt) { s.rt = 1; s.seen.clear(); } const X = W.x - s.x, Y = W.y - 10 - s.y, D = Math.hypot(X, Y) || 1; s.vx = X / D * 380; s.vy = Y / D * 380; if (D < 24) s.life = 0; } if (s.homing) { if (!s.tg || s.tg.gone || s.seen.has(s.tg)) s.tg = near(s.x, s.y, 320, s.seen); if (s.tg) { const v = Math.hypot(s.vx, s.vy), dx = s.tg.x - s.x, dy = s.tg.y - 12 - s.y, l = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 7); s.vx += (dx / l * v - s.vx) * k; s.vy += (dy / l * v - s.vy) * k; const n = v / (Math.hypot(s.vx, s.vy) || 1); s.vx *= n; s.vy *= n; } } s.x += s.vx * dt; s.y += s.vy * dt; if (s.k === 'tornado' && s.t % .4 < dt) { s.seen.clear(); if (s.ofx && W.fx.length < 45) fxR(s.ofx, s.x, s.y + 14, 36, .55); } for (const e of F) { if (e.gone || s.pierce <= 0 || s.seen.has(e)) continue; const dx = e.x - s.x, dy = e.y - 12 - s.y, r = s.r + e.r; if (dx * dx + dy * dy < r * r) { s.seen.add(e); s.pierce--; if (s.hfx && !s.burst) heroFx(s.x, s.y + 12, 26, .35); if (s.burst) { fxR('splash', s.x, s.y + 14, s.burst, .5); byAtk(s.hfx ? 'comic' : 'volt', () => blast(s.x, s.y + 12, s.burst, s.d, s.push, { slow: s.slow })); break; } const v = Math.hypot(s.vx, s.vy); byAtk(s.hfx ? 'comic' : 'volt', () => hit(e, s.d, s.vx / v * s.push, s.vy / v * s.push)); } } }
   W.shots = W.shots.filter(s => s.t < s.life && s.pierce > 0);
-  for (const s of W.bad) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; if (Math.abs(s.x - W.x) < s.r + 9 && Math.abs(s.y - (W.y - 18)) < s.r + 13) { if (s.k === 'web' && !W.over) W.web = 1.3; if (W.inv <= 0) hurt(s.d); s.t = 99; } } W.bad = W.bad.filter(s => s.t < 5);
-  for (const z of W.burn) { z.t += dt; z.k -= dt; if (z.k <= 0 && inR({ x: W.x, y: W.y, r: 4 }, z.x, z.y, z.r)) { z.k = .6; if (W.inv <= 0) hurt(z.d); } } W.burn = W.burn.filter(z => z.t < z.T);
+  for (const s of W.bad) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; if (Math.abs(s.x - W.x) < s.r + 9 && Math.abs(s.y - (W.y - 18)) < s.r + 13) { if (s.k === 'web' && !W.over) W.web = 1.3; if (W.inv <= 0) hurt(s.d); s.t = 99; } for (const A of W.allies) if (Math.abs(s.x - A.x) < s.r + 9 && Math.abs(s.y - (A.y - 18)) < s.r + 13) hurtA(A, s.d); } W.bad = W.bad.filter(s => s.t < 5);
+  for (const z of W.burn) { z.t += dt; z.k -= dt; if (z.k <= 0 && inR({ x: W.x, y: W.y, r: 4 }, z.x, z.y, z.r)) { z.k = .6; if (W.inv <= 0) hurt(z.d); } for (const A of W.allies) if (inR({ x: A.x, y: A.y, r: 4 }, z.x, z.y, z.r)) hurtA(A, z.d); } W.burn = W.burn.filter(z => z.t < z.T);
   for (const z of W.zones) { z.t += dt; if ((z.tick -= dt) <= 0) { z.tick = .3; blast(z.x, z.y, z.r, z.d, 0, { stun: .4, slow: .8, quiet: true }); } } W.zones = W.zones.filter(z => z.t < z.T);
   // 撿東西
   if (W.chili > 0 && (W.chili -= dt) <= 0) sfx('off'); for (const i of W.items) if (i.T && (i.t += dt) > i.T) i.got = 1;
@@ -682,7 +693,7 @@ function gain(v) { W.xp += v; sfx('gem'); while (W.xp >= xpNeed(W.lv)) { W.xp -=
 function apply(k) {
   if (k[0] === '+') { const q = k.slice(1); W.evo[q] = 1; W.cd[q] = 0; banner(`合體！${EVO[q].name}`); sfx('ult'); shake(8); fxR('sunburst', W.x, W.y + 30, 120, .9); return; }
   if (MORE[k]) { W.more[k] = more(k) + 1; if (k === 'feast') heal(W.max * .5); if (k === 'bone') { const n = W.max * .15; W.max += n; W.hp += n; } return; } W.up[k] = lvl(k) + 1; if (k === 'body') { const n = W.H.hp * .22; W.max += n; W.hp += n; }
-  if (UPS[k].ally && lvl(k) === 1) W.allies.push({ k, id: allyId(k), x: W.x, y: W.y, face: 1, ph: 0, act: 0, go: false });
+  if (UPS[k].ally) { if (lvl(k) === 1) W.allies.push({ k, id: allyId(k), x: W.x, y: W.y, face: 1, ph: 0, act: 0, go: false, hp: 1, inv: 1, flash: 0, down: 0 }); else wakeA(W.allies.find(A => A.k === k)); }
 }
 function choices(n) {
   const got = TRIO.filter(k => lvl(k)).length, mv = moves();
@@ -992,6 +1003,10 @@ function drawMorph(e) {   // 變身動畫：腳底對齊，體型一格一格接
   const id = e.boss + '_morph', m = META.art[id], im = IMG[id]; if (!im) return false; const [n, A] = morphN(e), u = MORPH - e.at - A[n], k0 = e.d.h / m.b, k = k0 + (AWAKE[e.boss].h * .96 / m.e - k0) * n / (m.n - 1), p = .1 * Math.exp(-u * 9);
   g.scale(-e.face * k * (1 - p), k * (1 + p)); g.translate(rand(-1, 1) * (2 + n), 0); const put = i => g.drawImage(i, n * m.w, 0, m.w, m.h, -m.w / 2, -m.g, m.w, m.h); put(im); if (e.flash > 0) { g.globalAlpha = e.flash / .16 * .9; put(WHITE[id] ||= whiteOf(im)); g.globalAlpha = 1; } return true;
 }
+// 援軍腳下的血條
+function drawAllyHp() {
+  for (const A of W.allies) if (alive(A)) { const w = 42, x = A.x - w / 2, y = A.y + 12; g.lineCap = 'round'; for (const [c, z, k] of [['#2f1d14', 10, 1], ['#6b5a4c', 6, 1], [A.hp > .5 ? '#6fd06a' : A.hp > .25 ? '#ffc93d' : '#ff5a3c', 6, A.hp]]) { g.strokeStyle = c; g.lineWidth = z; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * k, y); g.stroke(); } }
+}
 // 羈絆：兩位之間的線、頭上的標記，還有叫人助陣的倒數圈
 function drawBonds() {
   for (const e of W.foes) if (e.boss && !e.gone) {
@@ -1059,7 +1074,7 @@ function draw() {
   for (const d of W.dead) L.push([d.e.y, () => drawFoe(d.e, d)]);
   for (const q of W.born) if (q.k) L.push([q.y, () => { const A = ART.foe[q.type], z = q.t < .45 ? 1 - q.t / .45 : 0; shadow(q.x, q.y, 14); g.save(); g.translate(q.x + (z ? rand(-2, 2) : 0), q.y); g.rotate((1 - z) * 1.45 * q.face); g.drawImage(A.n[0], -44, -79, 88, 88); g.restore(); }]);   // 倒在地上的骷髏兵
   for (const i of W.items) if (!i.T || i.T - i.t > 4 || (i.t * 6 | 0) % 2) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.T) { const z = 1 + Math.sin(W.t * 5) * .08; g.globalAlpha = .3; g.fillStyle = TOYS[i.k].c; ell(i.x, i.y, 26 * z); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = TOYS[i.k].c; g.stroke(); } if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
-  for (const A of W.allies) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
+  for (const A of W.allies) if (alive(A)) { shadow(A.x, A.y, 19); L.push([A.y, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); if (A.inv > 0 && A.inv < .5 && A.flash > 0) g.globalAlpha = .5; g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   L.push([W.y, () => {
     shadow(W.x, W.y, W.H.size * .42); if (W.chili > 0 && (W.chili > 1.5 || (W.chili * 8 | 0) % 2)) { const r = W.H.size * .58, z = W.H.size * 1.5; g.globalAlpha = .75; g.drawImage(ART.orb, W.x - z / 2, W.y - W.H.size * .45 - z / 2, z, z); g.globalAlpha = .3; g.fillStyle = '#ff5a1f'; ell(W.x, W.y, r); g.fill(); g.globalAlpha = 1; g.lineWidth = 5; g.strokeStyle = '#ff7a1f'; g.beginPath(); g.ellipse(W.x, W.y, r, r / KY, 0, -TAU / 4, -TAU / 4 + TAU * W.chili / TOY.chili); g.stroke(); } const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st || wear(W.id) ? -1 : 0; if (wear(W.id) && W.still > .8) { act = 'idle'; i = (W.still - .8) * 1.9; } else if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * (META.art[W.id].skill?.n || 2); } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
     const y = W.y - (!W.moving && act === 'walk' ? 0 : 0); g.save(); if (W.over === 'lose') { g.translate(W.x, W.y); g.rotate(Math.min(1.4, (1.1 - W.overT) * 3)); g.translate(-W.x, -W.y); } else if (W.inv > 0 && W.inv < .35 && !W.god) g.globalAlpha = (W.t * 24 | 0) % 2 ? .45 : 1;
@@ -1088,7 +1103,8 @@ function draw() {
   if (W.ultOn === 'storm') { const r = 122 * Math.min(1, (6 - W.ultT) * 3); for (let i = 0; i < 12; i++) { const o = i % 2, a = W.t * (o ? -5 : 6) + i / 6 * TAU, z = r * (o ? .62 : 1); g.drawImage(ART.cheese, W.x + Math.cos(a) * z - 19, W.y - 22 + Math.sin(a) * z / KY - 17, 38, 34); } }
   if (UL && UL[3]) { g.globalAlpha = .85; uloop(); g.globalAlpha = 1; }
   if (W.ultOn === 'shield') { const a = Math.min(1, W.ultT * 2); g.globalAlpha = .16 * a; g.fillStyle = '#7bd46b'; ell(W.x, W.y, 145); g.fill(); g.globalAlpha = .3 * a; g.fillStyle = '#d8ffd0'; g.beginPath(); g.ellipse(W.x, W.y - 40, 52, 62, 0, 0, 7); g.fill(); g.globalAlpha = .9 * a; g.lineWidth = 3; g.strokeStyle = '#eaffdf'; g.stroke(); g.globalAlpha = 1; }
-  if (W.allyT > 0) for (const A of W.allies) g.drawImage(ART.heart, A.x - 9, A.y - 92 + Math.sin(W.t * 7 + A.x) * 3, 18, 18);
+  drawAllyHp();
+  if (W.allyT > 0) for (const A of W.allies) if (alive(A)) g.drawImage(ART.heart, A.x - 9, A.y - 92 + Math.sin(W.t * 7 + A.x) * 3, 18, 18);
   for (const f of W.fx) if (!f.foot) drawFx(f);
   for (const z of W.zones) { const a = Math.min(1, z.t * 4, (z.T - z.t) * 2); for (let i = 0; i < 26; i++) { const q = i * 2.4 + z.t * .25, r = z.r * Math.sqrt((i + .5) / 26) * Math.min(1, z.t * 3), R = 48 + (i % 4) * 9; g.globalAlpha = a * .5; g.drawImage(ART.smoke, z.x + Math.cos(q) * r - R, z.y - 16 + Math.sin(q) * r / KY + Math.sin(z.t * 2 + i) * 5 - R, R * 2, R * 2); } g.globalAlpha = 1; }
   drawBonds(); drawGod();
@@ -1105,8 +1121,10 @@ function bossHud() {
 function hud(force) {
   $('xp').style.transform = `scaleX(${clamp(W.xp / xpNeed(W.lv), 0, 1)})`; $('hp').style.transform = `scaleX(${W.hp / W.max})`; $('ult').style.setProperty('--p', W.ult * 360 + 'deg'); $('ult').classList.toggle('full', W.ult >= 1);
   const xpP = Math.floor(clamp(W.xp / xpNeed(W.lv), 0, 1) * 100), k = [W.lv, xpP, Math.ceil(W.hp), W.t | 0, W.kills, W.boss?.boss, W.boss?.woke && !W.morph].join(); if (k !== hudKey || force) { hudKey = k; if (+$('lv').textContent < W.lv && W.lv > 1) { $('lvB').classList.remove('up'); void $('lvB').offsetWidth; $('lvB').classList.add('up'); } $('lv').textContent = W.lv; $('xpT').textContent = `經驗 ${xpP}%`; $('hpT').textContent = `${Math.min(Math.ceil(W.hp), Math.round(W.max))}／${Math.round(W.max)}`; $('time').textContent = mmss(W.t); $('kills').textContent = W.endless ? `${num(scoreOf(W))} 分` : W.kills; $('nowSt').textContent = W.endless ? `第 ${W.endless.w + 1} 波` : `第 ${W.si + 1} 關`; }
-  bossHud();
-  if (force) $('own').replaceChildren(...Object.keys(W.up).map(k => { const s = document.createElement('span'); s.className = 'own'; const n = document.createElement('em'); n.textContent = lvl(k); s.append(icon(k), n); s.title = evo(k) ? EVO[k].name : nameOf(k); return s; }));
+  bossHud(); [...$('ally').children].forEach((s, i) => { const A = W.allies[i]; if (!A) return; const out = !alive(A), c = 'al' + (out ? ' out' : A.hp <= .25 ? ' low' : A.hp <= .5 ? ' mid' : ''); if (s.className !== c) s.className = c; s.querySelector('i').style.transform = `scaleX(${out ? 1 - A.down / ALLY.back : A.hp})`; });   // 倒下時橫條變灰，慢慢跑滿就回來
+  if (force) $('own').replaceChildren(...Object.keys(W.up).filter(k => !UPS[k].ally).map(k => { const s = document.createElement('span'); s.className = 'own'; const n = document.createElement('em'); n.textContent = lvl(k); s.append(icon(k), n); s.title = evo(k) ? EVO[k].name : nameOf(k); return s; }));
+  // 援軍放右上，暫停鍵下面：頭像、等級、血條
+  if (force) $('ally').replaceChildren(...W.allies.map(A => { const s = document.createElement('span'), n = document.createElement('em'), b = document.createElement('div'); s.className = 'al'; n.textContent = lvl(A.k); b.className = 'bar'; b.append(document.createElement('i')); s.append(icon(A.k), n, b); s.title = nameOf(A.k); return s; }));
 }
 
 /* ── 操作 ── */

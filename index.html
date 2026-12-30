@@ -102,6 +102,8 @@ h1,h2{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:
 .right{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-weight:700;font-size:15px;line-height:20px;text-align:right;white-space:nowrap;text-shadow:0 1px 3px #000}#nowSt{display:block;font-weight:900;color:#ffdc7a}
 #pauseB{pointer-events:auto;width:44px;height:44px;border-radius:12px;background:#2f1d14bb;display:flex;justify-content:center;align-items:center;gap:5px}#pauseB i{width:5px;height:17px;background:#fff;border-radius:2px}
 #own{display:flex;flex-wrap:wrap;gap:5px;padding:0 10px;max-width:280px}.own{position:relative;width:32px;height:32px}.own .seal,.own .pic,.own .mv{width:32px;height:32px;font-size:17px;border-radius:8px}.own em{position:absolute;right:-3px;bottom:-4px;font:900 13px/15px "Noto Sans TC",sans-serif;min-width:15px;text-align:center;background:var(--ink);border-radius:5px}
+#kit{display:flex;justify-content:space-between;align-items:flex-start}#own{flex:0 1 280px}#ally{flex:none;display:flex;gap:7px;padding-right:10px}
+.al{position:relative;width:36px}.al .pic{width:36px;height:36px;border-radius:9px}.al em{position:absolute;right:-3px;top:23px;font:900 13px/15px "Noto Sans TC",sans-serif;min-width:15px;text-align:center;background:var(--ink);border-radius:5px}.al .bar{flex:none;height:7px;margin-top:5px;border-radius:4px;box-shadow:0 0 0 1.500px #2f1d14}.al.mid .bar i{background:#ffc93d}.al.low .bar i{background:#ff5a3c}.al.out .pic{filter:grayscale(1) brightness(.6)}.al.out .bar i{background:#cfc6b8}
 #boss{margin:8px auto 0;width:min(88%,440px);text-align:center}#boss b{font:900 19px "Noto Serif TC",serif;text-shadow:0 2px 0 var(--ink),0 0 8px #000}#boss .bar{height:15px}#boss .bar i{background:var(--red)}#boss .awk .bar i{background:#9b4be0}#boss .awk b{color:#ffd778}#boss:not([hidden]){display:flex;gap:12px}#boss>div{flex:1}#boss:has(>div+div:not([hidden])) b{font-size:17px;white-space:nowrap}
 #ult{pointer-events:auto;position:absolute;right:14px;bottom:28px;width:122px;height:122px;border-radius:50%;padding:8px;background:conic-gradient(#ffd45e var(--p,0deg),#2f1d14cc 0);box-shadow:0 4px 12px #0006;touch-action:none}
 #ultC{display:block;width:100%;height:100%;border-radius:50%;background:#4b372a;filter:grayscale(.9) brightness(.62)}
@@ -236,7 +238,7 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
     <div id="time">0:00</div>
     <div class="right"><span><b id="nowSt">第 1 關</b><span id="killT">擊敗 </span><span id="kills">0</span></span><button id="pauseB" aria-label="暫停"><i></i><i></i></button></div>
   </div>
-  <div id="own"></div>
+  <div id="kit"><div id="own"></div><div id="ally"></div></div>
   <div id="boss" hidden><div><b></b><div class="bar"><i></i></div></div><div hidden><b></b><div class="bar"><i></i></div></div></div>
   <div id="banner"></div>
   <div id="tip" hidden>按住畫面拖曳移動，攻擊會自動打</div>
@@ -291,6 +293,6 @@ button.card:active{transform:translateY(4px);box-shadow:inset 0 0 0 3px var(--re
   <dl><div><dt>關卡</dt><dd id="gotS"></dd></div><div><dt>銅錢</dt><dd id="gotC"></dd></div><div><dt>永久強化</dt><dd id="gotU"></dd></div></dl>
   <button id="gotX" class="big">開始玩</button></div></section>
 <div id="load"><h1><img src="assets/logo.svg?v=1" width="887" height="306" alt="萌將生存"></h1><img src="assets/crew.webp" alt=""><div class="ld"><i><b id="bar"></b></i><span id="loadT">載入中</span><small>版權所有 © 咖哩AI個人工作室</small></div></div>
-<script src="meta.js?v=110"></script><script src="data.js?v=110"></script><script src="art.js?v=110"></script><script src="game.js?v=110"></script>
+<script src="meta.js?v=111"></script><script src="data.js?v=111"></script><script src="art.js?v=111"></script><script src="game.js?v=111"></script>
 </body>
 </html>
