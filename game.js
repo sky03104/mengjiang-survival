@@ -1211,7 +1211,7 @@ function drawUlt(id) {
 let noteT = 0; const note = t => { clearTimeout(noteT); $('tip').textContent = t; $('tip').hidden = false; noteT = setTimeout(() => { $('tip').hidden = true; }, 4500); };   // 戰鬥中的一行提示
 // 出陣時把別關魔王的動作圖和閃白圖丟掉，不然越玩越吃記憶體；回到那關會再從手機暫存拿。無限模式每派一位就丟掉已經退場的
 function tidy(files) {
-  const i = SAVE.stage, keep = new Set(files || [...needs(i), ...extras(i)]);
+  const i = SAVE.stage, crew = CHAPTERS[chOf(i)].crew.slice(1, 4), keep = new Set(files ? [...files, ...crew.flatMap(k => bossFiles(k))] : [...needs(i), ...extras(i)]);   // 無限模式也要留著援軍的動作圖
   for (const k in WHITE) if (!HEROES[k.split('_')[0]] && !(files && keep.has(k.replace(/\d+$/, '')))) delete WHITE[k];
   for (const k in IMG) if (/_(act|atk|awake|morph|calm)/.test(k) && !HEROES[k.split('_')[0]] && !keep.has(k)) { IMG[k].close?.(); delete IMG[k]; delete getting[k]; }
   for (const k in stWait) if (files || +k !== i) delete stWait[k];
