@@ -1022,6 +1022,29 @@ function drawMorph(e) {   // 變身動畫：腳底對齊，體型一格一格接
   g.scale(-e.face * k * (1 - p), k * (1 + p)); g.translate(rand(-1, 1) * (2 + n), 0); const put = i => g.drawImage(i, n * m.w, 0, m.w, m.h, -m.w / 2, -m.g, m.w, m.h); put(im); if (e.flash > 0) { g.globalAlpha = e.flash / .16 * .9; put(WHITE[id] ||= whiteOf(im)); g.globalAlpha = 1; } return true;
 }
 // 援軍腳下的血條
+// 魔王不在畫面裡：貼著畫面邊畫頭像。箭頭指方向、外圈是血量、旁邊寫名字和距離
+const FACEC = {}, safe = { t: 0, top: 130, x: 1e9, y: 1e9 };
+function faceOf(id) {
+  if (FACEC[id]) return FACEC[id]; const im = IMG[id], p = FACE[id]; if (!im || !p) return null;
+  const n = 132, c = document.createElement('canvas'), q = c.getContext('2d'), h = im.naturalHeight || im.height, z = n / 2 / (p[2] * h); c.width = c.height = n; q.imageSmoothingQuality = 'high'; q.drawImage(im, n / 2 - p[0] * h * z, n / 2 - p[1] * h * z, (im.naturalWidth || im.width) * z, h * z); return FACEC[id] = c;
+}
+function drawAway(cx, cy) {   // 這裡的座標是螢幕上的點
+  if (W.over || W.morph) return; const w = cw, h = ch, k = w / VW, L = [];
+  if ((safe.t -= 1) < 0) { safe.t = 40; const u = $('ult').getBoundingClientRect(), b = $('boss').getBoundingClientRect(), a = $('ally').getBoundingClientRect(); safe.top = Math.max(96, b.bottom, a.bottom) + 58; safe.x = u.width ? u.left - 40 : 1e9; safe.y = u.width ? u.top - 40 : 1e9; }   // 避開上面的血條和右下的大招鈕
+  for (const e of W.foes) {
+    if (!e.boss || e.gone) { continue; } const bx = (e.x - cx) * k, by = (e.y - e.d.h * .5 - cy) * k, out = bx < 6 || bx > w - 6 || by < 40 || by > h - 6; e.away = clamp((e.away || 0) + (out ? .12 : -.2), 0, 1); if (e.away <= 0) continue;
+    const ox = (W.x - cx) * k, oy = (W.y - 24 - cy) * k, a = Math.atan2(by - oy, bx - ox), c = Math.cos(a), s = Math.sin(a), T = Math.min(safe.top, h * .4), t = Math.min(c > 0 ? (w - 52 - ox) / c : c < 0 ? (52 - ox) / c : 1e9, s > 0 ? (h - 56 - oy) / s : s < 0 ? (T - oy) / s : 1e9);
+    let x = clamp(ox + c * t, 52, w - 52), y = clamp(oy + s * t, T, h - 56); if (x > safe.x && y > safe.y) { if (h - y < w - x) x = safe.x; else y = safe.y; }
+    for (const p of L) if (Math.abs(p[0] - x) < 62 && Math.abs(p[1] - y) < 62) { if (x < 60 || x > w - 60) y = p[1] + (p[1] > h / 2 ? -66 : 66); else x = p[0] + (p[0] > w / 2 ? -66 : 66); }   // 兩位魔王同一邊時錯開
+    L.push([x, y]); const f = faceOf(e.img || e.boss), hp = clamp(e.hp / e.max, 0, 1), A = Math.atan2(by - y, bx - x), z = 1.12;
+    g.save(); g.globalAlpha = e.away; g.translate(x, y); g.scale(z, z); g.lineJoin = 'round';
+    g.save(); g.rotate(A); g.beginPath(); const j = 31 + Math.sin(W.t * 7) * 2; g.moveTo(j + 15, 0); g.lineTo(j, -11); g.quadraticCurveTo(j + 3, 0, j, 11); g.closePath(); g.strokeStyle = '#2f1d14'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#ff5a3c'; g.fill(); g.restore();
+    const nm = e.d.name, ds = `${Math.max(1, Math.round(Math.hypot(e.x - W.x, e.y - W.y) / 10))} 步`; g.font = '900 13px "Noto Sans TC",system-ui,sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; const bw = Math.max(g.measureText(nm).width, g.measureText(ds).width) + 14, X = x > w / 2 ? -26 - bw : 26;
+    g.fillStyle = 'rgba(47,29,20,.86)'; g.beginPath(); g.roundRect(X, -18, bw, 36, 8); g.fill(); const tx = X > 0 ? X + 9 : X + 5; g.fillStyle = '#ffe9b8'; g.fillText(nm, tx, -8); g.fillStyle = '#ffcf3d'; g.fillText(ds, tx, 9);
+    const O = (R, c) => { g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fillStyle = c; g.fill(); }; O(28, '#2f1d14'); g.lineWidth = 5; g.strokeStyle = '#5b4038'; g.beginPath(); g.arc(0, 0, 24.5, 0, TAU); g.stroke(); g.strokeStyle = hp > .5 ? '#ff4b38' : '#ffb02e'; g.beginPath(); g.arc(0, 0, 24.5, -TAU / 4, -TAU / 4 + TAU * hp); g.stroke();
+    g.beginPath(); g.arc(0, 0, 20, 0, TAU); g.clip(); g.fillStyle = e.woke ? '#c9a0ff' : '#f3c274'; g.fillRect(-20, -20, 40, 40); if (f) g.drawImage(f, -20, -20, 40, 40); g.restore();
+  }
+}
 function drawAllyHp() {
   for (const A of W.allies) if (alive(A)) { const w = 42, x = A.x - w / 2, y = A.y + 12; g.lineCap = 'round'; for (const [c, z, k] of [['#2f1d14', 10, 1], ['#6b5a4c', 6, 1], [A.hp > .5 ? '#6fd06a' : A.hp > .25 ? '#ffc93d' : '#ff5a3c', 6, A.hp]]) { g.strokeStyle = c; g.lineWidth = z; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * k, y); g.stroke(); } }
 }
@@ -1138,7 +1161,7 @@ function draw() {
   if (W.allyT > 0) for (const A of W.allies) if (alive(A)) g.drawImage(ART.heart, A.x - 9, A.y - 92 + Math.sin(W.t * 7 + A.x) * 3, 18, 18);
   drawBonds(); drawGod();
   g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of W.nums) if (!n.cs) { const k = n.t / .7, z = n.big ? 21 : 15; g.globalAlpha = k > .6 ? (1 - k) / .4 : 1; g.font = `900 ${z * (n.t < .08 ? 1.35 : 1)}px "Noto Sans TC",system-ui,sans-serif`; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(n.v, n.x, n.y - k * 26); g.fillStyle = n.c; g.fillText(n.v, n.x, n.y - k * 26); } g.globalAlpha = 1; for (const n of W.nums) if (n.cs) drawCrit(n.cs, n, n.t);
-  g.setTransform(Q, 0, 0, Q, 0, 0); if (stick.on) { g.globalAlpha = .35; g.fillStyle = '#2f1d14'; g.beginPath(); g.arc(stick.x, stick.y, 50, 0, 7); g.fill(); g.globalAlpha = .85; g.fillStyle = '#f7f1e3'; g.beginPath(); g.arc(stick.x + stick.mx * 44, stick.y + stick.my * 44, 22, 0, 7); g.fill(); g.globalAlpha = 1; }
+  g.setTransform(Q, 0, 0, Q, 0, 0); drawAway(cx, cy); if (stick.on) { g.globalAlpha = .35; g.fillStyle = '#2f1d14'; g.beginPath(); g.arc(stick.x, stick.y, 50, 0, 7); g.fill(); g.globalAlpha = .85; g.fillStyle = '#f7f1e3'; g.beginPath(); g.arc(stick.x + stick.mx * 44, stick.y + stick.my * 44, 22, 0, 7); g.fill(); g.globalAlpha = 1; }
   if (W.hp < W.max * .3 && !W.over) { const w = innerWidth, h = innerHeight, q = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .42, w / 2, h / 2, Math.hypot(w, h) * .55); q.addColorStop(0, 'rgba(190,30,20,0)'); q.addColorStop(1, `rgba(190,30,20,${.38 + Math.sin(W.t * 6) * .1})`); g.fillStyle = q; g.fillRect(0, 0, w, h); }
 }
 let hudKey = '';
