@@ -1044,22 +1044,41 @@ function faceOf(id) {
   if (FACEC[id]) return FACEC[id]; const im = IMG[id], p = FACE[id]; if (!im || !p) return null;
   const n = 132, c = document.createElement('canvas'), q = c.getContext('2d'), h = im.naturalHeight || im.height, z = n / 2 / (p[2] * h); c.width = c.height = n; q.imageSmoothingQuality = 'high'; q.drawImage(im, n / 2 - p[0] * h * z, n / 2 - p[1] * h * z, (im.naturalWidth || im.width) * z, h * z); return FACEC[id] = c;
 }
+// 道具不在畫面裡：道具加白邊＋小箭頭＋幾步。糖果太多不提示；最多三個，寶箱優先，再來是離得近的
+const ICO = {}, SHOWIT = 3;
+function icoOf(k) {   // 白邊先畫好存起來，每格只要貼一張圖
+  if (ICO[k]) return ICO[k]; const A = ART[k]; if (!A) return null; const n = 84, z = 60 / Math.max(A.width, A.height), w = A.width * z, h = A.height * z, c = document.createElement('canvas'), t = document.createElement('canvas'); c.width = c.height = t.width = t.height = n; const q = t.getContext('2d'), p = c.getContext('2d');
+  q.drawImage(A, (n - w) / 2, (n - h) / 2, w, h); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, n, n); for (let i = 0; i < 16; i++) p.drawImage(t, Math.cos(i / 16 * TAU) * 5, Math.sin(i / 16 * TAU) * 5); p.drawImage(A, (n - w) / 2, (n - h) / 2, w, h); return ICO[k] = c;
+}
+function itemsAway(cx, cy, k, w, h, L) {   // L＝已經被魔王頭像佔掉的方塊
+  const O = []; for (const i of W.items) { if (i.got || i.k === 'candy') continue; const x = (i.x - cx) * k, y = (i.y - 14 - cy) * k; i.sx = x; i.sy = y; if (x < 4 || x > w - 4 || y < 30 || y > h - 4) O.push(i); else i.away = Math.max(0, (i.away || 0) - .2); }
+  O.sort((a, b) => (b.k === 'chest') - (a.k === 'chest') || Math.hypot(a.x - W.x, a.y - W.y) - Math.hypot(b.x - W.x, b.y - W.y));
+  O.forEach((i, n) => {
+    i.away = clamp((i.away || 0) + (n < SHOWIT ? .12 : -.2), 0, 1); const im = icoOf(i.k); if (i.away <= 0 || !im) return; const ox = (W.x - cx) * k, oy = (W.y - 24 - cy) * k, a = Math.atan2(i.sy - oy, i.sx - ox), c = Math.cos(a), s = Math.sin(a), T = Math.min(safe.top - 12, h * .4), M = 38, B = h - 38;
+    const t = Math.min(c > 0 ? (w - M - ox) / c : c < 0 ? (M - ox) / c : 1e9, s > 0 ? (B - oy) / s : s < 0 ? (30 - oy) / s : 1e9); let x = clamp(ox + c * t, M, w - M), y = clamp(oy + s * t, T, B); if (x > safe.x + 6 && y > safe.y + 6) { if (h - y < w - x) x = safe.x + 6; else y = safe.y + 6; }
+    const side = x < M + 6 || x > w - M - 6, hit = (X, Y) => X < M - 1 || X > w - M + 1 || Y < T - 1 || Y > B + 1 || (X > safe.x + 7 && Y > safe.y + 7) || L.some(p => X + 24 > p[0] && X - 24 < p[1] && Y + 30 > p[2] && Y - 30 < p[3]);   // 跟別的提示擠在一起就沿著邊讓開，先試近的
+    const mv = [0, 1, -1, 2, -2, 3, -3, 4, -4].find(q => !hit(x + (side ? 0 : q * 34), y + (side ? q * 34 : 0))); if (mv) { if (side) y += mv * 34; else x += mv * 34; } L.push([x - 24, x + 24, y - 26, y + 26]);
+    const A = Math.atan2(i.sy - y, i.sx - x), low = Math.sin(A) > .55; g.save(); g.globalAlpha = i.away; g.translate(x, y); g.lineJoin = 'round'; g.save(); g.rotate(A); const j = 20 + Math.sin(W.t * 7) * 2; g.beginPath(); g.moveTo(j + 11, 0); g.lineTo(j, -7.5); g.quadraticCurveTo(j + 2, 0, j, 7.5); g.closePath(); g.strokeStyle = '#2f1d14'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore();
+    g.drawImage(im, -20, -20, 40, 40); const v = `${Math.max(1, Math.round(Math.hypot(i.x - W.x, i.y - W.y) / 10))} 步`; g.font = '900 13px "Noto Sans TC",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(v, 0, low ? -23 : 24); g.fillStyle = '#ffcf3d'; g.fillText(v, 0, low ? -23 : 24); g.restore();
+  });
+}
 function drawAway(cx, cy) {   // 這裡的座標是螢幕上的點
-  if (W.over || W.morph) return; const w = cw, h = ch, k = w / VW, L = [];
+  if (W.over || W.morph) return; const w = cw, h = ch, k = w / VW, L = [], BP = [];   // BP＝魔王頭像的位置，L＝已經被佔掉的方塊 [左, 右, 上, 下]
   if ((safe.t -= 1) < 0) { safe.t = 40; const u = $('ult').getBoundingClientRect(), b = $('boss').getBoundingClientRect(), a = $('ally').getBoundingClientRect(); safe.top = Math.max(96, b.bottom, a.bottom) + 58; safe.x = u.width ? u.left - 40 : 1e9; safe.y = u.width ? u.top - 40 : 1e9; }   // 避開上面的血條和右下的大招鈕
   for (const e of W.foes) {
     if (!e.boss || e.gone) { continue; } const bx = (e.x - cx) * k, by = (e.y - e.d.h * .5 - cy) * k, out = bx < 6 || bx > w - 6 || by < 40 || by > h - 6; e.away = clamp((e.away || 0) + (out ? .12 : -.2), 0, 1); if (e.away <= 0) continue;
-    const ox = (W.x - cx) * k, oy = (W.y - 24 - cy) * k, a = Math.atan2(by - oy, bx - ox), c = Math.cos(a), s = Math.sin(a), T = Math.min(safe.top, h * .4), t = Math.min(c > 0 ? (w - 52 - ox) / c : c < 0 ? (52 - ox) / c : 1e9, s > 0 ? (h - 56 - oy) / s : s < 0 ? (T - oy) / s : 1e9);
+    const ox = (W.x - cx) * k, oy = (W.y - 24 - cy) * k, a = Math.atan2(by - oy, bx - ox), c = Math.cos(a), s = Math.sin(a), T = Math.min(safe.top, h * .4), t = Math.min(c > 0 ? (w - 52 - ox) / c : c < 0 ? (52 - ox) / c : 1e9, s > 0 ? (h - 56 - oy) / s : s < 0 ? (40 - oy) / s : 1e9);
     let x = clamp(ox + c * t, 52, w - 52), y = clamp(oy + s * t, T, h - 56); if (x > safe.x && y > safe.y) { if (h - y < w - x) x = safe.x; else y = safe.y; }
-    for (const p of L) if (Math.abs(p[0] - x) < 62 && Math.abs(p[1] - y) < 62) { if (x < 60 || x > w - 60) y = p[1] + (p[1] > h / 2 ? -66 : 66); else x = p[0] + (p[0] > w / 2 ? -66 : 66); }   // 兩位魔王同一邊時錯開
-    L.push([x, y]); const f = faceOf(e.img || e.boss), hp = clamp(e.hp / e.max, 0, 1), A = Math.atan2(by - y, bx - x), z = 1.12;
+    for (const p of BP) if (Math.abs(p[0] - x) < 62 && Math.abs(p[1] - y) < 62) { if (x < 60 || x > w - 60) y = p[1] + (p[1] > h / 2 ? -66 : 66); else x = p[0] + (p[0] > w / 2 ? -66 : 66); }   // 兩位魔王同一邊時錯開
+    const f = faceOf(e.img || e.boss), hp = clamp(e.hp / e.max, 0, 1), A = Math.atan2(by - y, bx - x), z = 1.12;
     g.save(); g.globalAlpha = e.away; g.translate(x, y); g.scale(z, z); g.lineJoin = 'round';
     g.save(); g.rotate(A); g.beginPath(); const j = 31 + Math.sin(W.t * 7) * 2; g.moveTo(j + 15, 0); g.lineTo(j, -11); g.quadraticCurveTo(j + 3, 0, j, 11); g.closePath(); g.strokeStyle = '#2f1d14'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#ff5a3c'; g.fill(); g.restore();
-    const nm = e.d.name, ds = `${Math.max(1, Math.round(Math.hypot(e.x - W.x, e.y - W.y) / 10))} 步`; g.font = '900 13px "Noto Sans TC",system-ui,sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; const bw = Math.max(g.measureText(nm).width, g.measureText(ds).width) + 14, X = x > w / 2 ? -26 - bw : 26;
+    const nm = e.d.name, ds = `${Math.max(1, Math.round(Math.hypot(e.x - W.x, e.y - W.y) / 10))} 步`; g.font = '900 13px "Noto Sans TC",system-ui,sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; const bw = Math.max(g.measureText(nm).width, g.measureText(ds).width) + 14, X = x > w / 2 ? -26 - bw : 26; BP.push([x, y]); L.push([x + Math.min(-34, X * z), x + Math.max(34, (X + bw) * z), y - 34, y + 34]);
     g.fillStyle = 'rgba(47,29,20,.86)'; g.beginPath(); g.roundRect(X, -18, bw, 36, 8); g.fill(); const tx = X > 0 ? X + 9 : X + 5; g.fillStyle = '#ffe9b8'; g.fillText(nm, tx, -8); g.fillStyle = '#ffcf3d'; g.fillText(ds, tx, 9);
     const O = (R, c) => { g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fillStyle = c; g.fill(); }; O(28, '#2f1d14'); g.lineWidth = 5; g.strokeStyle = '#5b4038'; g.beginPath(); g.arc(0, 0, 24.5, 0, TAU); g.stroke(); g.strokeStyle = hp > .5 ? '#ff4b38' : '#ffb02e'; g.beginPath(); g.arc(0, 0, 24.5, -TAU / 4, -TAU / 4 + TAU * hp); g.stroke();
     g.beginPath(); g.arc(0, 0, 20, 0, TAU); g.clip(); g.fillStyle = e.woke ? '#c9a0ff' : '#f3c274'; g.fillRect(-20, -20, 40, 40); if (f) g.drawImage(f, -20, -20, 40, 40); g.restore();
   }
+  itemsAway(cx, cy, k, w, h, L);
 }
 function drawAllyHp() {
   for (const A of W.allies) if (alive(A)) { const w = 42, x = A.x - w / 2, y = A.y + 12; g.lineCap = 'round'; for (const [c, z, k] of [['#2f1d14', 10, 1], ['#6b5a4c', 6, 1], [A.hp > .5 ? '#6fd06a' : A.hp > .25 ? '#ffc93d' : '#ff5a3c', 6, A.hp]]) { g.strokeStyle = c; g.lineWidth = z; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * k, y); g.stroke(); } }
