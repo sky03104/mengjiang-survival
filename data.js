@@ -30,6 +30,8 @@ const HEROES = {
     hp: 190, spd: 120, cd: 0.72, dmg: 29, range: 118, crit: 0.1, size: 82, candy: 0.035, atk: { k: 'spin', push: 150 }, ultK: 'charm' },
   bian: { name: '彼岸', role: '近戰・開花', desc: '砍中的敵人會種下彼岸花，倒下時花炸開傷到旁邊', ult: '彼岸花海', ultDesc: '開出一片花海，敵人變慢又受傷，最後一刀收割血少的',
     hp: 165, spd: 130, cd: 0.54, dmg: 26, range: 112, crit: 0.18, size: 80, atk: { k: 'melee', fx: 'claw', lily: 4 }, ultK: 'lily' },
+  wen: { name: '文', role: '遠攻・劍氣', desc: '揮出劍氣，飛越遠越大，能穿過好幾個敵人', ult: '飛雪劍陣', ultDesc: '劍飛上天化成三十六把，落下繞身旋轉，再往外擴散',
+    hp: 172, spd: 120, cd: 0.68, dmg: 34, range: 330, crit: 0.12, size: 86, atk: { k: 'shot', art: 'qi', v: 380, r: 22, grow: 26, pierce: 7, push: 110, life: 1.05 }, ultK: 'swords' },
 };
 const LINEUP = [...new Set(['dabao', 'joy', 'shark', ...Object.keys(HEROES)])];   // 首頁顯示順序，第一位是開場預設
 const ENEMIES = {
@@ -396,6 +398,7 @@ const HFX = {
   xuejie:   { hit: 'splash', ult: 'geyser', r: 120, t: 1.2, loop: ['worb', 150, -38, 1] },
   heart:    { hit: 'collect', ult: 'firework', r: 230, t: 1.3, loop: ['charmed', 70, 62, 1] },
   bian:     { hit: 'cleave', ult: 'cleave', r: 120, t: .6 },
+  wen:      { hit: 'snow',   ult: 'snow',   r: 120, t: .9 },
 };
 
 // ── 首頁「說明」：[標題, 內文]。招式頁由 UPS、EVO 自動產生，不用另外改 ──
@@ -463,6 +466,7 @@ const LINKS = { pay: 'https://p.ecpay.com.tw/1C7FB', mail: 'sky03104@gmail.com',
 
 // ── 首頁「更新」：最新的放最上面 ──
 const NEWS = [
+  ['1.76', '12/31', ['新主角「文」：白衣劍客，普攻甩出越飛越大的劍氣，大招「飛雪劍陣」讓三十六把劍繞著身邊往外擴散。站著不動他會偷喝酒，喝到醉倒']],
   ['1.75', '12/31', ['首頁的主角多演一段：待機、攻擊之後，也會演戰敗倒下的搞笑動畫']],
   ['1.74', '12/31', ['新的「本場招式」：暫停或升級選卡時都能打開，看這場會出現哪些招式、差什麼就能合體']],
   ['1.73', '12/31', ['銅錢調整：第 8 關起每場給的銅錢變少，越後面的關卡給越多，強化不會太早全部升滿。已經有的銅錢和強化都不變']],
