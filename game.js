@@ -346,8 +346,8 @@ function kill(e) {
 // 戰敗動畫（assets/<id>_ko.webp 四格）：被打中、倒地、搞笑反應、停住。KO＝每格開始的秒數，KOT 秒後淡掉；圖還沒好就用原本的飛出去
 const KO = [0, .22, .55, 1.15], KOT = 2.6, koF = t => t < KO[1] ? 0 : t < KO[2] ? 1 : t < KO[3] ? 2 : 3, koId = id => IMG[id + '_ko'] ? id : null;
 const koBody = (id, x, y, h, face) => W.dead.push({ ko: id, x, y, h, face, t: 0, T: KOT });
-function drawKo(id, t, x, y, h, face, end = 1) {   // 第一格往後彈、落地壓扁一下，停住之後慢慢呼吸
-  if (!IMG[id + '_ko']) return; const i = koF(t), u = Math.min(1, t / KO[1]), sq = t > KO[1] ? .16 * Math.exp(-(t - KO[1]) * 11) : 0, br = i > 2 ? Math.sin(t * 5) * .012 : 0; g.save(); g.globalAlpha = end; g.translate(x + face * -16 * u, y - Math.sin(u * 3.14) * 15); g.scale(-face * (1 + sq), 1 - sq + br); drawAct(id, i, h, t < .1, '_ko'); g.restore();
+function drawKo(id, t, x, y, h, face, end = 1, c = g, z = 1) {   // 第一格往後彈、落地壓扁一下，停住之後慢慢呼吸。c 畫在哪（首頁是另一張畫布），z 彈開的距離跟著放大
+  if (!IMG[id + '_ko']) return; const i = koF(t), u = Math.min(1, t / KO[1]), sq = t > KO[1] ? .16 * Math.exp(-(t - KO[1]) * 11) : 0, br = i > 2 ? Math.sin(t * 5) * .012 : 0; c.save(); c.globalAlpha = end; c.translate(x + face * -16 * u * z, y - Math.sin(u * 3.14) * 15 * z); c.scale(-face * (1 + sq), 1 - sq + br); drawAct(id, i, h, t < .1, '_ko', c); c.restore();
 }
 const ghost = e => e.boss && koId(e.img || e.boss) ? { ko: e.img || e.boss, x: e.x, y: e.y, h: e.d.h, face: e.face, t: 0, T: KOT } : ({ e, t: 0, dx: clamp(e.vx, -160, 160), dir: e.vx >= 0 ? 1 : -1 });
 function gem(x, y, v) { if (W.gems.length > 170) { const g = W.gems[Math.random() * W.gems.length | 0]; g.v += v; return; } W.gems.push({ x, y, v, f: 0 }); }
@@ -1158,7 +1158,7 @@ function actFrame(e, m) {
   if (e.cast) return e.act === 'hold' || e.act === 'spin2' ? 15 : 14; const p = e.tele ? 1 - e.at / e.tele.T : 1; return p < .25 ? 0 : 1;
 }
 const allyFrame = (A, m) => A.show > 0 ? A.show > .45 ? 14 : 15 : A.act > 0 && m.a ? m.a[2 + Math.min(3, (1 - A.act / .35) * 4 | 0)] : A.act > 0 ? A.act > .27 ? 1 : A.act > .08 ? 2 : 3 : A.go ? walkF(A.ph / 11) : idleF(m, A.rest);
-function drawAct(id, i, h, fl, k_ = '_act') { const m = META.art[id += k_], k = h / m.b, im = IMG[id], [x, y, w, H, ox, oy] = m.f[i], put = q => g.drawImage(q, x, y, w, H, -ox * k, -oy * k, w * k, H * k); put(im); if (fl) { g.globalAlpha = .5; g.drawImage(WHITE[id + i] ||= whiteOf(im, w, H, x, y), -ox * k, -oy * k, w * k, H * k); g.globalAlpha = 1; } }
+function drawAct(id, i, h, fl, k_ = '_act', c = g) { const m = META.art[id += k_], k = h / m.b, im = IMG[id], [x, y, w, H, ox, oy] = m.f[i], put = q => c.drawImage(q, x, y, w, H, -ox * k, -oy * k, w * k, H * k); put(im); if (fl) { c.globalAlpha = .5; c.drawImage(WHITE[id + i] ||= whiteOf(im, w, H, x, y), -ox * k, -oy * k, w * k, H * k); c.globalAlpha = 1; } }
 // 攻擊動畫（<id>_atk，六格）：蓄力 1～3 格、打出去 4～6 格。回傳第幾格，沒在出招或沒有圖回傳 -1
 const atkFrame = e => !IMG[(e.img || e.boss) + '_atk'] || e.act === 'morph' ? -1 : atk6(e);
 function atk6(e) {
@@ -1445,9 +1445,10 @@ function drawTitle(dt) {
   const y = h * .9, H = Math.min(h * .56, w * .62, Math.max(80, y - logoY + 16)) * (mystery ? .96 : HEROES[hero].size / 88), A = META.art[hero]; c.drawImage(ART.shadow, midX - H * .5, y - H * .1, H, H * .2);
   const F = [['grunt', -.74], ['spear', .74]]; for (const [n, x] of F) { c.save(); c.translate(midX + (w - midX) * x, y + 4); const z = H / 95; c.scale(x < 0 ? -z : z, z); c.drawImage(ART.foe[n].n[(t * 5 | 0) & 3], -42, -76, 84, 84); c.restore(); }
   if (mystery) { const z = H * 1.04 * (1 + Math.sin(t * 2.6) * .015); c.save(); c.globalAlpha = .92; c.drawImage(ART.who, midX - z * .455, y - z, z * .91, z); c.restore(); return; }
-  // 待機動作播兩輪，攻擊一次，再重來。沒有待機圖的走路＋攻擊；待機圖還沒載好就先站著
-  const M = META.idle[hero], p = wear(hero), fc = p && hero === 'mantou' ? -1 : 1, im = !p && M && IMG[hero + '_idle'], rest = p ? 12 / 1.9 : im ? M.n * 2 / M.fps : 1.7, k = stageT % (rest + .9);
-  if (k >= rest) drawHero(c, hero, 'attack', Math.min(A.attack.n - 1, (k - rest) / .9 * A.attack.n), midX, y, H, fc);
+  // 待機動作播兩輪、攻擊一次、戰敗一次，再重來。沒有待機圖的走路＋攻擊；待機圖還沒載好就先站著，戰敗圖還沒載好就跳過
+  const M = META.idle[hero], p = wear(hero), fc = p && hero === 'mantou' ? -1 : 1, im = !p && M && IMG[hero + '_idle'], rest = p ? 12 / 1.9 : im ? M.n * 2 / M.fps : 1.7, kn = koId(p ? `${hero}_${p}` : hero), all = rest + .9 + (kn ? KOT + .3 : 0); if (stageT >= all) stageT = 0; const k = stageT;
+  if (k >= rest + .9) drawKo(kn, k - rest - .9, midX, y, H, 1, 1, c, H / 88);
+  else if (k >= rest) drawHero(c, hero, 'attack', Math.min(A.attack.n - 1, (k - rest) / .9 * A.attack.n), midX, y, H, fc);
   else if (p) drawHero(c, hero, 'idle', k * 1.9, midX, y, H, fc);
   else if (im) drawRest(c, hero, k, midX, y, H);
   else drawHero(c, hero, 'walk', M ? 0 : k * 9 % A.walk.n, midX, y, H, fc);
