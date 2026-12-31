@@ -818,6 +818,12 @@ function itemsAway(cx, cy, k, w, h, L) {   // L＝已經被魔王頭像佔掉的
     g.drawImage(im, -20, -20, 40, 40); const v = `${Math.max(1, Math.round(Math.hypot(i.x - W.x, i.y - W.y) / 10))} 步`; g.font = '900 13px "Noto Sans TC",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(v, 0, low ? -23 : 24); g.fillStyle = '#ffcf3d'; g.fillText(v, 0, low ? -23 : 24); g.restore();
   });
 }
+// 魔王頭上的名字和紅箭頭，畫在所有東西上面
+function drawTags(on) {
+  if (W.over || W.morph) return; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = '900 12px "Noto Sans TC",system-ui,sans-serif';
+  for (const e of W.foes) if (e.boss && !e.gone && on(e.x, e.y, -10)) { const y = e.y - e.d.h * 1.02 - 17 + Math.sin(W.t * 6) * 2.5, w = g.measureText(e.d.name).width + 14; g.globalAlpha = .95; g.beginPath(); g.roundRect(e.x - w / 2, y - 9, w, 18, 7); g.moveTo(e.x - 9, y + 8); g.lineTo(e.x + 9, y + 8); g.lineTo(e.x, y + 18); g.closePath(); g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.stroke(); g.fillStyle = e.woke ? '#8a3fe0' : '#d9301f'; g.fill(); g.fillStyle = '#fff'; g.fillText(e.d.name, e.x, y + .5); }
+  g.globalAlpha = 1; g.textBaseline = 'alphabetic';
+}
 function drawAway(cx, cy) {   // 這裡的座標是螢幕上的點
   if (W.over || W.morph) return; const w = cw, h = ch, k = w / VW, L = [], BP = [];   // BP＝魔王頭像的位置，L＝已經被佔掉的方塊 [左, 右, 上, 下]
   if ((safe.t -= 1) < 0) { safe.t = 40; const u = $('ult').getBoundingClientRect(), b = $('boss').getBoundingClientRect(); safe.top = Math.max(96, b.bottom, $('own').getBoundingClientRect().bottom * (cw < ch)) + 58; safe.x = u.width ? u.left - 40 : 1e9; safe.y = u.width ? u.top - 40 : 1e9; }   // 避開上面的血條和右下的大招鈕
@@ -865,8 +871,10 @@ function atk6(e) {
   return e.swing > 0 ? 3 + Math.min(2, (1 - e.swing / SWING) * 3 | 0) : -1;
 }
 function drawAtk(id, f, h, fl) { const m = META.art[id += '_atk'], k = h / m.b, im = IMG[id], put = i => g.drawImage(i, f * m.w, 0, m.w, m.h, -m.w / 2 * k, -m.g * k, m.w * k, m.h * k); put(im); if (fl) { g.globalAlpha = .5; put(WHITE[id] ||= whiteOf(im)); g.globalAlpha = 1; } }
-function drawFoe(e, gh) {
-  const fl = e.flash > 0; g.save(); g.translate(e.x + (gh ? gh.dx * gh.t : 0), e.y); if (gh) { const k = gh.t / .45; g.globalAlpha = 1 - k; g.translate(0, -Math.sin(k * 3.14) * 16); g.rotate(gh.dir * k * 1.5); }
+// 畫面擠不擠：0 很空、1 很滿。越擠招式越淡，道具和魔王的底越明顯
+let packed = 0;
+function drawFoe(e, gh) {   // 魔王一直挨打時最多半秒閃一次白，不然整隻都是白影
+  let fl = e.flash > 0; if (fl && e.boss && e.act !== 'morph') { if (W.t >= (e.fw || 0)) e.fw = W.t + .5; fl = W.t < e.fw - .41; } g.save(); g.translate(e.x + (gh ? gh.dx * gh.t : 0), e.y); if (gh) { const k = gh.t / .45; g.globalAlpha = 1 - k; g.translate(0, -Math.sin(k * 3.14) * 16); g.rotate(gh.dir * k * 1.5); }
   if (e.boss) {
     if (e.act === 'morph' && drawMorph(e)) { g.restore(); return; }
     const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); if (IMG[id + '_act']) { drawAct(id, gh ? 0 : actFrame(e, META.art[id + '_act']), h, fl); g.restore(); return; } if (e.calm > 0 && !gh && IMG[id + '_calm']) { const n = META.art[id + '_calm'].f.length; drawAct(id, clamp((1 - e.calm / CALM) * n | 0, 0, n - 1), h, fl, '_calm'); g.restore(); return; } const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(id, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (e.calm > 0) { const z = 1 + Math.sin(W.t * 4) * .018; g.scale(2 - z, z); } else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
@@ -877,7 +885,7 @@ function drawFoe(e, gh) {
 const hash = (x, y) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 function draw() {
   g.setTransform(S, 0, 0, S, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
-  const cx = W.x - VW / 2 + (W.shake ? rand(-W.shake, W.shake) * .6 : 0), cy = W.y - 24 - VH / 2 + (W.shake ? rand(-W.shake, W.shake) * .6 : 0), T = 512; g.translate(-cx, -cy);
+  const cx = W.x - VW / 2 + (W.shake ? rand(-W.shake, W.shake) * .6 : 0), cy = W.y - 24 - VH / 2 + (W.shake ? rand(-W.shake, W.shake) * .6 : 0), T = 512; g.translate(-cx, -cy); packed += (clamp((W.fx.length + W.glows.length + W.shots.length * .5 - 9) / 18, 0, 1) - packed) * .08;
   for (let x = Math.floor(cx / T) * T; x < cx + VW; x += T) for (let y = Math.floor(cy / T) * T; y < cy + VH; y += T) g.drawImage(ART.ground, x, y, T + .6, T + .6);
   const on = (x, y, m = 80) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m * 1.6, L = [], TOP = [];
   // 地面層
@@ -907,9 +915,10 @@ function draw() {
   // 依前後排序
   const C = 230; for (let i = Math.floor(cx / C) - 1; i * C < cx + VW + C; i++) for (let j = Math.floor(cy / C) - 1; j * C < cy + VH + C; j++) { const h = hash(i, j); if (h > .42) continue; const d = ART.deco[[0, 1, 1, 3, 0, 1, 2][h * 1000 % 7 | 0]], x = (i + hash(j, i + 9)) * C, y = (j + hash(i + 5, j)) * C; L.push([y, () => { shadow(x, y, d.w * .5); g.drawImage(d.c, x - d.w / 2, y - d.h + 6, d.w, d.h); }]); }
   for (const e of W.foes) if (on(e.x, e.y, 90)) { shadow(e.x, e.y, e.boss ? e.r * 1.5 : e.r * 1.35); (e.boss ? TOP : L).push([e.y, () => drawFoe(e)]); }
+  if (packed > .05) for (const e of W.foes) if (e.boss && on(e.x, e.y, 90)) TOP.push([e.y - .5, () => { const h = e.d.h; g.globalAlpha = packed * .75; g.drawImage(ART.shadow, e.x - h * .62, e.y - h * 1.12, h * 1.24, h * 1.25); g.globalAlpha = 1; }]);
   for (const d of W.dead) if (d.ko) { if (on(d.x, d.y, 120)) { shadow(d.x, d.y, d.h * .3); TOP.push([d.y - 2e6, () => drawKo(d.ko, d.t, d.x, d.y, d.h, d.face, W.over === 'win' ? 1 : Math.min(1, (d.T - d.t) * 2.5))]); } } else L.push([d.e.y, () => drawFoe(d.e, d)]);
   for (const q of W.born) if (q.k) L.push([q.y, () => { const A = ART.foe[q.type], z = q.t < .45 ? 1 - q.t / .45 : 0; shadow(q.x, q.y, 14); g.save(); g.translate(q.x + (z ? rand(-2, 2) : 0), q.y); g.rotate((1 - z) * 1.45 * q.face); g.drawImage(A.n[0], -44, -79, 88, 88); g.restore(); }]);   // 倒在地上的骷髏兵
-  for (const i of W.items) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
+  for (const i of W.items) TOP.push([i.y - 3e6, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); if (packed > .05) { const r = w * .56, y = i.y - h / 2 + b; g.globalAlpha = packed; for (const [q, c] of [[r + 4, '#2f1d14'], [r + 2.4, i.k === 'chest' ? '#ffb01e' : '#ffd84a'], [r, '#fff8e6']]) { g.fillStyle = c; g.beginPath(); g.arc(i.x, y, q, 0, TAU); g.fill(); } g.globalAlpha = 1; } g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);   // 畫在招式上面；擠的時候墊一個亮底圓牌
   for (const A of W.allies) { shadow(A.x, A.y, 19); TOP.push([A.y - 1e6, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   TOP.push([W.y, () => {
     shadow(W.x, W.y, W.H.size * .42); const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st ? -1 : 0; if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * META.art[W.id].skill.n; } else if (W.sw && !W.moving) { act = 'skill'; i = 2; } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; }
@@ -930,7 +939,7 @@ function draw() {
     if (q.hide) continue; const k = q.t / q.T, A = ART[q.art], lob = q.h < 100, x = q.x0 + (q.x - q.x0) * k, y = q.y0 + (q.y - q.y0) * k - (lob ? Math.sin(k * 3.14) * q.h : q.h * (1 - k * k)), w = q.size, h = w * A.height / A.width; g.globalAlpha = .2 + k * .3; g.fillStyle = '#2f1d14'; ell(q.x, q.y, (q.big ? 120 : q.r * .6) * k); g.fill(); g.globalAlpha = 1; g.save(); g.translate(x, y - (lob ? 0 : h * .45)); if (!q.big) g.rotate(k * 7); g.drawImage(A, -w / 2, -h / 2, w, h); g.restore(); }
   if (lvl('wheel')) wheels(lvl('wheel')).forEach(([x, y], i) => MFX.wheel(g, x, y, !evo('wheel') ? 'wind' : i < 6 ? 'in' : 'out', W.t));
   for (const q of W.pois) if (q.E && q.s & 1) MFX.spore(g, q.x, q.y, q.r, q.t, q.T, q.s);
-  for (const q of W.glows) MFX.burst(g, q);
+  g.globalAlpha = 1 - packed * .5; for (const q of W.glows) MFX.burst(g, q); g.globalAlpha = 1;
   if (W.sw && IMG.sword) { const q = W.sw, S = SWORD, I = IMG.sword, z = S.L / I.width, one = (x, y, r, a) => { if (a <= 0) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(r); g.scale(z, z * (Math.cos(r) < -.01 ? -1 : 1)); g.drawImage(I, -I.width / 2, -I.height * .28); g.restore(); }, ring = front => { for (let i = 0; i < S.n; i++) { const p = swordAt(q, i); if (p.front === front) one(p.x, p.y, p.r, p.al); } g.globalAlpha = 1; };
     if (q.t > S.up * .55 && q.t < S.up + .15) { const k = (q.t - S.up * .55) / (S.up * .45 + .15); one(W.x + W.face * 30, W.y - 86 - k * k * 260, -TAU / 4, 1 - k * .4); g.globalAlpha = 1; }
     if (q.t > S.up) { ring(false); TOP.push([W.y + 1, () => ring(true)]); } }   // 後半圈在主角後面、前半圈在前面，才像真的繞著身體
@@ -943,6 +952,8 @@ function draw() {
   const hot = Math.max(lvl('fire') ? fireR() * 1.12 : 0, evo('wheel') ? 184 : 0);
   if (W.tele.length) { edge('#d93c28', 3); if (hot) { g.save(); ell(W.x, W.y, hot); g.clip(); edge('#6a0f4a', 4, 'rgba(90,10,70,.22)'); g.restore(); } }
   for (const z of W.zones) { const a = Math.min(1, z.t * 4, (z.T - z.t) * 2); for (let i = 0; i < 26; i++) { const q = i * 2.4 + z.t * .25, r = z.r * Math.sqrt((i + .5) / 26) * Math.min(1, z.t * 3), R = 48 + (i % 4) * 9; g.globalAlpha = a * .5; g.drawImage(ART.smoke, z.x + Math.cos(q) * r - R, z.y - 16 + Math.sin(q) * r / KY + Math.sin(z.t * 2 + i) * 5 - R, R * 2, R * 2); } g.globalAlpha = 1; }
+  const nums = low => { g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of W.nums) if (!n.cs && low === (typeof n.v === 'number')) { const k = n.t / .7, z = n.big ? 21 : 15; g.globalAlpha = k > .6 ? (1 - k) / .4 : 1; g.font = `900 ${z * (n.t < .08 ? 1.35 : 1)}px "Noto Sans TC",system-ui,sans-serif`; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(n.v, n.x, n.y - k * 26); g.fillStyle = n.c; g.fillText(n.v, n.x, n.y - k * 26); } g.globalAlpha = 1; if (low) for (const n of W.nums) if (n.cs) drawCrit(n.cs, n, n.t); };   // 打在敵人身上的數字畫在人物下面，扣血、補血和文字才在最上面
+  nums(true);
   TOP.sort((a, b) => a[0] - b[0]); for (const q of TOP) q[1]();
   for (const e of W.foes) if (e.lily > W.t && !e.gone && on(e.x, e.y, 40)) { const z = e.boss ? 34 : 21; g.drawImage(ART.lily, e.x + (e.boss ? e.r * .9 : 0) - z / 2, e.y - e.d.h * (e.boss ? .55 : 1) - z * .8, z, z * .875); }
   const web = (x, y, r) => { for (const [w, c] of [[4, '#2f1d14'], [1.8, '#fff']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < 4; i++) { const u = i * Math.PI / 4, p = Math.cos(u) * r, q = Math.sin(u) * r; g.moveTo(x - p, y - q); g.lineTo(x + p, y + q); } for (const k of [.45, .85]) for (let i = 0; i < 9; i++) { const u = i * Math.PI / 4; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(u) * r * k, y + Math.sin(u) * r * k); } g.stroke(); } };
@@ -950,7 +961,7 @@ function draw() {
   for (const s of W.bad) { const a = Math.atan2(s.vy, s.vx); if (s.k === 'web') { g.fillStyle = 'rgba(255,59,31,.5)'; g.beginPath(); g.arc(s.x, s.y, s.r + 7, 0, 7); g.fill(); web(s.x, s.y, s.r + 4); } else if (s.k === 'spit') { const z = s.r + Math.sin(s.t * 12); for (const [r, c] of [[z + 5, 'rgba(255,59,31,.5)'], [z + 2, '#2f1d14'], [z, '#b05fd0'], [z * .4, '#f0c8ff']]) { g.fillStyle = c; g.beginPath(); g.arc(s.x, s.y, r, 0, 7); g.fill(); } } else if (EL[s.k]) { const E = EL[s.k]; g.globalAlpha = .5; g.fillStyle = '#ff3b1f'; g.beginPath(); g.arc(s.x, s.y, s.r + 5, 0, 7); g.fill(); g.globalAlpha = 1; loopFx(E.b, s.t, s.x, s.y, E.w, E.dir ? a : 0, !E.dir); } else { g.save(); g.translate(s.x, s.y); g.rotate(a); g.lineCap = 'round'; g.strokeStyle = '#2f1d14'; g.lineWidth = 5; g.beginPath(); g.moveTo(-12, 0); g.lineTo(9, 0); g.stroke(); g.strokeStyle = '#ffd9a0'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#ff5a3c'; g.beginPath(); g.moveTo(13, 0); g.lineTo(5, -4.5); g.lineTo(5, 4.5); g.fill(); g.restore(); } }
   if (W.allyT > 0) for (const A of W.allies) g.drawImage(ART.heart, A.x - 9, A.y - 92 + Math.sin(W.t * 7 + A.x) * 3, 18, 18);
   drawBonds(); drawGod();
-  g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of W.nums) if (!n.cs) { const k = n.t / .7, z = n.big ? 21 : 15; g.globalAlpha = k > .6 ? (1 - k) / .4 : 1; g.font = `900 ${z * (n.t < .08 ? 1.35 : 1)}px "Noto Sans TC",system-ui,sans-serif`; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(n.v, n.x, n.y - k * 26); g.fillStyle = n.c; g.fillText(n.v, n.x, n.y - k * 26); } g.globalAlpha = 1; for (const n of W.nums) if (n.cs) drawCrit(n.cs, n, n.t);
+  nums(false); drawTags(on);
   g.setTransform(Q, 0, 0, Q, 0, 0); drawAway(cx, cy); if (stick.on) { g.globalAlpha = .35; g.fillStyle = '#2f1d14'; g.beginPath(); g.arc(stick.x, stick.y, 50, 0, 7); g.fill(); g.globalAlpha = .85; g.fillStyle = '#f7f1e3'; g.beginPath(); g.arc(stick.x + stick.mx * 44, stick.y + stick.my * 44, 22, 0, 7); g.fill(); g.globalAlpha = 1; }
   if (W.hp < W.max * .3 && !W.over) { const w = innerWidth, h = innerHeight, q = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .42, w / 2, h / 2, Math.hypot(w, h) * .55); q.addColorStop(0, 'rgba(190,30,20,0)'); q.addColorStop(1, `rgba(190,30,20,${.38 + Math.sin(W.t * 6) * .1})`); g.fillStyle = q; g.fillRect(0, 0, w, h); }
 }
