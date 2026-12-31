@@ -64,8 +64,8 @@ const LEAD = {   // f 頻率、v 音量、at 幾秒後、L 這個音唱多久
   box(f, v, at) { tone('sine', f, f, .3, .2 * v, at); tone('triangle', f, f, .13, .07 * v, at); tone('sine', f * 4, f * 4, .05, .035 * v, at); },   // 木琴：短短的主音＋很快消失的高音
 };
 // 錄音版背景音樂：[循環起點, 循環終點] 幾秒。手機記憶體有限，只留現在這首和接下來會用到的
-const BGM = { home: [.1, 53.86], fight: [.1, 43.62], river: [.1, 46.18], march: [.1, 39.78], night: [.1, 47.46], glory: [.1, 41.06], snow: [.1, 53.86], bamboo: [.1, 39.012], feast: [.1, 41.06], fleet: [.1, 46.18], iron: [.1, 35.94], endless: [.1, 41.572], boss: [.1, 49.511], last: [.1, 54.1], awake: [30.507, 67.155] };
-const TAPE = {}, POS = {}, bgmUrl = k => `assets/bgm/${k}.mp3?v=1`; let deck = null;   // POS 每首播到哪；deck 正在播的 { k, src, g, t 開始時間, o 從第幾秒 }
+const BGM = { home: [.1, 53.86], fight: [.1, 43.62], river: [.1, 46.18], march: [.1, 39.78], night: [.1, 47.46], glory: [.1, 41.06], snow: [.1, 53.86], bamboo: [.1, 39.012], feast: [.1, 41.06], fleet: [.1, 46.18], iron: [.1, 35.94], endless: [.1, 64.965], boss: [.1, 58.282], last: [.1, 49.511], awake: [.1, 54.1] };
+const TAPE = {}, POS = {}, bgmUrl = k => `assets/bgm/${k}.mp3?v=2`; let deck = null;   // POS 每首播到哪；deck 正在播的 { k, src, g, t 開始時間, o 從第幾秒 }
 function getTape(k) {
   const T = TAPE[k]; if (T && (T.b || !T.bad || performance.now() - T.bad < 2e4)) return; const N = TAPE[k] = {};
   fetch(bgmUrl(k)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(d => new Promise((ok, no) => ac.decodeAudioData(d, ok, no))).then(b => { N.b = b; }, () => { N.bad = performance.now(); });
@@ -85,9 +85,9 @@ function playTape(k) {
 let song = null, was = null, nextT = 0, since = 0, synth = false;   // was 上一首，暫停回來才知道要接著播； since 這首從何時開始等；synth 這次改用即時合成的
 function music() {
   const k = pickSong();
-  if (k !== song) {   // 魔王曲每次從頭，打完魔王接著播原本那首
+  if (k !== song) {   // 魔王曲每次從頭，打完魔王接著播原本那首；無限模式前面的魔王很快就倒，第二位起接著上次的地方播，不會一直聽到同一段開頭
     stopTape(k ? .09 : .04);
-    for (const n in SONGS) { SONGS[n].bus.gain.setTargetAtTime(n === k ? 1 : 0, ac.currentTime, n === k ? .02 : .06); if (k === 'home' ? n !== 'home' : k && (n === 'home' || n === k && k !== was && /boss|last|awake/.test(k))) SONGS[n].i = POS[n] = 0; }
+    for (const n in SONGS) { SONGS[n].bus.gain.setTargetAtTime(n === k ? 1 : 0, ac.currentTime, n === k ? .02 : .06); if (k === 'home' ? n !== 'home' : k && (n === 'home' || n === k && k !== was && /boss|last|awake/.test(k) && !(k === 'boss' && W?.endless && W.endless.n > 1))) SONGS[n].i = POS[n] = 0; }
     song = k; if (k) was = k; nextT = 0; since = ac.currentTime; synth = false;
   }
   if (!k) return;
