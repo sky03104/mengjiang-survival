@@ -531,7 +531,10 @@ function skills(dt) {
       else for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rand(0, .5); shot({ k: 'tornado', x: W.x, y: W.y, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125 / 1.2, r: 34, d: 46 * ALLY.dmg, pierce: 99, push: 60, life: 2.6, ofx: ofx === 'tornado' ? 0 : ofx }); } sfx('ult'); }
   }
 }
-const SWORD = { T: 5.2, up: .55, end: .4, n: 12, r0: 52, r1: 190, w: 30, spin: 2.8, d: 56, in: 18 };   // 飛雪劍陣：T 總秒數、r0→r1 從多小擴散到多大、w 劍圈多寬、d 劍的傷害、in 圈內雪的傷害
+// 飛雪劍陣：up 劍拋上天、down 化成 n 把落到腰邊、turn 劍尖開始轉向外、go 開始擴散、end 最後淡掉；r0→r1 擴散前後的圈；L 劍多長；d 被劍碰到的傷害、in 圈裡雪的傷害
+const SWORD = { T: 6, up: .5, down: .95, turn: 2.1, go: 2.5, end: .45, n: 36, r0: 60, r1: 190, L: 62, spin: 2.4, d: 50, in: 16 };
+const swordAt = (q, i) => { const S = SWORD, a = q.a + i / S.n * TAU, late = i * 7 % S.n / S.n * .18, f = clamp((q.t - S.up - late) / (S.down - S.up - .18), 0, 1), o = clamp((q.t - S.turn) / (S.go - S.turn), 0, 1), k = o * o * (3 - 2 * o), out = Math.atan2(Math.sin(a) / KY, Math.cos(a)); let d = out - TAU / 4; d = Math.atan2(Math.sin(d), Math.cos(d));
+  const r = TAU / 4 + d * k, R = q.R, fall = (1 - f * f) * 230; return { x: W.x + Math.cos(a) * R + Math.cos(r) * S.L / 2 * k, y: W.y - 30 + Math.sin(a) * R / KY + Math.sin(r) * S.L / 2 * k - fall, r, al: Math.min(1, f * 3, (S.T - q.t) / S.end), front: Math.sin(a) > 0 }; };   // 第 i 把劍現在在哪、朝哪；k 是劍尖從朝下轉到朝外的進度
 function castUlt() {
   if (!W || mode !== 'play' || W.ult < 1 || W.ultOn || W.over) return; W.ult = 0; sfx('ult'); shake(8); W.inv = Math.max(W.inv, .8); fx('lvup', W.x, W.y, 1.6, { sp: 1.5 });
   const p = 1 + W.lv * .09; mine = true;
@@ -580,8 +583,9 @@ function ultStep(dt) {
   if (/smoke|hammer|charm|lily/.test(W.ultOn)) { if (W.ultT <= 0) W.ultOn = null; return; }
   if (W.ultOn === 'ram') { W.inv = .3; W.atkD = .5; if (W.atkT >= .5) W.atkT = 0; if (tick(.1)) { blast(W.x, W.y, 58, 24 * W.ultP, 620, { stun: .5, quiet: true }); W.puffs.push({ x: W.x - W.face * 26, y: W.y - 8, r: 20, t: 0, T: .45 }); } if (W.ultT <= 0) { W.ultOn = null; W.inv = .8; } return; }
   if (W.ultOn === 'swords') {   // 飛雪劍陣：.55 秒把劍拋上去，之後十二把劍邊轉邊往外擴散，最後 .4 秒收回手上。劍掃過的那一圈傷害高，圈裡的雪讓敵人變慢、受一點傷
-    const q = W.sw, S = SWORD; q.t += dt; const u = clamp((q.t - S.up) / (S.T - S.up - S.end), 0, 1), out = clamp((S.T - q.t) / S.end, 0, 1); q.R = (S.r0 + (S.r1 - S.r0) * (1 - (1 - u) ** 1.6)) * (.25 + .75 * out); q.a += dt * S.spin;
-    if (q.t > S.up) { for (const e of W.foes) if (!e.gone && W.t >= (e.swd || 0)) { const d = Math.hypot(e.x - W.x, (e.y - W.y) * KY); if (Math.abs(d - q.R) < S.w + e.r) { e.swd = W.t + .3; const a = Math.atan2(e.y - W.y, e.x - W.x); showFx('flake', e.x, e.y - 12, 26, .7, {}, 'snow', 6); hit(e, S.d * W.ultP, Math.cos(a) * 130, Math.sin(a) * 130, { slow: 1.2 }); } } if ((q.tick -= dt) <= 0) { q.tick = .4; blast(W.x, W.y, q.R, S.in * W.ultP, 0, { quiet: true, slow: 1.2 }); } }
+    const q = W.sw, S = SWORD, t0 = q.t; q.t += dt; const u = clamp((q.t - S.go) / (S.T - S.go), 0, 1), k = clamp((q.t - S.turn) / (S.go - S.turn), 0, 1); q.R = S.r0 + (S.r1 - S.r0) * u; q.a += dt * S.spin;
+    if (t0 < S.down && q.t >= S.down) { shake(6); sfx('boom'); blast(W.x, W.y, S.r0 + 30, S.d * W.ultP, 160, { slow: 1.5 }); }   // 落下來的那一下
+    if (q.t > S.down) { const r0 = q.R - 16, r1 = q.R + 14 + S.L * k; for (const e of W.foes) if (!e.gone && W.t >= (e.swd || 0)) { const d = Math.hypot(e.x - W.x, (e.y - W.y) * KY); if (d > r0 - e.r && d < r1 + e.r) { e.swd = W.t + .3; const a = Math.atan2(e.y - W.y, e.x - W.x); showFx('flake', e.x, e.y - 12, 26, .7, {}, 'snow', 6); hit(e, S.d * W.ultP, Math.cos(a) * 110, Math.sin(a) * 110, { slow: 1.2 }); } } if ((q.tick -= dt) <= 0) { q.tick = .4; blast(W.x, W.y, q.R, S.in * W.ultP, 0, { quiet: true, slow: 1.2 }); } }
     if (q.t >= S.T) { W.ultOn = null; W.sw = null; } return;
   }
   if (W.ultOn === 'storm') { if (tick(.22)) blast(W.x, W.y, 150, 13 * W.ultP, 130, { quiet: true, stun: .1 }); if (W.ultT <= 0) W.ultOn = null; return; }
@@ -1202,7 +1206,7 @@ function draw() {
   for (const z of W.burn) { const a = Math.min(1, z.t * 5, (z.T - z.t) * 2); const E = EL[z.el]; g.globalAlpha = .32 * a; g.fillStyle = E.c; ell(z.x, z.y, z.r); g.fill(); g.globalAlpha = .8 * a; g.lineWidth = 2; g.strokeStyle = '#d93c28'; g.stroke(); g.globalAlpha = a; if (E.burn === 'fire') frameFx('fire', 15 + (z.t * 16 | 0) % 12, z.x, z.y, z.r / 76, z.r / 76 * 2); else loopFx(E.burn, z.t, z.x, z.y + (E.burn === 'sflame' ? 14 : 4), z.r * (E.burn === 'sflame' ? 1.3 : 2), 0, E.burn !== 'sflame'); g.globalAlpha = 1; }
   dim(1); if (W.field) { const F = W.field, a = Math.min(1, F.t * 4, (F.T + .5 - F.t) * 2); g.globalAlpha = .38 * a; g.fillStyle = '#a30d2c'; ell(F.x, F.y, F.r); g.fill(); g.globalAlpha = .8 * a; g.lineWidth = 2.5; g.strokeStyle = '#ff6a5c'; g.stroke();
     for (let i = 0; i < 52; i++) { const q = i * 2.4, u = Math.sqrt((i + .5) / 52), k = clamp((F.t - u * .45) * 5, 0, 1) * (F.cut ? 1 + (F.t - F.T) : 1), z = (26 + i % 3 * 6) * k; if (z < 1) continue; g.globalAlpha = a; const x = F.x + Math.cos(q) * u * F.r * .94 + Math.sin(F.t * 2 + i) * 1.5, y = F.y + Math.sin(q) * u * F.r * .94 / KY; g.drawImage(ART.lily, x - z / 2, y - z * .6, z, z * .875); } g.globalAlpha = 1; } dim(0);
-  dim(1); if (W.sw && W.sw.t > SWORD.up) MFX.on('frost') && MFX.sp(g, 'frost', W.x, W.y, W.sw.R + 24, Math.min(.99, (W.sw.t - SWORD.up) / (SWORD.T - SWORD.up)), Math.min(.9, (W.sw.t - SWORD.up) * 3, (SWORD.T - W.sw.t) * 3)); dim(0);
+  dim(1); if (W.sw && W.sw.t > SWORD.up) MFX.on('frost') && MFX.sp(g, 'frost', W.x, W.y, W.sw.R + 40, Math.min(.99, (W.sw.t - SWORD.up) / (SWORD.T - SWORD.up)), Math.min(.9, (W.sw.t - SWORD.up) * 3, (SWORD.T - W.sw.t) * 2)); dim(0);
   dim(1); if (evo('well')) MFX.sp(g, 'verd', W.x, W.y + 14, WELL, (W.wellT || 0) / 4 % 1, Math.min(1, (W.wellT || 0) * 3)); for (const q of W.wells) MFX.sp(g, 'ripple', q.x, q.y, q.r, q.t / 2 % 1, Math.min(1, q.t * 5, (q.T - q.t) * 3)); for (const q of W.glows) if (LOW.has(q.k)) MFX.burst(g, q); dim(0);   // 地上的特效：泉水、塵土、法陣
   dim(1); if (evo('star')) MFX.sky(g, cx, cy, VW, VH, W.t); dim(0);   // 星河墜落：地面暗成夜空，人物和敵人不變暗
   dim(1); if (W.net) MFX.net(g, W.net.x, W.net.y, W.net.t, W.net.T); dim(0);
@@ -1246,9 +1250,9 @@ function draw() {
   dim(1); for (const q of W.glows) if (!LOW.has(q.k)) MFX.burst(g, q); dim(0);
   dim(1); if (!evo('seal')) for (const q of W.tags) if (MFX.on('hex')) MFX.sp(g, 'hex', q.x, q.y + 6, q.r, q.t / q.T * .68, .9); dim(0);
   dim(1); for (const q of W.tags) MFX.tag(g, q.x, q.y - (q.e.gone ? 14 : q.e.boss ? q.e.d.h * .55 : 34), q.t, q.T); for (const q of W.lamps) MFX.lamp(g, q); g.globalAlpha = 1; dim(0);
-  if (W.sw && IMG.sword) { const q = W.sw, S = SWORD, I = IMG.sword, one = (x, y, z, r, a) => { g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(r); g.scale(z, z * (Math.cos(r) < 0 ? -1 : 1)); g.drawImage(I, -I.width / 2, -I.height * .28); g.restore(); }; dim(1);
-    if (q.t > S.up * .85 && q.t < S.up + .2) { const k = (q.t - S.up * .85) / (S.up * .15 + .2); one(W.x - W.face * -30, W.y - 86 - k * 60, .36, -TAU / 4, 1 - k * .5); }
-    if (q.t > S.up) for (let i = 0; i < S.n; i++) { const a = q.a + i / S.n * TAU; one(W.x + Math.cos(a) * q.R, W.y - 12 + Math.sin(a) * q.R / KY, .46, a + 1.35, Math.min(1, (q.t - S.up) * 6, (S.T - q.t) * 6)); } g.globalAlpha = 1; dim(0); }
+  if (W.sw && IMG.sword) { const q = W.sw, S = SWORD, I = IMG.sword, z = S.L / I.width, one = (x, y, r, a) => { if (a <= 0) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(r); g.scale(z, z * (Math.cos(r) < -.01 ? -1 : 1)); g.drawImage(I, -I.width / 2, -I.height * .28); g.restore(); }, ring = front => { dim(1); for (let i = 0; i < S.n; i++) { const p = swordAt(q, i); if (p.front === front) one(p.x, p.y, p.r, p.al); } g.globalAlpha = 1; dim(0); };
+    if (q.t > S.up * .55 && q.t < S.up + .15) { const k = (q.t - S.up * .55) / (S.up * .45 + .15); dim(1); one(W.x + W.face * 30, W.y - 86 - k * k * 260, -TAU / 4, 1 - k * .4); g.globalAlpha = 1; dim(0); }
+    if (q.t > S.up) { ring(false); TOP.push([W.y + 1, () => ring(true)]); } }   // 後半圈在主角後面、前半圈在前面，才像真的繞著身體
   dim(1); if (W.ultOn === 'storm') { const r = 122 * Math.min(1, (6 - W.ultT) * 3); for (let i = 0; i < 12; i++) { const o = i % 2, a = W.t * (o ? -5 : 6) + i / 6 * TAU, z = r * (o ? .62 : 1); g.drawImage(ART.cheese, W.x + Math.cos(a) * z - 19, W.y - 22 + Math.sin(a) * z / KY - 17, 38, 34); } } dim(0);
   dim(1); if (UL && UL[3]) { g.globalAlpha = .85; uloop(); g.globalAlpha = 1; } dim(0);
   dim(1); if (W.ultOn === 'shield') { const a = Math.min(1, W.ultT * 2); g.globalAlpha = .16 * a; g.fillStyle = '#7bd46b'; ell(W.x, W.y, 145); g.fill(); g.globalAlpha = .3 * a; g.fillStyle = '#d8ffd0'; g.beginPath(); g.ellipse(W.x, W.y - 40, 52, 62, 0, 0, 7); g.fill(); g.globalAlpha = .9 * a; g.lineWidth = 3; g.strokeStyle = '#eaffdf'; g.stroke(); g.globalAlpha = 1; } dim(0);
