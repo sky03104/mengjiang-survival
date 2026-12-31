@@ -1070,7 +1070,7 @@ const shadow = (x, y, r) => g.drawImage(ART.shadow, x - r, y - r * .42, r * 2, r
 let FXO = 1, fade = 1; const GA = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'globalAlpha');
 const dim = k => { if (FXO === 1) return; const a = GA.get.call(g) / fade; fade = k ? FXO : 1; GA.set.call(g, a * fade); };
 const setFXO = v => { FXO = v; fade = 1; delete g.globalAlpha; if (v < 1) Object.defineProperty(g, 'globalAlpha', { configurable: true, get() { return GA.get.call(g) / fade; }, set(a) { if (a >= 0 && a <= 1) GA.set.call(g, a * fade); } }); };
-const drawFx = f => { if (!f.m) return drawFx1(f); dim(1); drawFx1(f); dim(0); };
+const drawFx = f => { if (!f.m) return drawFx1(f); dim(1); if (!f.foot) g.globalAlpha = 1 - packed * .5; drawFx1(f); g.globalAlpha = 1; dim(0); };
 function drawFx1(f) {
   if (f.bite) { const k = Math.min(1, f.t / .12), o = (1 - k) * f.r * .7, a = f.t > .18 ? 1 - (f.t - .18) / .12 : 1; g.save(); g.translate(f.x, f.y); g.globalAlpha = Math.max(0, a); g.fillStyle = '#fff'; g.strokeStyle = '#26364d'; g.lineWidth = 2; for (const s of [-1, 1]) { g.beginPath(); const n = 6, R = f.r; g.moveTo(-R, s * (o + R * .1)); for (let i = 0; i < n; i++) { const x0 = -R + i * 2 * R / n, m = Math.sin((i + .5) / n * Math.PI); g.lineTo(x0 + R / n, s * (o - R * .14 + (1 - m) * R * .1)); g.lineTo(x0 + 2 * R / n, s * (o + R * .22 * (1 + m))); } g.quadraticCurveTo(0, s * (o + R * .95), -R, s * (o + R * .1)); g.closePath(); g.fill(); g.stroke(); } g.restore(); return; }
   const q = META.fx[f.n].f[f.i]; if (!q || !IMG['fx_' + f.n]) return; g.save(); if (f.n === 'meteor' && f.i > 7) g.globalAlpha = Math.max(0, 1 - (f.i - 7) / 5); g.translate(f.x, f.y); if (f.rot) g.rotate(f.rot); g.scale(f.s, f.sy); g.imageSmoothingEnabled = f.n.startsWith('v_'); g.drawImage(IMG['fx_' + f.n], q[0], q[1], q[2], q[3], -q[4], -q[5], q[2], q[3]); g.restore();
@@ -1145,6 +1145,12 @@ function drawAway(cx, cy) {   // 這裡的座標是螢幕上的點
   }
   itemsAway(cx, cy, k, w, h, L);
 }
+// 魔王頭上的名字和紅箭頭，畫在所有東西上面
+function drawTags(on) {
+  if (W.over || W.morph) return; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = '900 12px "Noto Sans TC",system-ui,sans-serif';
+  for (const e of W.foes) if (e.boss && !e.gone && on(e.x, e.y, -10)) { const y = e.y - e.d.h * 1.02 - 17 + Math.sin(W.t * 6) * 2.5, w = g.measureText(e.d.name).width + 14; g.globalAlpha = .95; g.beginPath(); g.roundRect(e.x - w / 2, y - 9, w, 18, 7); g.moveTo(e.x - 9, y + 8); g.lineTo(e.x + 9, y + 8); g.lineTo(e.x, y + 18); g.closePath(); g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.stroke(); g.fillStyle = e.woke ? '#8a3fe0' : '#d9301f'; g.fill(); g.fillStyle = '#fff'; g.fillText(e.d.name, e.x, y + .5); }
+  g.globalAlpha = 1; g.textBaseline = 'alphabetic';
+}
 function drawAllyHp() {
   for (const A of W.allies) if (alive(A)) { const w = 42, x = A.x - w / 2, y = A.y + 12; g.lineCap = 'round'; for (const [c, z, k] of [['#2f1d14', 10, 1], ['#6b5a4c', 6, 1], [A.hp > .5 ? '#6fd06a' : A.hp > .25 ? '#ffc93d' : '#ff5a3c', 6, A.hp]]) { g.strokeStyle = c; g.lineWidth = z; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * k, y); g.stroke(); } }
 }
@@ -1178,8 +1184,10 @@ function atk6(e) {
   return e.swing > 0 ? 3 + Math.min(2, (1 - e.swing / SWING) * 3 | 0) : -1;
 }
 function drawAtk(id, f, h, fl) { const m = META.art[id += '_atk'], k = h / m.b, im = IMG[id], put = i => g.drawImage(i, f * m.w, 0, m.w, m.h, -m.w / 2 * k, -m.g * k, m.w * k, m.h * k); put(im); if (fl) { g.globalAlpha = .5; put(WHITE[id] ||= whiteOf(im)); g.globalAlpha = 1; } }
-function drawFoe(e, gh) {
-  const fl = e.flash > 0; g.save(); g.translate(e.x + (gh ? gh.dx * gh.t : 0), e.y); if (gh) { const k = gh.t / .45; g.globalAlpha = 1 - k; g.translate(0, -Math.sin(k * 3.14) * 16); g.rotate(gh.dir * k * 1.5); }
+// 畫面擠不擠：0 很空、1 很滿。越擠招式越淡，道具和魔王的底越明顯
+let packed = 0;
+function drawFoe(e, gh) {   // 魔王一直挨打時最多半秒閃一次白，不然整隻都是白影
+  let fl = e.flash > 0; if (fl && e.boss && e.act !== 'morph') { if (W.t >= (e.fw || 0)) e.fw = W.t + .5; fl = W.t < e.fw - .41; } g.save(); g.translate(e.x + (gh ? gh.dx * gh.t : 0), e.y); if (gh) { const k = gh.t / .45; g.globalAlpha = 1 - k; g.translate(0, -Math.sin(k * 3.14) * 16); g.rotate(gh.dir * k * 1.5); }
   if (e.boss) {
     if (e.act === 'morph' && drawMorph(e)) { g.restore(); return; }
     const id = e.img || e.boss, m = META.art[id], h = e.d.h * (e.pop > 0 ? 1 + e.pop * .6 : 1), w = h * m.w / m.h, wd = e.act !== 'walk' && e.act !== 'dash'; if (e.d.last && !gh && (e.woke || e.hp < e.max * .5)) loopFx('rune', W.t, 0, 14, 190); g.scale(-e.face, 1); if (IMG[id + '_act']) { drawAct(id, gh ? 0 : actFrame(e, META.art[id + '_act']), h, fl); g.restore(); return; } if (e.calm > 0 && !gh && IMG[id + '_calm']) { const n = META.art[id + '_calm'].f.length; drawAct(id, clamp((1 - e.calm / CALM) * n | 0, 0, n - 1), h, fl, '_calm'); g.restore(); return; } const af = gh ? -1 : atkFrame(e); if (af >= 0) { drawAtk(id, af, h, fl); g.restore(); return; } if (e.act === 'dash') g.rotate(-.22); else if (e.calm > 0) { const z = 1 + Math.sin(W.t * 4) * .018; g.scale(2 - z, z); } else if (wd) g.rotate(.1 + Math.sin(e.ph * 5) * .03); else { g.rotate(Math.sin(e.ph) * .045); g.translate(0, -Math.abs(Math.sin(e.ph)) * 5); }
@@ -1191,7 +1199,7 @@ const hash = (x, y) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 66826526
 const pose = () => { const wk = META.art[W.id].walk; let act = 'walk', i = W.moving ? W.walk * (wk.r || 10) / 10 % wk.n : wk.st || wear(W.id) ? -1 : 0; if (wear(W.id) && W.still > .8) { act = 'idle'; i = (W.still - .8) * 1.9; } else if (wk.st && W.still > .8 && IMG[W.id + '_idle']) { act = 'idle'; i = (W.still - .8) * META.idle[W.id].fps % META.idle[W.id].n; } if (W.skillT != null) { act = 'skill'; i = W.skillT / .8 * (META.art[W.id].skill?.n || 2); } else if (W.sw && !W.moving) { act = 'skill'; i = 2; } else if (W.atkT < W.atkD) { act = 'attack'; i = W.atkT / W.atkD * META.art[W.id].attack.n; } return [act, i]; };   // 主角現在的動作和第幾格，影分身跟著做一樣的
 function draw() {
   g.setTransform(S, 0, 0, S, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
-  const cx = W.x - VW / 2 + (W.shake ? rand(-W.shake, W.shake) * .6 : 0), cy = W.y - 24 - VH / 2 + (W.shake ? rand(-W.shake, W.shake) * .6 : 0), T = 512; g.translate(-cx, -cy);
+  const cx = W.x - VW / 2 + (W.shake ? rand(-W.shake, W.shake) * .6 : 0), cy = W.y - 24 - VH / 2 + (W.shake ? rand(-W.shake, W.shake) * .6 : 0), T = 512; g.translate(-cx, -cy); packed += (clamp((W.fx.length + W.glows.length + W.shots.length * .5 - 9) / 18, 0, 1) - packed) * .08;
   for (let x = Math.floor(cx / T) * T; x < cx + VW; x += T) for (let y = Math.floor(cy / T) * T; y < cy + VH; y += T) g.drawImage(ART.ground, x, y, T + .6, T + .6);
   const on = (x, y, m = 80) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m * 1.6, L = [], TOP = [];
   // 地面層
@@ -1222,9 +1230,10 @@ function draw() {
   // 依前後排序
   const C = 230; for (let i = Math.floor(cx / C) - 1; i * C < cx + VW + C; i++) for (let j = Math.floor(cy / C) - 1; j * C < cy + VH + C; j++) { const h = hash(i, j); if (h > .42) continue; const d = ART.deco[[0, 1, 1, 3, 0, 1, 2][h * 1000 % 7 | 0]], x = (i + hash(j, i + 9)) * C, y = (j + hash(i + 5, j)) * C; L.push([y, () => { shadow(x, y, d.w * .5); g.drawImage(d.c, x - d.w / 2, y - d.h + 6, d.w, d.h); }]); }
   for (const e of W.foes) if (on(e.x, e.y, 90)) { shadow(e.x, e.y, e.boss ? e.r * 1.5 : e.r * 1.35); (e.boss ? TOP : L).push([e.y, e.ice > W.t ? () => { drawFoe(e); const h = e.d.h * 1.12, w = h * .86; g.drawImage(ART.iceb, e.x - w / 2, e.y - h + 5, w, h); } : () => drawFoe(e)]); }
+  if (packed > .05) for (const e of W.foes) if (e.boss && on(e.x, e.y, 90)) TOP.push([e.y - .5, () => { const h = e.d.h; g.globalAlpha = packed * .75; g.drawImage(ART.shadow, e.x - h * .62, e.y - h * 1.12, h * 1.24, h * 1.25); g.globalAlpha = 1; }]);
   for (const d of W.dead) if (d.ko) { if (on(d.x, d.y, 120)) { shadow(d.x, d.y, d.h * .3); TOP.push([d.y - 2e6, () => drawKo(d.ko, d.t, d.x, d.y, d.h, d.face, W.over === 'win' ? 1 : Math.min(1, (d.T - d.t) * 2.5))]); } } else L.push([d.e.y, () => drawFoe(d.e, d)]);
   for (const q of W.born) if (q.k) L.push([q.y, () => { const A = ART.foe[q.type], z = q.t < .45 ? 1 - q.t / .45 : 0; shadow(q.x, q.y, 14); g.save(); g.translate(q.x + (z ? rand(-2, 2) : 0), q.y); g.rotate((1 - z) * 1.45 * q.face); g.drawImage(A.n[0], -44, -79, 88, 88); g.restore(); }]);   // 倒在地上的骷髏兵
-  for (const i of W.items) if (!i.T || i.T - i.t > 4 || (i.t * 6 | 0) % 2) L.push([i.y, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.T) { const z = 1 + Math.sin(W.t * 5) * .08; g.globalAlpha = .3; g.fillStyle = TOYS[i.k].c; ell(i.x, i.y, 26 * z); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = TOYS[i.k].c; g.stroke(); } if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);
+  for (const i of W.items) if (!i.T || i.T - i.t > 4 || (i.t * 6 | 0) % 2) TOP.push([i.y - 3e6, () => { const b = Math.sin(W.t * 4) * 3, w = i.k === 'chest' ? 52 : 34, h = i.k === 'chest' ? 46 : 34; g.save(); g.globalAlpha = .5 + Math.sin(W.t * 5) * .15; g.drawImage(ART.orb, i.x - 32, i.y - 44, 64, 64); g.restore(); if (i.T) { const z = 1 + Math.sin(W.t * 5) * .08; g.globalAlpha = .3; g.fillStyle = TOYS[i.k].c; ell(i.x, i.y, 26 * z); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = TOYS[i.k].c; g.stroke(); } if (i.k === 'chest') loopFx('beam', W.t, i.x, i.y + 6, 62); shadow(i.x, i.y, 18); if (packed > .05) { const r = w * .56, y = i.y - h / 2 + b; g.globalAlpha = packed; for (const [q, c] of [[r + 4, '#2f1d14'], [r + 2.4, i.k === 'chest' ? '#ffb01e' : '#ffd84a'], [r, '#fff8e6']]) { g.fillStyle = c; g.beginPath(); g.arc(i.x, y, q, 0, TAU); g.fill(); } g.globalAlpha = 1; } g.drawImage(ART[i.k], i.x - w / 2, i.y - h + b, w, h); }]);   // 畫在招式上面；擠的時候墊一個亮底圓牌
   for (const A of W.allies) if (alive(A)) { shadow(A.x, A.y, 19); TOP.push([A.y - 1e6, () => { const m = META.art[A.id], h = 72, w = h * m.w / m.h, k = A.act; g.save(); if (A.inv > 0 && A.inv < .5 && A.flash > 0) g.globalAlpha = .5; g.translate(A.x, A.y); g.scale(-A.face, 1); if (IMG[A.id + '_act']) { drawAct(A.id, allyFrame(A, META.art[A.id + '_act']), h); g.restore(); return; } if (k > 0 && IMG[A.id + '_atk']) { drawAtk(A.id, 2 + Math.min(3, (1 - k / .35) * 4 | 0), h); g.restore(); return; } g.rotate(k > 0 ? -.35 * Math.sin(k * 9) : Math.sin(A.ph) * .05); g.translate(k > 0 ? -8 * Math.sin(k * 9) : 0, A.go ? -Math.abs(Math.sin(A.ph)) * 5 : 0); if (IMG[A.id]) g.drawImage(IMG[A.id], -w / 2, -h, w, h); g.restore(); }]); }
   if (W.twins.length) { const [act, i] = pose(); for (const C of W.twins) TOP.push([C.y - 1e6 - 1, () => { dim(1); shadow(C.x, C.y, W.H.size * .36); g.globalAlpha = .62 * clamp((C.b || 0) * 4, .15, 1); drawHero(g, W.id, act, i, C.x, C.y, W.H.size * .94, C.face, false); g.globalAlpha = 1; dim(0); }]); }
   TOP.push([W.y, () => {
@@ -1247,7 +1256,7 @@ function draw() {
   dim(1); for (const q of W.drops) if (q.fire && q.E) { const k = 1 - q.t / q.T; loopFx('fireball', q.t, q.x + k * 40, q.y - 10 - k * 180, 64, 1.8); } for (const q of W.oxen) MFX.ox(g, q.x, q.y, Math.cos(q.a) < 0 ? -1 : 1, q.t); for (const q of W.drags) MFX.dragon(g, q); dim(0);
   dim(1); if (lvl('wheel')) wheels(lvl('wheel')).forEach(([x, y], i) => MFX.wheel(g, x, y, !evo('wheel') ? 'wind' : i < 6 ? 'in' : 'out', W.t)); dim(0);
   dim(1); for (const q of W.pois) if (q.E && q.s & 1) MFX.spore(g, q.x, q.y, q.r, q.t, q.T, q.s); dim(0);
-  dim(1); for (const q of W.glows) if (!LOW.has(q.k)) MFX.burst(g, q); dim(0);
+  dim(1); g.globalAlpha = 1 - packed * .5; for (const q of W.glows) if (!LOW.has(q.k)) MFX.burst(g, q); g.globalAlpha = 1; dim(0);
   dim(1); if (!evo('seal')) for (const q of W.tags) if (MFX.on('hex')) MFX.sp(g, 'hex', q.x, q.y + 6, q.r, q.t / q.T * .68, .9); dim(0);
   dim(1); for (const q of W.tags) MFX.tag(g, q.x, q.y - (q.e.gone ? 14 : q.e.boss ? q.e.d.h * .55 : 34), q.t, q.T); for (const q of W.lamps) MFX.lamp(g, q); g.globalAlpha = 1; dim(0);
   if (W.sw && IMG.sword) { const q = W.sw, S = SWORD, I = IMG.sword, z = S.L / I.width, one = (x, y, r, a) => { if (a <= 0) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(r); g.scale(z, z * (Math.cos(r) < -.01 ? -1 : 1)); g.drawImage(I, -I.width / 2, -I.height * .28); g.restore(); }, ring = front => { dim(1); for (let i = 0; i < S.n; i++) { const p = swordAt(q, i); if (p.front === front) one(p.x, p.y, p.r, p.al); } g.globalAlpha = 1; dim(0); };
@@ -1262,6 +1271,8 @@ function draw() {
   const hot = Math.max(lvl('fire') ? fireR() * 1.12 : 0, evo('wheel') ? 184 : 0);
   if (W.tele.length) { edge('#d93c28', 3); if (hot) { g.save(); ell(W.x, W.y, hot); g.clip(); edge('#6a0f4a', 4, 'rgba(90,10,70,.22)'); g.restore(); } }
   dim(1); for (const z of W.zones) { const a = Math.min(1, z.t * 4, (z.T - z.t) * 2); for (let i = 0; i < 26; i++) { const q = i * 2.4 + z.t * .25, r = z.r * Math.sqrt((i + .5) / 26) * Math.min(1, z.t * 3), R = 48 + (i % 4) * 9; g.globalAlpha = a * .5; g.drawImage(ART.smoke, z.x + Math.cos(q) * r - R, z.y - 16 + Math.sin(q) * r / KY + Math.sin(z.t * 2 + i) * 5 - R, R * 2, R * 2); } g.globalAlpha = 1; } dim(0);
+  const nums = low => { g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of W.nums) if (!n.cs && low === (typeof n.v === 'number')) { const k = n.t / .7, z = n.big ? 21 : 15; g.globalAlpha = k > .6 ? (1 - k) / .4 : 1; g.font = `900 ${z * (n.t < .08 ? 1.35 : 1)}px "Noto Sans TC",system-ui,sans-serif`; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(n.v, n.x, n.y - k * 26); g.fillStyle = n.c; g.fillText(n.v, n.x, n.y - k * 26); } g.globalAlpha = 1; if (low) for (const n of W.nums) if (n.cs) drawCrit(n.cs, n, n.t); };   // 打在敵人身上的數字畫在人物下面，扣血、補血和文字才在最上面
+  nums(true);
   TOP.sort((a, b) => a[0] - b[0]); for (const q of TOP) q[1]();
   for (const e of W.foes) if (e.lily > W.t && !e.gone && on(e.x, e.y, 40)) { const z = e.boss ? 34 : 21; g.drawImage(ART.lily, e.x + (e.boss ? e.r * .9 : 0) - z / 2, e.y - e.d.h * (e.boss ? .55 : 1) - z * .8, z, z * .875); }
   const web = (x, y, r) => { for (const [w, c] of [[4, '#2f1d14'], [1.8, '#fff']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < 4; i++) { const u = i * Math.PI / 4, p = Math.cos(u) * r, q = Math.sin(u) * r; g.moveTo(x - p, y - q); g.lineTo(x + p, y + q); } for (const k of [.45, .85]) for (let i = 0; i < 9; i++) { const u = i * Math.PI / 4; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(u) * r * k, y + Math.sin(u) * r * k); } g.stroke(); } };
@@ -1270,7 +1281,7 @@ function draw() {
   drawAllyHp();
   if (W.allyT > 0) for (const A of W.allies) if (alive(A)) g.drawImage(ART.heart, A.x - 9, A.y - 92 + Math.sin(W.t * 7 + A.x) * 3, 18, 18);
   drawBonds(); drawGod();
-  g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of W.nums) if (!n.cs) { const k = n.t / .7, z = n.big ? 21 : 15; g.globalAlpha = k > .6 ? (1 - k) / .4 : 1; g.font = `900 ${z * (n.t < .08 ? 1.35 : 1)}px "Noto Sans TC",system-ui,sans-serif`; g.lineWidth = 4; g.strokeStyle = '#2f1d14'; g.strokeText(n.v, n.x, n.y - k * 26); g.fillStyle = n.c; g.fillText(n.v, n.x, n.y - k * 26); } g.globalAlpha = 1; for (const n of W.nums) if (n.cs) drawCrit(n.cs, n, n.t);
+  nums(false); drawTags(on);
   g.setTransform(Q, 0, 0, Q, 0, 0); drawAway(cx, cy); if (stick.on) { g.globalAlpha = .35; g.fillStyle = '#2f1d14'; g.beginPath(); g.arc(stick.x, stick.y, 50, 0, 7); g.fill(); g.globalAlpha = .85; g.fillStyle = '#f7f1e3'; g.beginPath(); g.arc(stick.x + stick.mx * 44, stick.y + stick.my * 44, 22, 0, 7); g.fill(); g.globalAlpha = 1; }
   if (W.hp < W.max * .3 && !W.over) { const w = innerWidth, h = innerHeight, q = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .42, w / 2, h / 2, Math.hypot(w, h) * .55); q.addColorStop(0, 'rgba(190,30,20,0)'); q.addColorStop(1, `rgba(190,30,20,${.38 + Math.sin(W.t * 6) * .1})`); g.fillStyle = q; g.fillRect(0, 0, w, h); }
 }
