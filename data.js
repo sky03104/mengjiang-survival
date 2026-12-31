@@ -30,6 +30,8 @@ const HEROES = {
     hp: 190, spd: 120, cd: 0.72, dmg: 29, range: 136, crit: 0.1, size: 82, candy: 0.063, atk: { k: 'spin', push: 150 }, ultK: 'charm' },
   bian: { name: '彼岸', role: '近戰・開花', desc: '砍中的敵人會種下彼岸花，倒下時花炸開傷到旁邊', ult: '彼岸花海', ultDesc: '開出一片花海，敵人變慢又受傷，最後一刀收割血少的',
     hp: 165, spd: 130, cd: 0.54, dmg: 26, range: 112, crit: 0.18, size: 80, atk: { k: 'melee', fx: 'claw', lily: 4 }, ultK: 'lily' },
+  wen: { name: '文', role: '遠攻・劍氣', desc: '揮出劍氣，飛越遠越大，能穿過好幾個敵人', ult: '飛雪劍陣', ultDesc: '劍拋上天化成十二把，繞身旋轉越擴越大，敵人變慢',
+    hp: 172, spd: 120, cd: 0.68, dmg: 34, range: 330, crit: 0.12, size: 86, atk: { k: 'shot', art: 'qi', v: 380, r: 22, grow: 26, pierce: 7, push: 110, life: 1.05 }, ultK: 'swords' },
 };
 const LINEUP = [...new Set(['dabao', 'joy', 'shark', ...Object.keys(HEROES)])];   // 首頁顯示順序，第一位是開場預設
 const ENEMIES = {
@@ -444,6 +446,7 @@ const HFX = {
   xuejie:   { hit: 'splash', ult: 'geyser', r: 120, t: 1.2, loop: ['worb', 150, -38, 1] },
   heart:    { hit: 'collect', ult: 'firework', r: 230, t: 1.3, loop: ['charmed', 70, 62, 1] },
   bian:     { hit: 'cleave', ult: 'cleave', r: 120, t: .6 },
+  wen:      { hit: 'snow',   ult: 'snow',   r: 120, t: .9 },
 };
 
 // ── 首頁「說明」：[標題, 內文]。招式頁由 UPS、EVO 自動產生，不用另外改 ──
