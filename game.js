@@ -468,7 +468,7 @@ function skills(dt) {
   }
   for (const q of W.rays) { q.t += dt; if (q.E) rayHit(q, rayA(q)); } W.rays = W.rays.filter(q => q.t < q.T);
   if ((l = lvl('star')) && ready('star', (evo('star') ? .36 : .9) * h, dt)) { const E = evo('star'), c = inView(); for (let i = 0; i < (E ? 3 : 1 + (l >> 1)) && c.length; i++) { const e = c.splice(Math.random() * c.length | 0, 1)[0]; W.drops.push({ hide: 1, star: 1, t: 0, T: .35, E, x: e.x, y: e.y, r: E ? 54 : 36 + l * 3, d: E ? 50 : 14 + l * 6, push: 40 }); } }
-  // ── 2.1 新招式 ──
+  // ── 新招式 8 種 ──
   if (evo('knife') ? ready('knife', 1.05 * h, dt) : (l = lvl('knife')) && ready('knife', 1.15 * h, dt)) W.knifeN = evo('knife') ? 6 : 2 + (l > 2) + (l > 4);   // 飛刀：一支接一支射
   if (W.knifeN > 0 && ready('knifeT', .07, dt)) { const E = evo('knife'), e = near(W.x, W.y, 340); l = lvl('knife'); if (e) { if (E && W.knifeN === 6) { showFx('slash', W.x, W.y + 10, SLASH, 1.3, {}, 'claw', 2); blast(W.x, W.y, SLASH, 26, 60); } W.knifeN--; knife(W.x, W.y - 10, Math.atan2(e.y - 12 - W.y + 10, e.x - W.x) + rand(-.07, .07), E ? 42 : 13 + l * 6, .15 + l * .05, E ? 2 : 0); } else { W.knifeN = 0; W.cd.knife = .3; } }
   if ((l = lvl('rock')) && ready('rock', (evo('rock') ? 3 : 3.4) * h, dt)) { const E = evo('rock'), e = near(W.x, W.y, 340); if (e) { const a = Math.atan2(e.y - W.y, e.x - W.x); for (let i = 0; i < (E ? 3 : 1); i++) { const q = a + (E ? (i - 1) * .5 : 0); shot({ k: 'rock', x: W.x, y: W.y - 10, vx: Math.cos(q) * 210, vy: Math.sin(q) * 210, r: E ? 44 : 27 + l * 2.4, d: E ? 100 : 24 + l * 13, pierce: 99, push: 280, life: E ? 2 : 1.7 }); } shake(E ? 4 : 2); } else W.cd.rock = .3; }
