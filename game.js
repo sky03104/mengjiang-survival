@@ -1259,7 +1259,7 @@ function draw() {
   dim(1); g.globalAlpha = 1 - packed * .5; for (const q of W.glows) if (!LOW.has(q.k)) MFX.burst(g, q); g.globalAlpha = 1; dim(0);
   dim(1); if (!evo('seal')) for (const q of W.tags) if (MFX.on('hex')) MFX.sp(g, 'hex', q.x, q.y + 6, q.r, q.t / q.T * .68, .9); dim(0);
   dim(1); for (const q of W.tags) MFX.tag(g, q.x, q.y - (q.e.gone ? 14 : q.e.boss ? q.e.d.h * .55 : 34), q.t, q.T); for (const q of W.lamps) MFX.lamp(g, q); g.globalAlpha = 1; dim(0);
-  if (W.sw && IMG.sword) { const q = W.sw, S = SWORD, I = IMG.sword, z = S.L / I.width, one = (x, y, r, a) => { if (a <= 0) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(r); g.scale(z, z * (Math.cos(r) < -.01 ? -1 : 1)); g.drawImage(I, -I.width / 2, -I.height * .28); g.restore(); }, ring = front => { dim(1); for (let i = 0; i < S.n; i++) { const p = swordAt(q, i); if (p.front === front) one(p.x, p.y, p.r, p.al); } g.globalAlpha = 1; dim(0); };
+  if (W.sw && IMG.sword) { const q = W.sw, S = SWORD, I = IMG['sword_' + wear(W.id)] || IMG.sword, z = S.L / I.width, one = (x, y, r, a) => { if (a <= 0) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(r); g.scale(z, z * (Math.cos(r) < -.01 ? -1 : 1)); g.drawImage(I, -I.width / 2, -I.height * .28); g.restore(); }, ring = front => { dim(1); for (let i = 0; i < S.n; i++) { const p = swordAt(q, i); if (p.front === front) one(p.x, p.y, p.r, p.al); } g.globalAlpha = 1; dim(0); };
     if (q.t > S.up * .55 && q.t < S.up + .15) { const k = (q.t - S.up * .55) / (S.up * .45 + .15); dim(1); one(W.x + W.face * 30, W.y - 86 - k * k * 260, -TAU / 4, 1 - k * .4); g.globalAlpha = 1; dim(0); }
     if (q.t > S.up) { ring(false); TOP.push([W.y + 1, () => ring(true)]); } }   // 後半圈在主角後面、前半圈在前面，才像真的繞著身體
   dim(1); if (W.ultOn === 'storm') { const r = 122 * Math.min(1, (6 - W.ultT) * 3); for (let i = 0; i < 12; i++) { const o = i % 2, a = W.t * (o ? -5 : 6) + i / 6 * TAU, z = r * (o ? .62 : 1); g.drawImage(ART.cheese, W.x + Math.cos(a) * z - 19, W.y - 22 + Math.sin(a) * z / KY - 17, 38, 34); } } dim(0);
@@ -1362,7 +1362,8 @@ function loadSkin(id) {   // 造型圖是加密的，用兌換拿到的鑰匙解
   const p = SK.on[id], o = SK.own[p], k = `${id}_${p}`; if (!o || !META.skin?.[k] || IMG[k]) return Promise.resolve(); return skWait[k] ||= (async () => {
     const r = await fetch(`assets/skin/${p}_${id}.bin?v=${VER}`); if (!r.ok) throw r.status; const d = await r.arrayBuffer(), key = await crypto.subtle.importKey('raw', unb64(o.key), 'AES-GCM', false, ['decrypt']);
     const b = new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12))], { type: 'image/webp' }); let im; try { im = await createImageBitmap(b); } catch { im = new Image(); im.src = URL.createObjectURL(b); await im.decode(); }
-    IMG[k] = im; for (const f of koOf([k])) loadImg(f).catch(() => {}); if (hero === id) stageT = 0;
+    IMG[k] = im; for (const f of koOf([k])) loadImg(f).catch(() => {}); if (id === 'wen') loadImg('sword_' + p).catch(() => {});   // 飛劍也跟著造型換色
+    if (hero === id) stageT = 0;
   })().catch(e => { console.warn('造型沒載到', k, e); }).finally(() => { delete skWait[k]; });
 }
 const facesUI = () => { for (const b of $('roster').children) if (b.dataset.id) { const id = b.dataset.id, s = lookSrc(id, worn(id), '_face'), i = b.firstChild; if (i.getAttribute('src') !== s) i.src = s; } };
