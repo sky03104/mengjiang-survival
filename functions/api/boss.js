@@ -8,6 +8,8 @@
 //   dash  { days }      儀表板：最近幾天的玩家、場數、收入、關卡、主角
 //   ranks { tab, q }    排行榜前 100 名，或用暱稱找
 //   rdel  { id, kind }  out 移除成績（之後也不能再上榜）、name 把暱稱改掉；undo 復原
+//   anns                公告全部列出來
+//   asave { id?, txt, a, b }  新增或修改公告（a、b 是開始和結束日 2027-01-03）；arun { id, run } 開始或結束；adel { id } 刪除
 //   paykey              問綠界金鑰對不對，不會產生訂單
 //   rekey { next }      換一把新鑰匙，舊的馬上失效
 import { J, now, idOf } from './rank.js';
@@ -15,6 +17,7 @@ import { init as rankInit } from './rank.js';
 import { openOrder } from './skin.js';
 import { init, setup, probe } from './pay.js';
 import { init as statInit, day } from './stat.js';
+import { init as annInit } from './ann.js';
 const ABC = '23456789abcdefghjkmnpqrstuvwxyz', KEY = /^[0-9a-z]{32}$/;
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mjboss:' + t)))].map(x => x.toString(16).padStart(2, '0')).join('');
 const code12 = () => { let s = ''; while (s.length < 12) for (const x of crypto.getRandomValues(new Uint8Array(24))) if (x < 248 && s.length < 12) s += ABC[x % 31]; return s; };
@@ -22,7 +25,7 @@ const clean = t => typeof t === 'string' ? t.normalize('NFKC').toLowerCase().rep
 export async function onRequest({ request, env }) {
   const db = env.DB; if (!db) return J({ err: 'off' }, 503); if (request.method !== 'POST') return J({ err: 'method' }, 405);
   const from = request.headers.get('origin'); if (from && from !== new URL(request.url).origin) return J({ err: 'origin' }, 403);
-  let q; try { const t = await request.text(); q = t.length < 400 ? JSON.parse(t) : null; } catch {} if (!q || !KEY.test(q.key)) return J({ err: 'key' }, 401);
+  let q; try { const t = await request.text(); q = t.length < 1500 ? JSON.parse(t) : null; } catch {} if (!q || !KEY.test(q.key)) return J({ err: 'key' }, 401);
   try {
     await init(db); await db.prepare('CREATE TABLE IF NOT EXISTS skadm (h TEXT PRIMARY KEY)').run(); const h = await sha(q.key);
     if (!await db.prepare('SELECT 1 FROM skadm WHERE h = ?').bind(h).first()) return J({ err: 'key' }, 401);
@@ -51,6 +54,15 @@ export async function onRequest({ request, env }) {
       if (q.kind === 'undo') { await db.prepare('DELETE FROM ban WHERE id = ?').bind(q.id).run(); return J({ ok: 1 }); }
       const r = await db.prepare('SELECT name FROM p WHERE id = ?').bind(q.id).first(); if (!r) return J({ err: 'none' }, 404); if (q.kind !== 'out' && q.kind !== 'name') return J({ err: 'bad' }, 400);
       await db.batch([db.prepare('INSERT OR REPLACE INTO ban (id, kind, name, at) VALUES (?, ?, ?, ?)').bind(q.id, q.kind, r.name, now()), q.kind === 'out' ? db.prepare('DELETE FROM p WHERE id = ?').bind(q.id) : db.prepare('UPDATE p SET name = ? WHERE id = ?').bind('玩家' + q.id.slice(0, 4), q.id), top]); return J({ ok: 1 });
+    }
+    if (/^a(nns|save|run|del)$/.test(q.op)) {
+      await annInit(db); const id = Number.isInteger(q.id) ? q.id : 0;
+      if (q.op === 'asave') {
+        const txt = typeof q.txt === 'string' ? q.txt.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ').replace(/\s+/g, ' ').trim() : '', ok = d => typeof d === 'string' && /^20\d\d-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d)); if (!txt || [...txt].length > 120 || !ok(q.a) || !ok(q.b) || q.a > q.b) return J({ err: 'bad' }, 400);
+        if (id) await db.prepare('UPDATE ann SET txt = ?, a = ?, b = ? WHERE id = ?').bind(txt, q.a, q.b, id).run(); else await db.prepare('INSERT INTO ann (txt, a, b, at) VALUES (?, ?, ?, ?)').bind(txt, q.a, q.b, now()).run();
+      }
+      if (q.op === 'arun') await db.prepare('UPDATE ann SET run = ? WHERE id = ?').bind(q.run ? 1 : 0, id).run(); if (q.op === 'adel') await db.prepare('DELETE FROM ann WHERE id = ?').bind(id).run();
+      return J({ today: day(), list: (await db.prepare('SELECT id, txt, a, b, run FROM ann ORDER BY run DESC, id DESC LIMIT 100').all()).results });
     }
     if (q.op === 'paykey') { const E = setup(env); if (!E) return J({ err: 'payoff' }); return J({ ok: 1, good: await probe(E).catch(e => { console.error('問綠界失敗', e); return null; }) }); }
     if (q.op === 'rekey') { if (!KEY.test(q.next) || q.next === q.key) return J({ err: 'bad' }, 400); await db.prepare('UPDATE skadm SET h = ? WHERE h = ?').bind(await sha(q.next), h).run(); return J({ ok: 1 }); }
