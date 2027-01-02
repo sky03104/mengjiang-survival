@@ -39,7 +39,7 @@ export async function onRequest({ request, env }) {
     if (q.op === 'start') {
       const I = ITEM[o.pack]; if (!I) return J({ err: 'off' }, 503); const n = await db.prepare('SELECT COUNT(*) n FROM skt WHERE no = ?').bind(q.no).first(); if (n.n >= 20) return J({ err: 'busy' }, 429);
       const trade = 'MJ' + q.no.toUpperCase() + [...crypto.getRandomValues(new Uint8Array(6))].map(x => ABC[x % 31]).join(''), tw = new Date(Date.now() + 288e5).toISOString();
-      const f = { MerchantID: E.id, MerchantTradeNo: trade, MerchantTradeDate: `${tw.slice(0, 10).replaceAll('-', '/')} ${tw.slice(11, 19)}`, PaymentType: 'aio', TotalAmount: String(I.price), TradeDesc: '萌將生存造型包', ItemName: `萌將生存 ${I.name}`, ReturnURL: site + '/api/ecpay', ClientBackURL: site + '/?paid', ChoosePayment: 'ALL', IgnorePayment: 'WebATM#ATM#CVS#BARCODE#TWQR#BNPL', EncryptType: '1' }; f.CheckMacValue = await mac(f, E);
+      const f = { MerchantID: E.id, MerchantTradeNo: trade, MerchantTradeDate: `${tw.slice(0, 10).replaceAll('-', '/')} ${tw.slice(11, 19)}`, PaymentType: 'aio', TotalAmount: String(I.price), TradeDesc: '萌將生存造型包', ItemName: `萌將生存 ${I.name}`, ReturnURL: site + '/api/ecpay', ClientBackURL: site + (request.headers.get('x-mj-from') === 'itch' ? '/paid.html' : '/?paid'), ChoosePayment: 'ALL', IgnorePayment: 'WebATM#ATM#CVS#BARCODE#TWQR#BNPL', EncryptType: '1' }; f.CheckMacValue = await mac(f, E);
       await db.batch([db.prepare('INSERT INTO skt (trade, no, amt, at) VALUES (?, ?, ?, ?)').bind(trade, q.no, I.price, now()), db.prepare('UPDATE sko SET price = ? WHERE no = ? AND paid IS NULL').bind(I.price, q.no)]);
       return J({ url: E.host + '/Cashier/AioCheckOut/V5', f });
     }
